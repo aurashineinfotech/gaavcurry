@@ -1,0 +1,4131 @@
+{
+  "config": {
+    "name": "Gaav Curry • Chav Maharashtrachi",
+    "shortName": "Gaav Curry",
+    "tagline": "Gavran chav, ghar sarkha!",
+    "location": "Chandivali, Powai, Mumbai",
+    "kitchenAddress": "Shop 4, Nahar Amrit Shakti Road, Chandivali, Powai, Mumbai - 400072",
+    "deliveryRadiusKm": 40,
+    "deliveryCoverage": "Across all Mumbai, Thane & Navi Mumbai (Up to 40 km via Borzo Express Bike)",
+    "gstNumber": "27AABCG4821M1Z5",
+    "ownerPhone": "+91 98336 28782",
+    "botWhatsappNumber": "",
+    "rating": 4.7,
+    "reviewCount": 1420,
+    "etaText": "35–45 mins",
+    "minOrderAmount": 199,
+    "packingCharge": 20,
+    "packingChargeEnabled": true,
+    "freeDeliveryThreshold": 499,
+    "freeDeliveryEnabled": true,
+    "freeDeliveryMaxKm": 6,
+    "gstEnabled": false,
+    "gstRate": 5,
+    "gstType": "EXCLUSIVE",
+    "thaliSharingVegExtra": 100,
+    "thaliSharingNonVegExtra": 150,
+    "shopOpen": true,
+    "operatingMode": "LIVE_DINNER",
+    "autoAssignPorter": true,
+    "simulatePorterFailure": false,
+    "firstMonthOfferActive": true,
+    "bspProvider": "AiSensy / Meta Cloud API",
+    "timings": {
+      "lunch": "11:30 AM – 4:00 PM",
+      "breakTime": "4:00 PM – 7:30 PM",
+      "dinner": "7:30 PM – 11:30 PM",
+      "eveningSlots": [
+        "7:30 PM",
+        "8:00 PM",
+        "8:30 PM",
+        "9:00 PM",
+        "9:30 PM",
+        "10:00 PM"
+      ],
+      "nextDayLunchSlots": [
+        "Tomorrow 11:30 AM",
+        "Tomorrow 12:30 PM",
+        "Tomorrow 1:30 PM"
+      ]
+    },
+    "deliveryAreas": [
+      {
+        "id": "chandivali",
+        "name": "Chandivali",
+        "distanceKm": 1.4,
+        "slab": "0–3 km",
+        "charge": 30
+      },
+      {
+        "id": "powai",
+        "name": "Powai (Hiranandani / IIT)",
+        "distanceKm": 2.5,
+        "slab": "0–3 km",
+        "charge": 30
+      },
+      {
+        "id": "saki_naka",
+        "name": "Saki Naka",
+        "distanceKm": 2.8,
+        "slab": "0–3 km",
+        "charge": 30
+      },
+      {
+        "id": "marol",
+        "name": "Marol",
+        "distanceKm": 3.9,
+        "slab": "3–6 km",
+        "charge": 50
+      },
+      {
+        "id": "andheri_east",
+        "name": "Andheri East",
+        "distanceKm": 4.8,
+        "slab": "3–6 km",
+        "charge": 50
+      },
+      {
+        "id": "vikhroli_west",
+        "name": "Vikhroli West",
+        "distanceKm": 5.3,
+        "slab": "3–6 km",
+        "charge": 50
+      },
+      {
+        "id": "jb_nagar",
+        "name": "JB Nagar",
+        "distanceKm": 5.7,
+        "slab": "3–6 km",
+        "charge": 50
+      },
+      {
+        "id": "ghatkopar_west",
+        "name": "Ghatkopar West",
+        "distanceKm": 6.9,
+        "slab": "6–9 km",
+        "charge": 70
+      },
+      {
+        "id": "kanjurmarg_west",
+        "name": "Kanjurmarg West",
+        "distanceKm": 7.6,
+        "slab": "6–9 km",
+        "charge": 70
+      }
+    ],
+    "coupons": [
+      {
+        "code": "GAAV50",
+        "discountType": "FLAT",
+        "discountValue": 50,
+        "minOrder": 350,
+        "active": true,
+        "description": "Flat ₹50 OFF on orders above ₹350"
+      },
+      {
+        "code": "MAHA10",
+        "discountType": "PERCENT",
+        "discountValue": 10,
+        "minOrder": 500,
+        "active": true,
+        "description": "10% OFF on Weekend Family Thali Orders"
+      },
+      {
+        "code": "FIRSTFREE",
+        "discountType": "FREE_ITEM",
+        "freeItem": "Konkani Solkadhi",
+        "minOrder": 250,
+        "active": true,
+        "description": "Free Konkani Solkadhi on 1st Order"
+      },
+      {
+        "code": "GARV60",
+        "discountType": "PERCENT",
+        "discountValue": 20,
+        "freeItem": "",
+        "freeDishId": "",
+        "minOrder": 300,
+        "description": "Free Special Mutton Thali on orders above ₹300",
+        "active": true
+      }
+    ],
+    "automations": {
+      "autoBorzoDispatch": true,
+      "autoWhatsAppReceipt": true,
+      "autoTrackingWhatsApp": true,
+      "autoPostDeliveryReview": true,
+      "autoKitchenRushPause": true,
+      "rushOrderThreshold": 8,
+      "rushPauseDurationMins": 30,
+      "autoAbandonedCartReminder": true,
+      "abandonedCartDelayMins": 15,
+      "autoLoyaltyNudge": true,
+      "loyaltyNudgeDays": 7,
+      "autoThermalKotPrint": true,
+      "autoFishPriceMorningAlert": true,
+      "lowWalletAlert": true,
+      "lowWalletThreshold": 300
+    }
+  },
+  "categories": [
+    "All",
+    "Thalis",
+    "Veg Main",
+    "Non-Veg Main",
+    "Biryani & Rice",
+    "Breads",
+    "Snacks & Fasting",
+    "Tandoori & Starters",
+    "Beverages & Seasonal"
+  ],
+  "menu": [
+    {
+      "id": "TH-01",
+      "name": "Veg Thali",
+      "marathi": "व्हेज थाळी",
+      "category": "Thalis",
+      "isVeg": true,
+      "price": 175,
+      "description": "2 Seasonal Veg bhaji, Dal Fry, 2 Bhakari / 3 Chapati, Indrayani Rice, Papad, Thecha & Sweet",
+      "badge": "Value Bestseller",
+      "inStock": true,
+      "isThali": true,
+      "thaliType": "veg",
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🍛",
+      "quantity": "1 Thali (Serves 1)"
+    },
+    {
+      "id": "TH-02",
+      "name": "Pithale Bhakari Thali",
+      "marathi": "पिठलं भाकरी थाळी",
+      "category": "Thalis",
+      "isVeg": true,
+      "price": 195,
+      "description": "Gavran lasooni Pithale, 2 hot Jawar/Bajra Bhakari, Mirchi Thecha, Kanda, Solkadhi & Rice",
+      "badge": "Gaav Special",
+      "inStock": true,
+      "isThali": true,
+      "thaliType": "veg",
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🥘",
+      "quantity": "1 Thali (Serves 1)"
+    },
+    {
+      "id": "TH-03",
+      "name": "Puri Bhaji Thali",
+      "marathi": "पुरी भाजी थाळी",
+      "category": "Thalis",
+      "isVeg": true,
+      "price": 190,
+      "description": "5 Fluffy Puris, Traditional Batata Bhaji, Dal, Rice, Papad, Pickle & Shrikhand",
+      "badge": "",
+      "inStock": true,
+      "isThali": true,
+      "thaliType": "veg",
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🍽️",
+      "quantity": "1 Thali (Serves 1)"
+    },
+    {
+      "id": "TH-04",
+      "name": "Egg Thali",
+      "marathi": "अंडा थाळी",
+      "category": "Thalis",
+      "isVeg": false,
+      "price": 199,
+      "description": "2-Egg Gavran Masala Curry, Tambda/Pandhra Rassa, 2 Bhakari / 3 Chapati, Rice & Kanda-Limbu",
+      "badge": "",
+      "inStock": true,
+      "isThali": true,
+      "thaliType": "nonveg",
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🥚",
+      "quantity": "1 Thali (Serves 1)"
+    },
+    {
+      "id": "TH-05",
+      "name": "Chicken Thali",
+      "marathi": "गावरान चिकन थाळी",
+      "category": "Thalis",
+      "isVeg": false,
+      "price": 280,
+      "description": "Gavran Chicken Curry, Tambda Rassa, 2 Jawar Bhakari / 3 Chapati, Indrayani Rice, Thecha & Solkadhi",
+      "badge": "Bestseller 🔥",
+      "inStock": true,
+      "isThali": true,
+      "thaliType": "nonveg",
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🍗",
+      "quantity": "1 Thali (Serves 1)"
+    },
+    {
+      "id": "TH-06",
+      "name": "Kombdi Vade Thali",
+      "marathi": "कोंबडी वडे थाळी",
+      "category": "Thalis",
+      "isVeg": false,
+      "price": 300,
+      "description": "Malvani Chicken Curry, 5 Fluffy Multigrain Vade, Rassa, Rice, Solkadhi & Kanda-Limbu",
+      "badge": "Konkan Favourite",
+      "inStock": true,
+      "isThali": true,
+      "thaliType": "nonveg",
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🍲",
+      "quantity": "1 Thali (Serves 1)"
+    },
+    {
+      "id": "TH-07",
+      "name": "Special Chicken Thali",
+      "marathi": "स्पेशल चिकन थाळी",
+      "category": "Thalis",
+      "isVeg": false,
+      "price": 325,
+      "description": "Chicken Sukha + Chicken Rassa, Boiled Egg, 2 Bhakari, Indrayani Rice, Solkadhi & Sweet",
+      "badge": "Chef's Special",
+      "inStock": true,
+      "isThali": true,
+      "thaliType": "nonveg",
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🍗",
+      "quantity": "1 Thali (Serves 1)"
+    },
+    {
+      "id": "TH-08",
+      "name": "Mutton Thali",
+      "marathi": "मटण थाळी",
+      "category": "Thalis",
+      "isVeg": false,
+      "price": 355,
+      "description": "Tender Goat Mutton Curry, Kolhapuri Tambda Rassa, 2 Bajra/Jawar Bhakari, Rice, Thecha & Solkadhi",
+      "badge": "Must Try 🔥",
+      "inStock": true,
+      "isThali": true,
+      "thaliType": "nonveg",
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🍖",
+      "quantity": "1 Thali (Serves 1)"
+    },
+    {
+      "id": "TH-09",
+      "name": "Special Mutton Thali",
+      "marathi": "स्पेशल मटण थाळी",
+      "category": "Thalis",
+      "isVeg": false,
+      "price": 380,
+      "description": "Mutton Sukha + Mutton Rassa + Kheema Vati, 2 Bhakari, Indrayani Rice, Solkadhi & Sweet",
+      "badge": "Royal Feast",
+      "inStock": true,
+      "isThali": true,
+      "thaliType": "nonveg",
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🍖",
+      "quantity": "1 Thali (Serves 1)"
+    },
+    {
+      "id": "TH-10",
+      "name": "Bangda Fish Thali (APS)",
+      "marathi": "बांगडा मच्छी थाळी",
+      "category": "Thalis",
+      "isVeg": false,
+      "price": 275,
+      "description": "Crispy Rava Fried Bangda + Kokam Fish Curry, 2 Rice Bhakari, Steamed Rice & Solkadhi",
+      "badge": "APS • Daily Price",
+      "inStock": true,
+      "isThali": true,
+      "thaliType": "nonveg",
+      "isAPS": true,
+      "isSeasonal": false,
+      "imagePlaceholder": "🐟",
+      "quantity": "1 Thali (Serves 1)"
+    },
+    {
+      "id": "TH-11",
+      "name": "Surmai Fish Thali (APS)",
+      "marathi": "सुरमई मच्छी थाळी",
+      "category": "Thalis",
+      "isVeg": false,
+      "price": 420,
+      "description": "Kingfish Surmai Tawa Fry + Malvani Fish Curry, 2 Rice Bhakari, Rice & Chilled Solkadhi",
+      "badge": "APS • Daily Price",
+      "inStock": true,
+      "isThali": true,
+      "thaliType": "nonveg",
+      "isAPS": true,
+      "isSeasonal": false,
+      "imagePlaceholder": "🐟",
+      "quantity": "1 Thali (Serves 1)"
+    },
+    {
+      "id": "TH-12",
+      "name": "Pomfret Fish Thali (APS)",
+      "marathi": "पापलेट मच्छी थाळी",
+      "category": "Thalis",
+      "isVeg": false,
+      "price": 495,
+      "description": "Whole/Slice White Pomfret Fry + Prawns/Fish Curry, 2 Rice Bhakari, Rice & Solkadhi",
+      "badge": "APS • Daily Price",
+      "inStock": true,
+      "isThali": true,
+      "thaliType": "nonveg",
+      "isAPS": true,
+      "isSeasonal": false,
+      "imagePlaceholder": "🐟",
+      "quantity": "1 Thali (Serves 1)"
+    },
+    {
+      "id": "VM-01",
+      "name": "Bharleli Vangi",
+      "marathi": "भरलेली वांगी",
+      "category": "Veg Main",
+      "isVeg": true,
+      "price": 160,
+      "description": "Baby brinjals stuffed with roasted peanut, sesame, goda masala & fresh coriander",
+      "badge": "Authentic",
+      "inStock": true,
+      "isThali": false,
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🍆",
+      "quantity": "Serves 1-2 (450g)"
+    },
+    {
+      "id": "VM-02",
+      "name": "Gavran Matki Usal",
+      "marathi": "गावरान मटकी उसळ",
+      "category": "Veg Main",
+      "isVeg": true,
+      "price": 150,
+      "description": "Sprouted moth beans cooked in traditional Kolhapuri kanda-lasoon rassa",
+      "badge": "",
+      "inStock": true,
+      "isThali": false,
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🥘",
+      "quantity": "Serves 1-2 (450g)"
+    },
+    {
+      "id": "VM-03",
+      "name": "Gavran Pithale",
+      "marathi": "गावरान पिठलं",
+      "category": "Veg Main",
+      "isVeg": true,
+      "price": 140,
+      "description": "Spiced gram-flour curry tempered with mustard, garlic, green chillies & coriander",
+      "badge": "Pairs with Bhakari",
+      "inStock": true,
+      "isThali": false,
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🥣",
+      "quantity": "Serves 1-2 (450g)"
+    },
+    {
+      "id": "VM-04",
+      "name": "Akkha Masoor",
+      "marathi": "अख्खा मसूर",
+      "category": "Veg Main",
+      "isVeg": true,
+      "price": 155,
+      "description": "Kolhapuri highway-style whole brown lentils slow-cooked with roasted spices & ghee tadka",
+      "badge": "Kolhapuri Special",
+      "inStock": true,
+      "isThali": false,
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🍲",
+      "quantity": "Serves 1-2 (450g)"
+    },
+    {
+      "id": "VM-05",
+      "name": "Paneer Butter Masala",
+      "marathi": "पनीर बटर मसाला",
+      "category": "Veg Main",
+      "isVeg": true,
+      "price": 280,
+      "description": "Soft malai paneer cubes simmered in rich tomato, cashew & butter gravy",
+      "badge": "Popular",
+      "inStock": true,
+      "isThali": false,
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🧀",
+      "quantity": "Serves 1-2 (450g)"
+    },
+    {
+      "id": "VM-06",
+      "name": "Dal Fry",
+      "marathi": "डाळ फ्राय",
+      "category": "Veg Main",
+      "isVeg": true,
+      "price": 145,
+      "description": "Toor & moong dal tempered with cumin, garlic, hing, tomatoes & curry leaves",
+      "badge": "",
+      "inStock": true,
+      "isThali": false,
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🥣",
+      "quantity": "Serves 1-2 (450g)"
+    },
+    {
+      "id": "NV-01",
+      "name": "Chicken Sukha",
+      "marathi": "चिकन सुक्कं",
+      "category": "Non-Veg Main",
+      "isVeg": false,
+      "price": 220,
+      "description": "Dry village-style chicken tossed in roasted dry coconut, onion & homemade kala masala",
+      "badge": "Bestseller 🔥",
+      "inStock": true,
+      "isThali": false,
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🍗",
+      "quantity": "Serves 1-2 (450g)"
+    },
+    {
+      "id": "NV-02",
+      "name": "Chicken Masala",
+      "marathi": "चिकन मसाला",
+      "category": "Non-Veg Main",
+      "isVeg": false,
+      "price": 265,
+      "description": "Bone-in chicken cooked in thick spicy Maharashtrian kanda-khobra masala gravy",
+      "badge": "",
+      "inStock": true,
+      "isThali": false,
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🍛",
+      "quantity": "Serves 1-2 (450g)"
+    },
+    {
+      "id": "NV-03",
+      "name": "Mutton Masala",
+      "marathi": "मटण मसाला",
+      "category": "Non-Veg Main",
+      "isVeg": false,
+      "price": 380,
+      "description": "Slow-braised goat mutton in rich dark Kolhapuri masala & aromatic spices",
+      "badge": "Chef Recommended",
+      "inStock": true,
+      "isThali": false,
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🍖",
+      "quantity": "Serves 1-2 (450g)"
+    },
+    {
+      "id": "NV-04",
+      "name": "Mutton Kheema",
+      "marathi": "मटण खिमा",
+      "category": "Non-Veg Main",
+      "isVeg": false,
+      "price": 295,
+      "description": "Spiced minced goat mutton cooked with green peas, fresh mint & gavran masala",
+      "badge": "Hot Seller",
+      "inStock": true,
+      "isThali": false,
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🥘",
+      "quantity": "Serves 1-2 (450g)"
+    },
+    {
+      "id": "NV-05",
+      "name": "Egg Curry (2 Eggs)",
+      "marathi": "अंडा करी",
+      "category": "Non-Veg Main",
+      "isVeg": false,
+      "price": 150,
+      "description": "Boiled eggs simmered in fiery roasted coconut & onion gavran rassa",
+      "badge": "",
+      "inStock": true,
+      "isThali": false,
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🥚",
+      "quantity": "Serves 1-2 (450g)"
+    },
+    {
+      "id": "NV-06",
+      "name": "Prawns Masala",
+      "marathi": "कोळंबी मसाला",
+      "category": "Non-Veg Main",
+      "isVeg": false,
+      "price": 399,
+      "description": "Fresh coastal prawns cooked in tangy kokam, coconut & Malvani spice masala",
+      "badge": "Coastal Special",
+      "inStock": true,
+      "isThali": false,
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🦐",
+      "quantity": "Serves 1-2 (450g)"
+    },
+    {
+      "id": "NV-07",
+      "name": "Surmai Tawa Fry (APS)",
+      "marathi": "सुरमई तवा फ्राय",
+      "category": "Non-Veg Main",
+      "isVeg": false,
+      "price": 360,
+      "description": "Fresh Surmai steak marinated in chilli-kokam paste, crusted with fine semolina",
+      "badge": "APS • Daily Price",
+      "inStock": true,
+      "isThali": false,
+      "isAPS": true,
+      "isSeasonal": false,
+      "imagePlaceholder": "🐟",
+      "quantity": "Serves 1-2 (450g)"
+    },
+    {
+      "id": "BR-01",
+      "name": "Veg Dum Biryani",
+      "marathi": "व्हेज बिर्याणी",
+      "category": "Biryani & Rice",
+      "isVeg": true,
+      "price": 190,
+      "description": "Fragrant basmati rice layered with spiced seasonal vegetables, caramelized onions & raita",
+      "badge": "",
+      "inStock": true,
+      "isThali": false,
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🍚",
+      "quantity": "500g (Serves 1-2)"
+    },
+    {
+      "id": "BR-02",
+      "name": "Chicken Biryani (Regular)",
+      "marathi": "चिकन बिर्याणी (रेग्युलर)",
+      "category": "Biryani & Rice",
+      "isVeg": false,
+      "price": 270,
+      "description": "Aromatic dum chicken biryani served with Gavran rassa & onion raita",
+      "badge": "₹270 Portion",
+      "inStock": true,
+      "isThali": false,
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🍗",
+      "quantity": "500g (Serves 1-2)"
+    },
+    {
+      "id": "BR-03",
+      "name": "Chicken Biryani (Full / Special)",
+      "marathi": "चिकन बिर्याणी (फुल)",
+      "category": "Biryani & Rice",
+      "isVeg": false,
+      "price": 300,
+      "description": "Extra chicken pieces + boiled egg dum biryani served with Tambda rassa & raita",
+      "badge": "Bestseller 🔥",
+      "inStock": true,
+      "isThali": false,
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🍛",
+      "quantity": "500g (Serves 1-2)"
+    },
+    {
+      "id": "BR-04",
+      "name": "Mutton Dum Biryani",
+      "marathi": "मटण दम बिर्याणी",
+      "category": "Biryani & Rice",
+      "isVeg": false,
+      "price": 300,
+      "description": "Succulent marinated goat mutton layered with long-grain basmati, saffron & rassa",
+      "badge": "Weekend Favourite",
+      "inStock": true,
+      "isThali": false,
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🍖",
+      "quantity": "500g (Serves 1-2)"
+    },
+    {
+      "id": "BR-05",
+      "name": "Prawns Biryani",
+      "marathi": "कोळंबी बिर्याणी",
+      "category": "Biryani & Rice",
+      "isVeg": false,
+      "price": 375,
+      "description": "Coastal spiced prawns layered with aromatic jeerakasala/basmati rice & kokam touch",
+      "badge": "Konkan Special",
+      "inStock": true,
+      "isThali": false,
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🦐",
+      "quantity": "500g (Serves 1-2)"
+    },
+    {
+      "id": "BD-01",
+      "name": "Jawar Bhakari",
+      "marathi": "ज्वारीची भाकरी",
+      "category": "Breads",
+      "isVeg": true,
+      "price": 25,
+      "description": "Hand-patted sorghum flatbread roasted fresh on iron tawa (Gluten-free)",
+      "badge": "Made Fresh",
+      "inStock": true,
+      "isThali": false,
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🫓",
+      "quantity": "1 Pc"
+    },
+    {
+      "id": "BD-02",
+      "name": "Rice Bhakari (Tandul)",
+      "marathi": "तांदळाची भाकरी",
+      "category": "Breads",
+      "isVeg": true,
+      "price": 25,
+      "description": "Soft white Konkani rice flour bhakari — ideal with fish & chicken curry",
+      "badge": "",
+      "inStock": true,
+      "isThali": false,
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🫓",
+      "quantity": "1 Pc"
+    },
+    {
+      "id": "BD-03",
+      "name": "Chapati",
+      "marathi": "चपाती",
+      "category": "Breads",
+      "isVeg": true,
+      "price": 20,
+      "description": "Homestyle soft whole wheat phulka/chapati",
+      "badge": "",
+      "inStock": true,
+      "isThali": false,
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🫓",
+      "quantity": "1 Pc"
+    },
+    {
+      "id": "BD-04",
+      "name": "Kombdi Vade (Plate - 5 pcs)",
+      "marathi": "कोंबडी वडे (५ नग)",
+      "category": "Breads",
+      "isVeg": true,
+      "price": 90,
+      "description": "Traditional Malvani multigrain fluffy fried puris spiced with coriander & fenugreek",
+      "badge": "Malvani",
+      "inStock": true,
+      "isThali": false,
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🥯",
+      "quantity": "5 Pcs"
+    },
+    {
+      "id": "BD-05",
+      "name": "Tandoori Naan",
+      "marathi": "तंदूरी नान",
+      "category": "Breads",
+      "isVeg": true,
+      "price": 30,
+      "description": "Clay-oven baked leavened flatbread",
+      "badge": "",
+      "inStock": true,
+      "isThali": false,
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🫓",
+      "quantity": "1 Pc"
+    },
+    {
+      "id": "BD-06",
+      "name": "Butter Garlic Naan",
+      "marathi": "गार्लिक नान",
+      "category": "Breads",
+      "isVeg": true,
+      "price": 70,
+      "description": "Tandoori naan topped with roasted minced garlic, fresh coriander & butter",
+      "badge": "",
+      "inStock": true,
+      "isThali": false,
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🧄",
+      "quantity": "1 Pc"
+    },
+    {
+      "id": "SN-01",
+      "name": "Sabudana Vada (2 pcs)",
+      "marathi": "साबुदाणा वडा",
+      "category": "Snacks & Fasting",
+      "isVeg": true,
+      "price": 100,
+      "description": "Crispy sago & crushed peanut patties served with sweet curd & fasting peanut chutney",
+      "badge": "Upvas / Fasting",
+      "inStock": true,
+      "isThali": false,
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🧆",
+      "quantity": "2 Pcs (Serves 1)"
+    },
+    {
+      "id": "SN-02",
+      "name": "Mumbai Vada Pav",
+      "marathi": "मुंबई वडा पाव",
+      "category": "Snacks & Fasting",
+      "isVeg": true,
+      "price": 35,
+      "description": "Crisp batata vada in soft ladi pav with fiery dry garlic chutney & fried green mirchi",
+      "badge": "₹35 Only 🔥",
+      "inStock": true,
+      "isThali": false,
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🍔",
+      "quantity": "2 Pcs (Serves 1)"
+    },
+    {
+      "id": "SN-03",
+      "name": "Kolhapuri Misal Pav",
+      "marathi": "कोल्हापुरी मिसळ पाव",
+      "category": "Snacks & Fasting",
+      "isVeg": true,
+      "price": 85,
+      "description": "Spicy matki usal, kat/tarri, crispy farsan, chopped onion, lemon & 2 pav",
+      "badge": "Spicy 🔥",
+      "inStock": true,
+      "isThali": false,
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🥘",
+      "quantity": "2 Pcs (Serves 1)"
+    },
+    {
+      "id": "SN-04",
+      "name": "Kothimbir Vadi (4 pcs)",
+      "marathi": "कोथिंबीर वडी",
+      "category": "Snacks & Fasting",
+      "isVeg": true,
+      "price": 65,
+      "description": "Steamed & crisp-fried fresh coriander-besan squares with sesame & mint chutney",
+      "badge": "Crispy",
+      "inStock": true,
+      "isThali": false,
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🌿",
+      "quantity": "2 Pcs (Serves 1)"
+    },
+    {
+      "id": "TD-01",
+      "name": "Paneer Tikka",
+      "marathi": "पनीर टिक्का",
+      "category": "Tandoori & Starters",
+      "isVeg": true,
+      "price": 240,
+      "description": "Char-grilled cottage cheese cubes, bell peppers & onions marinated in spiced hung curd",
+      "badge": "Tandoor",
+      "inStock": true,
+      "isThali": false,
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🍢",
+      "quantity": "6 Pcs (Serves 1-2)"
+    },
+    {
+      "id": "TD-02",
+      "name": "Chicken Tandoori (Half)",
+      "marathi": "चिकन तंदूरी (हाफ)",
+      "category": "Tandoori & Starters",
+      "isVeg": false,
+      "price": 299,
+      "description": "4 pcs smoky clay-oven roasted chicken marinated in Kashmiri chilli & hung yogurt",
+      "badge": "Half ₹299",
+      "inStock": true,
+      "isThali": false,
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🍗",
+      "quantity": "6 Pcs (Serves 1-2)"
+    },
+    {
+      "id": "TD-03",
+      "name": "Chicken Tandoori (Full)",
+      "marathi": "चिकन तंदूरी (फुल)",
+      "category": "Tandoori & Starters",
+      "isVeg": false,
+      "price": 450,
+      "description": "Whole 8 pcs smoky tandoori chicken served with mint chutney & laccha onion salad",
+      "badge": "Full ₹450 🔥",
+      "inStock": true,
+      "isThali": false,
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🍗",
+      "quantity": "6 Pcs (Serves 1-2)"
+    },
+    {
+      "id": "BV-01",
+      "name": "Konkani Solkadhi",
+      "marathi": "सोलकढी",
+      "category": "Beverages & Seasonal",
+      "isVeg": true,
+      "price": 80,
+      "description": "Fresh coconut milk & kokam digestive drink with mild green chilli, garlic & coriander",
+      "badge": "Must Have 🔥",
+      "inStock": true,
+      "isThali": false,
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🥛",
+      "quantity": "250ml Glass"
+    },
+    {
+      "id": "BV-02",
+      "name": "Matka Buttermilk (Taak)",
+      "marathi": "माठका ताक",
+      "category": "Beverages & Seasonal",
+      "isVeg": true,
+      "price": 40,
+      "description": "Chilled churned buttermilk seasoned with roasted jeera, black salt & ginger-coriander",
+      "badge": "Cooling",
+      "inStock": true,
+      "isThali": false,
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🥛",
+      "quantity": "250ml Glass"
+    },
+    {
+      "id": "BV-03",
+      "name": "Kokam Sarbat",
+      "marathi": "कोकम सरबत",
+      "category": "Beverages & Seasonal",
+      "isVeg": true,
+      "price": 80,
+      "description": "Refreshing house-made Ratnagiri kokam syrup with roasted cumin & black salt",
+      "badge": "",
+      "inStock": true,
+      "isThali": false,
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🍹",
+      "quantity": "250ml Glass"
+    },
+    {
+      "id": "BV-04",
+      "name": "Puran Poli (2 pcs)",
+      "marathi": "पुरण पोळी (२ नग)",
+      "category": "Beverages & Seasonal",
+      "isVeg": true,
+      "price": 79,
+      "description": "Warm chana-dal & jaggery stuffed sweet flatbread brushed with pure tup (ghee)",
+      "badge": "Traditional Sweet",
+      "inStock": true,
+      "isThali": false,
+      "isAPS": false,
+      "isSeasonal": false,
+      "imagePlaceholder": "🥞",
+      "quantity": "1 Pc"
+    },
+    {
+      "id": "BV-05",
+      "name": "Ukadiche Modak (2 pcs)",
+      "marathi": "उकडीचे मोदक",
+      "category": "Beverages & Seasonal",
+      "isVeg": true,
+      "price": 69,
+      "description": "Steamed rice flour dumplings filled with fresh grated coconut, organic jaggery & nutmeg",
+      "badge": "Seasonal • Pre-order",
+      "inStock": true,
+      "isThali": false,
+      "isAPS": false,
+      "isSeasonal": true,
+      "imagePlaceholder": "🥟",
+      "quantity": "2 Pcs"
+    },
+    {
+      "id": "BV-06",
+      "name": "Ratnagiri Hapus Aamras (Vati)",
+      "marathi": "हापूस आमरस",
+      "category": "Beverages & Seasonal",
+      "isVeg": true,
+      "price": 150,
+      "description": "100% pure Ratnagiri Alphonso mango pulp with a hint of cardamom",
+      "badge": "Seasonal • Pre-order",
+      "inStock": true,
+      "isThali": false,
+      "isAPS": true,
+      "isSeasonal": true,
+      "imagePlaceholder": "🥭",
+      "quantity": "250ml Glass"
+    },
+    {
+      "id": "BV-07",
+      "name": "Festive Special Gavran Thali",
+      "marathi": "सणासुदीची स्पेशल थाळी",
+      "category": "Beverages & Seasonal",
+      "isVeg": true,
+      "price": 425,
+      "description": "Puran Poli, Ukadiche Modak, Katachi Amti, Kurdai, Papad, Masale Bhat, 2 Bhaji & Solkadhi",
+      "badge": "Seasonal • Pre-order",
+      "inStock": true,
+      "isThali": true,
+      "thaliType": "veg",
+      "isAPS": false,
+      "isSeasonal": true,
+      "imagePlaceholder": "🎉",
+      "quantity": "1 Thali (Serves 1)"
+    }
+  ],
+  "orders": [
+    {
+      "orderId": "GC-1059",
+      "otp": "6213",
+      "createdAt": "2026-11-25T12:05:52.697Z",
+      "orderType": "LIVE",
+      "deliverySlot": "Now (35–45 mins)",
+      "status": "Order Received",
+      "ownerDecision": "Accepted",
+      "items": [
+        {
+          "id": "TH-05",
+          "name": "Chicken Thali",
+          "marathi": "गावरान चिकन थाळी",
+          "category": "Thalis",
+          "price": 280,
+          "qty": 2,
+          "lineTotal": 560,
+          "isVeg": false,
+          "isThali": true,
+          "isAPS": false,
+          "isSeasonal": false
+        },
+        {
+          "id": "OFFER-SOLKADHI",
+          "name": "Konkani Solkadhi (FREE 1st Month Thali Offer)",
+          "marathi": "मोफत सोलकढी (थाळी ऑफर)",
+          "price": 0,
+          "qty": 1,
+          "lineTotal": 0,
+          "isVeg": true,
+          "isFreeAddon": true
+        }
+      ],
+      "thaliSharing": null,
+      "subtotal": 560,
+      "deliveryCharge": 0,
+      "isFreeDelivery": true,
+      "baseDeliveryCharge": 35,
+      "packingCharge": 0,
+      "packingChargeEnabled": false,
+      "gstEnabled": true,
+      "gstRate": 5,
+      "gstType": "EXCLUSIVE",
+      "gstNumber": "27AABCG4821M1Z5",
+      "gstAmount": 28,
+      "total": 588,
+      "customer": {
+        "name": "Aakash Mehta",
+        "phone": "+91 98205 55444",
+        "areaId": "powai",
+        "areaName": "Powai (2.5 km • 2.5 km (Borzo 40km))",
+        "distanceKm": 2.5,
+        "address": "Apartment 14B, Hiranandani Gardens, Powai",
+        "landmark": "Near Chandivali Studio"
+      },
+      "payment": {
+        "method": "COD",
+        "provider": "Razorpay • GPay",
+        "status": "COD_COLLECT_ON_DELIVERY",
+        "razorpayPaymentId": null,
+        "razorpayLinkId": null,
+        "shortUrl": null
+      },
+      "partner": {
+        "provider": "Borzo Delivery",
+        "name": "Assigning Delivery Partner...",
+        "phone": "+91 98336 28782",
+        "bike": "2-Wheeler (Borzo Fleet)",
+        "rating": "4.8 ★",
+        "trackingUrl": "https://borzodelivery.com/in/tracking?order_id=GC-1059",
+        "bookingStatus": "PENDING_WALLET_TOPUP",
+        "needsWalletTopup": true,
+        "error": "[\"insufficient_balance\"]"
+      },
+      "kotPrinted": false,
+      "feedback": null
+    },
+    {
+      "orderId": "GC-1057",
+      "otp": "4811",
+      "createdAt": "2026-11-25T08:10:31.391Z",
+      "orderType": "LIVE",
+      "deliverySlot": "Now (35–50 mins)",
+      "status": "Order Received",
+      "ownerDecision": "Accepted",
+      "items": [
+        {
+          "id": "TH-05",
+          "name": "Chicken Thali",
+          "marathi": "गावरान चिकन थाळी",
+          "category": "Thalis",
+          "price": 280,
+          "qty": 1,
+          "lineTotal": 280,
+          "isVeg": false,
+          "isThali": true,
+          "isAPS": false,
+          "isSeasonal": false
+        },
+        {
+          "id": "BD-01",
+          "name": "Jawar Bhakari",
+          "marathi": "ज्वारीची भाकरी",
+          "category": "Breads",
+          "price": 25,
+          "qty": 2,
+          "lineTotal": 50,
+          "isVeg": true,
+          "isThali": false,
+          "isAPS": false,
+          "isSeasonal": false
+        },
+        {
+          "id": "OFFER-SOLKADHI",
+          "name": "Konkani Solkadhi (FREE Thali Welcome Offer)",
+          "marathi": "मोफत सोलकढी",
+          "price": 0,
+          "qty": 1,
+          "lineTotal": 0,
+          "isVeg": true,
+          "isFreeAddon": true
+        }
+      ],
+      "thaliSharing": null,
+      "subtotal": 330,
+      "deliveryCharge": 50,
+      "packingCharge": 20,
+      "total": 400,
+      "customer": {
+        "name": "Priya Deshmukh",
+        "phone": "919082864488",
+        "areaId": "mumbaichandivaliregion",
+        "areaName": "Mumbai / Chandivali Region (5 km from Chandivali)",
+        "distanceKm": 5,
+        "deliveryFee": 50,
+        "address": "Flat 502, Matoshree Apts, Dadar West, near Shivaji Park 400028",
+        "landmark": "Mumbai / Chandivali Region"
+      },
+      "payment": {
+        "method": "COD",
+        "provider": "Cash on Delivery",
+        "status": "COD_COLLECT_ON_DELIVERY",
+        "razorpayPaymentId": null,
+        "razorpayLinkId": null
+      },
+      "partner": {
+        "provider": "Borzo Delivery",
+        "name": "Assigning Delivery Partner...",
+        "phone": "+91 98336 28782",
+        "bike": "2-Wheeler (Borzo Fleet)",
+        "rating": "4.8 ★",
+        "trackingUrl": "https://borzodelivery.com/in/tracking?order_id=GC-1057",
+        "bookingStatus": "PENDING_WALLET_TOPUP",
+        "needsWalletTopup": true,
+        "error": "[\"insufficient_balance\"]"
+      },
+      "kotPrinted": false,
+      "feedback": null
+    },
+    {
+      "orderId": "GC-1056",
+      "otp": "2346",
+      "createdAt": "2026-11-25T08:09:14.624Z",
+      "orderType": "LIVE",
+      "deliverySlot": "Now (35–50 mins)",
+      "status": "Order Received",
+      "ownerDecision": "Accepted",
+      "items": [
+        {
+          "id": "TH-05",
+          "name": "Chicken Thali",
+          "marathi": "गावरान चिकन थाळी",
+          "category": "Thalis",
+          "price": 280,
+          "qty": 1,
+          "lineTotal": 280,
+          "isVeg": false,
+          "isThali": true,
+          "isAPS": false,
+          "isSeasonal": false
+        },
+        {
+          "id": "BR-01",
+          "name": "Veg Dum Biryani",
+          "marathi": "व्हेज बिर्याणी",
+          "category": "Biryani & Rice",
+          "price": 190,
+          "qty": 2,
+          "lineTotal": 380,
+          "isVeg": true,
+          "isThali": false,
+          "isAPS": false,
+          "isSeasonal": false
+        },
+        {
+          "id": "OFFER-SOLKADHI",
+          "name": "Konkani Solkadhi (FREE Thali Welcome Offer)",
+          "marathi": "मोफत सोलकढी",
+          "price": 0,
+          "qty": 1,
+          "lineTotal": 0,
+          "isVeg": true,
+          "isFreeAddon": true
+        }
+      ],
+      "thaliSharing": null,
+      "subtotal": 660,
+      "deliveryCharge": 0,
+      "packingCharge": 20,
+      "total": 680,
+      "customer": {
+        "name": "Priya Deshmukh",
+        "phone": "919082864488",
+        "areaId": "mumbaichandivaliregion",
+        "areaName": "Mumbai / Chandivali Region (5 km from Chandivali)",
+        "distanceKm": 5,
+        "deliveryFee": 0,
+        "address": "Flat 502, Matoshree Apts, Dadar West, near Shivaji Park 400028",
+        "landmark": "Mumbai / Chandivali Region"
+      },
+      "payment": {
+        "method": "COD",
+        "provider": "Cash on Delivery",
+        "status": "COD_COLLECT_ON_DELIVERY",
+        "razorpayPaymentId": null,
+        "razorpayLinkId": null
+      },
+      "partner": {
+        "provider": "Borzo Delivery",
+        "name": "Assigning Delivery Partner...",
+        "phone": "+91 98336 28782",
+        "bike": "2-Wheeler (Borzo Fleet)",
+        "rating": "4.8 ★",
+        "trackingUrl": "",
+        "bookingStatus": "PENDING_WALLET_TOPUP",
+        "needsWalletTopup": true,
+        "error": "[\"insufficient_balance\"]"
+      },
+      "kotPrinted": false,
+      "feedback": null
+    },
+    {
+      "orderId": "GC-1047",
+      "otp": "6369",
+      "createdAt": "2026-11-24T12:44:58.557Z",
+      "orderType": "LIVE",
+      "deliverySlot": "Now (35–45 mins)",
+      "status": "Preparing",
+      "ownerDecision": "Accepted",
+      "items": [
+        {
+          "id": "TH-05",
+          "name": "Chicken Thali",
+          "marathi": "गावरान चिकन थाळी",
+          "category": "Thalis",
+          "price": 280,
+          "qty": 2,
+          "lineTotal": 560,
+          "isVeg": false,
+          "isThali": true,
+          "isAPS": false,
+          "isSeasonal": false
+        },
+        {
+          "id": "OFFER-SOLKADHI",
+          "name": "Konkani Solkadhi (FREE 1st Month Thali Offer)",
+          "marathi": "मोफत सोलकढी (थाळी ऑफर)",
+          "price": 0,
+          "qty": 1,
+          "lineTotal": 0,
+          "isVeg": true,
+          "isFreeAddon": true
+        }
+      ],
+      "thaliSharing": null,
+      "subtotal": 560,
+      "deliveryCharge": 0,
+      "packingCharge": 20,
+      "total": 580,
+      "customer": {
+        "name": "Sneha Kulkarni",
+        "phone": "9820098200",
+        "areaId": "chandivali",
+        "areaName": "Chandivali (1.4 km • 0–3 km)",
+        "distanceKm": 1.4,
+        "address": "B-601, Lake Homes, Powai",
+        "landmark": "Opposite Lake Homes Club House, Gate 2"
+      },
+      "payment": {
+        "method": "COD",
+        "provider": "Cash on Delivery",
+        "status": "COD_COLLECT_ON_DELIVERY",
+        "razorpayPaymentId": null,
+        "razorpayLinkId": null,
+        "shortUrl": null
+      },
+      "partner": {
+        "provider": "Borzo Delivery",
+        "name": "Assigning Delivery Partner...",
+        "phone": "+91 98336 28782",
+        "bike": "2-Wheeler (Borzo Fleet)",
+        "rating": "4.8 ★",
+        "trackingUrl": "",
+        "bookingStatus": "PENDING_WALLET_TOPUP",
+        "needsWalletTopup": true,
+        "error": "[\"insufficient_balance\"]"
+      },
+      "kotPrinted": false,
+      "feedback": null,
+      "kitchenNotes": "Extra spicy rassa, pack bhakari hot in foil"
+    },
+    {
+      "orderId": "GC-1046",
+      "otp": "4651",
+      "createdAt": "2026-11-24T12:44:18.476Z",
+      "orderType": "LIVE",
+      "deliverySlot": "Now (35–45 mins)",
+      "status": "Order Received",
+      "ownerDecision": "Accepted",
+      "items": [
+        {
+          "id": "SURMAI_THALI",
+          "marathi": "",
+          "category": "",
+          "price": 420,
+          "qty": 1,
+          "lineTotal": 420,
+          "isVeg": false,
+          "isThali": false,
+          "isAPS": false,
+          "isSeasonal": false,
+          "name": "Surmai Fish Thali (APS)"
+        },
+        {
+          "id": "SOLKADHI",
+          "marathi": "",
+          "category": "",
+          "price": 0,
+          "qty": 1,
+          "lineTotal": 0,
+          "isVeg": true,
+          "isThali": false,
+          "isAPS": false,
+          "isSeasonal": false,
+          "name": "Konkani Solkadhi"
+        }
+      ],
+      "thaliSharing": null,
+      "subtotal": 0,
+      "deliveryCharge": 0,
+      "packingCharge": 0,
+      "total": 0,
+      "customer": {
+        "name": "Sneha Kulkarni",
+        "phone": "9820098200",
+        "areaId": "chandivali",
+        "areaName": "Chandivali (1.4 km • 0–3 km)",
+        "distanceKm": 1.4,
+        "address": "B-601, Lake Homes, Powai",
+        "landmark": "Near D-Mart"
+      },
+      "payment": {
+        "method": "COD",
+        "provider": "Cash on Delivery",
+        "status": "COD_COLLECT_ON_DELIVERY",
+        "razorpayPaymentId": null,
+        "razorpayLinkId": null,
+        "shortUrl": null
+      },
+      "partner": {
+        "provider": "Borzo Delivery",
+        "name": "Assigning Delivery Partner...",
+        "phone": "+91 98336 28782",
+        "bike": "2-Wheeler (Borzo Fleet)",
+        "rating": "4.8 ★",
+        "trackingUrl": "",
+        "bookingStatus": "PENDING_WALLET_TOPUP",
+        "needsWalletTopup": true,
+        "error": "[\"insufficient_balance\"]"
+      },
+      "kotPrinted": false,
+      "feedback": null
+    },
+    {
+      "orderId": "GC-1045",
+      "otp": "1949",
+      "createdAt": "2026-11-24T12:31:47.473Z",
+      "orderType": "LIVE",
+      "deliverySlot": "Now (35–45 mins)",
+      "status": "Order Received",
+      "ownerDecision": "Accepted",
+      "items": [
+        {
+          "id": "MC-101",
+          "name": "Gavran Chicken Thali",
+          "marathi": "",
+          "category": "",
+          "price": 290,
+          "qty": 1,
+          "lineTotal": 290,
+          "isVeg": true,
+          "isThali": false,
+          "isAPS": false,
+          "isSeasonal": false
+        }
+      ],
+      "thaliSharing": null,
+      "subtotal": 290,
+      "deliveryCharge": 30,
+      "packingCharge": 20,
+      "total": 340,
+      "customer": {
+        "name": "Rohan Sharma",
+        "phone": "9833628782",
+        "areaId": "chandivali",
+        "areaName": "Chandivali (1.4 km • 0–3 km)",
+        "distanceKm": 1.4,
+        "address": "Flat 302, Nahar Amrit Shakti, Chandivali",
+        "landmark": "Near D-Mart"
+      },
+      "payment": {
+        "method": "COD",
+        "provider": "Cash on Delivery",
+        "status": "COD_COLLECT_ON_DELIVERY",
+        "razorpayPaymentId": null,
+        "razorpayLinkId": null,
+        "shortUrl": null
+      },
+      "partner": {
+        "provider": "Borzo Delivery API",
+        "name": "⚠️ Auto-Book Failed — Pending Manual Borzo Booking",
+        "phone": "+91 98336 28782",
+        "bike": "Manual Dispatch Required",
+        "rating": "—",
+        "trackingUrl": "",
+        "bookingStatus": "FAILED_MANUAL_NEEDED",
+        "error": "[\"insufficient_balance\"]"
+      },
+      "kotPrinted": false,
+      "feedback": null
+    },
+    {
+      "orderId": "GC-1044",
+      "otp": "2897",
+      "createdAt": "2026-11-24T11:04:15.616Z",
+      "orderType": "PRE_ORDER",
+      "deliverySlot": "9:30 PM",
+      "status": "Order Received",
+      "ownerDecision": "Accepted",
+      "items": [
+        {
+          "id": "TH-09",
+          "name": "Special Mutton Thali",
+          "marathi": "स्पेशल मटण थाळी",
+          "category": "Thalis",
+          "price": 380,
+          "qty": 1,
+          "lineTotal": 380,
+          "isVeg": false,
+          "isThali": true,
+          "isAPS": false,
+          "isSeasonal": false
+        },
+        {
+          "id": "TH-08",
+          "name": "Mutton Thali",
+          "marathi": "मटण थाळी",
+          "category": "Thalis",
+          "price": 355,
+          "qty": 1,
+          "lineTotal": 355,
+          "isVeg": false,
+          "isThali": true,
+          "isAPS": false,
+          "isSeasonal": false
+        },
+        {
+          "id": "OFFER-SOLKADHI",
+          "name": "Konkani Solkadhi (FREE 1st Month Thali Offer)",
+          "marathi": "मोफत सोलकढी",
+          "price": 0,
+          "qty": 1,
+          "lineTotal": 0,
+          "isVeg": true,
+          "isFreeAddon": true
+        }
+      ],
+      "thaliSharing": null,
+      "subtotal": 735,
+      "deliveryCharge": 0,
+      "packingCharge": 20,
+      "total": 755,
+      "customer": {
+        "name": "Garv Kataria",
+        "phone": "919082864488",
+        "areaId": "kanjurmarg_west",
+        "areaName": "Kanjurmarg West (7.6 km • 6–9 km)",
+        "distanceKm": 7.6,
+        "address": "Flat 704, Nahar Amrit Shakti, Iris Building, Chandivali",
+        "landmark": "Near Main Road"
+      },
+      "payment": {
+        "method": "UPI",
+        "provider": "Razorpay Payment Link (UPI/Card)",
+        "status": "PAID",
+        "razorpayPaymentId": "pay_Sim_1795518255615",
+        "razorpayLinkId": "plink_GaaV_GC-1044",
+        "shortUrl": "https://rzp.io/i/gaavcurry-gc-1044"
+      },
+      "partner": {
+        "provider": "Borzo Delivery API (Simulation)",
+        "borzoOrderId": "BORZO_SIM_GC-1044",
+        "name": "Mangesh Kadam",
+        "phone": "+91 97691 88210",
+        "bike": "MH-02-DZ-2271 (Borzo Bike)",
+        "rating": "4.9 ★",
+        "trackingUrl": "https://borzodelivery.com/in/tracking/sim-GC-1044",
+        "bookingStatus": "AUTO_ASSIGNED"
+      },
+      "kotPrinted": false,
+      "feedback": null
+    },
+    {
+      "orderId": "GC-1043",
+      "otp": "2930",
+      "createdAt": "2026-11-24T08:55:52.519Z",
+      "orderType": "PRE_ORDER",
+      "deliverySlot": "7:30 PM",
+      "status": "Order Received",
+      "ownerDecision": "Accepted",
+      "items": [
+        {
+          "id": "TH-05",
+          "name": "Chicken Thali",
+          "marathi": "गावरान चिकन थाळी",
+          "category": "Thalis",
+          "price": 280,
+          "qty": 1,
+          "lineTotal": 280,
+          "isVeg": false,
+          "isThali": true,
+          "isAPS": false,
+          "isSeasonal": false
+        },
+        {
+          "id": "OFFER-SOLKADHI",
+          "name": "Konkani Solkadhi (FREE 1st Month Thali Offer)",
+          "marathi": "मोफत सोलकढी",
+          "price": 0,
+          "qty": 1,
+          "lineTotal": 0,
+          "isVeg": true,
+          "isFreeAddon": true
+        }
+      ],
+      "thaliSharing": null,
+      "subtotal": 280,
+      "deliveryCharge": 30,
+      "packingCharge": 20,
+      "total": 330,
+      "customer": {
+        "name": "Rahul Patil",
+        "phone": "919898112233",
+        "areaId": "powai",
+        "areaName": "Powai (Hiranandani / IIT) (2.5 km • 0–3 km)",
+        "distanceKm": 2.5,
+        "address": "Flat 704, Nahar Amrit Shakti, Iris Building, Chandivali",
+        "landmark": "Near Main Road"
+      },
+      "payment": {
+        "method": "UPI",
+        "provider": "Razorpay Payment Link (UPI/Card)",
+        "status": "PAID",
+        "razorpayPaymentId": "pay_Sim_1795510552519",
+        "razorpayLinkId": "plink_GaaV_GC-1043",
+        "shortUrl": "https://rzp.io/i/gaavcurry-gc-1043"
+      },
+      "partner": {
+        "provider": "Porter Business API",
+        "name": "Santosh Sawant",
+        "phone": "+91 98672 33419",
+        "bike": "MH-03-CP-9104",
+        "rating": "4.9 ★",
+        "trackingUrl": "https://porter.in/track/GC-1043",
+        "bookingStatus": "AUTO_ASSIGNED"
+      },
+      "kotPrinted": false,
+      "feedback": null
+    },
+    {
+      "orderId": "GC-1041",
+      "otp": "3918",
+      "createdAt": "2026-11-24T08:14:20.167Z",
+      "orderType": "LIVE",
+      "deliverySlot": "Now (35–45 mins)",
+      "status": "Preparing",
+      "ownerDecision": "Accepted",
+      "items": [
+        {
+          "id": "TH-05",
+          "name": "Chicken Thali",
+          "marathi": "गावरान चिकन थाळी",
+          "price": 280,
+          "qty": 1,
+          "isVeg": false,
+          "isThali": true
+        },
+        {
+          "id": "SN-02",
+          "name": "Mumbai Vada Pav",
+          "marathi": "मुंबई वडा पाव",
+          "price": 35,
+          "qty": 2,
+          "isVeg": true,
+          "isThali": false
+        },
+        {
+          "id": "BV-01",
+          "name": "Konkani Solkadhi (FREE Thali Offer)",
+          "marathi": "सोलकढी",
+          "price": 0,
+          "qty": 1,
+          "isVeg": true,
+          "isFreeAddon": true
+        }
+      ],
+      "thaliSharing": null,
+      "subtotal": 350,
+      "deliveryCharge": 30,
+      "packingCharge": 20,
+      "total": 400,
+      "customer": {
+        "name": "Priya Deshmukh",
+        "phone": "98765 43210",
+        "areaId": "chandivali",
+        "areaName": "Chandivali (1.4 km • 0–3 km slab)",
+        "distanceKm": 1.4,
+        "address": "Flat 704, Nahar Amrit Shakti, Iris Building, Chandivali",
+        "landmark": "Near Nahar International School"
+      },
+      "payment": {
+        "method": "UPI",
+        "provider": "Razorpay • GPay",
+        "status": "PAID",
+        "razorpayPaymentId": "pay_P9xGaav1041",
+        "razorpayLinkId": "plink_GaaV1041"
+      },
+      "partner": {
+        "provider": "Porter Business API",
+        "name": "Santosh Sawant (Borzo Live)",
+        "phone": "+91 98336 28782",
+        "bike": "Motorbike (Borzo)",
+        "rating": "4.8 ★",
+        "trackingUrl": "https://porter.in/track/GC-1041",
+        "bookingStatus": "AUTO_ASSIGNED"
+      },
+      "kotPrinted": true,
+      "feedback": {
+        "rating": 5,
+        "comment": "Gavran Chicken Thali ani Bhakari ekdum ghar sarkhi chav! Fast delivery in Chandivali.",
+        "submittedAt": "2026-11-24T08:38:20.168Z"
+      }
+    },
+    {
+      "orderId": "GC-1039",
+      "otp": "7812",
+      "createdAt": "2026-11-23T09:53:50.349Z",
+      "orderType": "LIVE",
+      "deliverySlot": "Dinner 8:30 PM",
+      "status": "Delivered",
+      "ownerDecision": "Accepted",
+      "items": [
+        {
+          "id": "TH-05",
+          "name": "Chicken Thali",
+          "price": 280,
+          "qty": 2,
+          "lineTotal": 560,
+          "isVeg": false,
+          "isThali": true
+        },
+        {
+          "id": "BV-01",
+          "name": "Konkani Solkadhi",
+          "price": 80,
+          "qty": 2,
+          "lineTotal": 160,
+          "isVeg": true
+        }
+      ],
+      "subtotal": 720,
+      "deliveryCharge": 0,
+      "packingCharge": 20,
+      "total": 740,
+      "customer": {
+        "name": "Vikas Shinde",
+        "phone": "9821144556",
+        "areaId": "powai",
+        "areaName": "Powai (2.5 km • 0–3 km)",
+        "distanceKm": 2.5,
+        "address": "Tower 4, Hiranandani Gardens, Powai",
+        "landmark": "Opposite Haiko Mall"
+      },
+      "payment": {
+        "method": "UPI",
+        "provider": "Razorpay UPI",
+        "status": "PAID"
+      },
+      "partner": {
+        "provider": "Borzo Delivery",
+        "name": "Kailash Patil",
+        "bike": "MH-03-BW-9214"
+      }
+    },
+    {
+      "orderId": "GC-1038",
+      "otp": "4421",
+      "createdAt": "2026-11-23T07:53:50.349Z",
+      "orderType": "LIVE",
+      "deliverySlot": "Dinner 7:30 PM",
+      "status": "Delivered",
+      "ownerDecision": "Accepted",
+      "items": [
+        {
+          "id": "TH-11",
+          "name": "Surmai Fish Thali (APS)",
+          "price": 420,
+          "qty": 1,
+          "lineTotal": 420,
+          "isVeg": false,
+          "isThali": true
+        },
+        {
+          "id": "SN-02",
+          "name": "Mumbai Vada Pav",
+          "price": 35,
+          "qty": 2,
+          "lineTotal": 70,
+          "isVeg": true
+        }
+      ],
+      "subtotal": 490,
+      "deliveryCharge": 30,
+      "packingCharge": 20,
+      "total": 540,
+      "customer": {
+        "name": "Anjali Sawant",
+        "phone": "9819922334",
+        "areaId": "chandivali",
+        "areaName": "Chandivali (1.2 km • 0–3 km)",
+        "distanceKm": 1.2,
+        "address": "B-204, Nahar Amrit Shakti, Chandivali",
+        "landmark": "Near Club House"
+      },
+      "payment": {
+        "method": "COD",
+        "provider": "Cash on Delivery",
+        "status": "PAID"
+      },
+      "partner": {
+        "provider": "Borzo Delivery",
+        "name": "Sachin Jadhav",
+        "bike": "MH-02-CP-1190"
+      }
+    },
+    {
+      "orderId": "GC-1035",
+      "otp": "9103",
+      "createdAt": "2026-11-22T08:53:50.349Z",
+      "orderType": "LIVE",
+      "deliverySlot": "Lunch 1:30 PM",
+      "status": "Delivered",
+      "ownerDecision": "Accepted",
+      "items": [
+        {
+          "id": "TH-01",
+          "name": "Veg Thali",
+          "price": 175,
+          "qty": 2,
+          "lineTotal": 350,
+          "isVeg": true,
+          "isThali": true
+        },
+        {
+          "id": "BV-01",
+          "name": "Konkani Solkadhi",
+          "price": 80,
+          "qty": 1,
+          "lineTotal": 80,
+          "isVeg": true
+        }
+      ],
+      "subtotal": 430,
+      "deliveryCharge": 30,
+      "packingCharge": 20,
+      "total": 480,
+      "customer": {
+        "name": "Manish Joshi",
+        "phone": "9867711223",
+        "areaId": "marol",
+        "areaName": "Marol (4.2 km • 3–6 km)",
+        "distanceKm": 4.2,
+        "address": "Flat 501, Marol Military Road, Andheri East",
+        "landmark": "Near Fire Brigade"
+      },
+      "payment": {
+        "method": "UPI",
+        "provider": "Razorpay UPI",
+        "status": "PAID"
+      },
+      "partner": {
+        "provider": "Borzo Delivery",
+        "name": "Manoj More",
+        "bike": "MH-03-DK-4412"
+      }
+    },
+    {
+      "orderId": "GC-1032",
+      "otp": "2289",
+      "createdAt": "2026-11-21T10:53:50.349Z",
+      "orderType": "LIVE",
+      "deliverySlot": "Dinner 9:00 PM",
+      "status": "Delivered",
+      "ownerDecision": "Accepted",
+      "items": [
+        {
+          "id": "TH-08",
+          "name": "Mutton Thali",
+          "price": 355,
+          "qty": 2,
+          "lineTotal": 710,
+          "isVeg": false,
+          "isThali": true
+        }
+      ],
+      "subtotal": 710,
+      "deliveryCharge": 0,
+      "packingCharge": 20,
+      "total": 730,
+      "customer": {
+        "name": "Suresh Patil",
+        "phone": "9820033445",
+        "areaId": "ghatkopar_w",
+        "areaName": "Ghatkopar West (7.1 km • 6–9 km)",
+        "distanceKm": 7.1,
+        "address": "C-702, LBS Marg, Ghatkopar West",
+        "landmark": "Near R-City Mall"
+      },
+      "payment": {
+        "method": "UPI",
+        "provider": "Razorpay UPI",
+        "status": "PAID"
+      },
+      "partner": {
+        "provider": "Borzo Delivery",
+        "name": "Deepak Shinde",
+        "bike": "MH-01-EE-8891"
+      }
+    },
+    {
+      "orderId": "GC-1028",
+      "otp": "6712",
+      "createdAt": "2026-11-19T06:53:50.349Z",
+      "orderType": "LIVE",
+      "deliverySlot": "Lunch 12:30 PM",
+      "status": "Delivered",
+      "ownerDecision": "Accepted",
+      "items": [
+        {
+          "id": "TH-05",
+          "name": "Chicken Thali",
+          "price": 280,
+          "qty": 3,
+          "lineTotal": 840,
+          "isVeg": false,
+          "isThali": true
+        }
+      ],
+      "subtotal": 840,
+      "deliveryCharge": 0,
+      "packingCharge": 30,
+      "total": 870,
+      "customer": {
+        "name": "Aditi Kadam",
+        "phone": "9819955667",
+        "areaId": "powai",
+        "areaName": "Powai (3.1 km • 3–6 km)",
+        "distanceKm": 3.1,
+        "address": "B-12, Raheja Vihar, Powai",
+        "landmark": "Near Gopal Sharma School"
+      },
+      "payment": {
+        "method": "COD",
+        "provider": "Cash on Delivery",
+        "status": "PAID"
+      },
+      "partner": {
+        "provider": "Borzo Delivery",
+        "name": "Ramesh Kadam",
+        "bike": "MH-02-FK-4819"
+      }
+    },
+    {
+      "orderId": "GC-1020",
+      "otp": "3310",
+      "createdAt": "2026-11-12T12:53:50.349Z",
+      "orderType": "LIVE",
+      "deliverySlot": "Dinner 8:30 PM",
+      "status": "Delivered",
+      "ownerDecision": "Accepted",
+      "items": [
+        {
+          "id": "TH-12",
+          "name": "Pomfret Fish Thali (APS)",
+          "price": 495,
+          "qty": 2,
+          "lineTotal": 990,
+          "isVeg": false,
+          "isThali": true
+        }
+      ],
+      "subtotal": 990,
+      "deliveryCharge": 0,
+      "packingCharge": 20,
+      "total": 1010,
+      "customer": {
+        "name": "Nitin Rane",
+        "phone": "9820066778",
+        "areaId": "powai",
+        "areaName": "Powai (2.8 km • 0–3 km)",
+        "distanceKm": 2.8,
+        "address": "Lake Supreme, Powai",
+        "landmark": "Near Galleria"
+      },
+      "payment": {
+        "method": "UPI",
+        "provider": "Razorpay UPI",
+        "status": "PAID"
+      },
+      "partner": {
+        "provider": "Borzo Delivery",
+        "name": "Anil Gaikwad",
+        "bike": "MH-03-AX-1029"
+      }
+    },
+    {
+      "orderId": "GC-1015",
+      "otp": "8821",
+      "createdAt": "2026-11-06T12:53:50.349Z",
+      "orderType": "LIVE",
+      "deliverySlot": "Lunch 1:00 PM",
+      "status": "Delivered",
+      "ownerDecision": "Accepted",
+      "items": [
+        {
+          "id": "TH-02",
+          "name": "Pithale Bhakari Thali",
+          "price": 195,
+          "qty": 2,
+          "lineTotal": 390,
+          "isVeg": true,
+          "isThali": true
+        },
+        {
+          "id": "BV-01",
+          "name": "Konkani Solkadhi",
+          "price": 80,
+          "qty": 2,
+          "lineTotal": 160,
+          "isVeg": true
+        }
+      ],
+      "subtotal": 550,
+      "deliveryCharge": 0,
+      "packingCharge": 20,
+      "total": 570,
+      "customer": {
+        "name": "Sunita Gawade",
+        "phone": "9833344556",
+        "areaId": "chandivali",
+        "areaName": "Chandivali (0.8 km • 0–3 km)",
+        "distanceKm": 0.8,
+        "address": "Sangharsh Nagar, Chandivali",
+        "landmark": "Mhada Colony"
+      },
+      "payment": {
+        "method": "COD",
+        "provider": "Cash on Delivery",
+        "status": "PAID"
+      },
+      "partner": {
+        "provider": "Borzo Delivery",
+        "name": "Sunil Pawar",
+        "bike": "MH-02-ZZ-9912"
+      }
+    },
+    {
+      "orderId": "GC-1008",
+      "otp": "5519",
+      "createdAt": "2026-10-30T12:53:50.349Z",
+      "orderType": "LIVE",
+      "deliverySlot": "Dinner 8:00 PM",
+      "status": "Delivered",
+      "ownerDecision": "Accepted",
+      "items": [
+        {
+          "id": "TH-05",
+          "name": "Chicken Thali",
+          "price": 280,
+          "qty": 4,
+          "lineTotal": 1120,
+          "isVeg": false,
+          "isThali": true
+        }
+      ],
+      "subtotal": 1120,
+      "deliveryCharge": 0,
+      "packingCharge": 40,
+      "total": 1160,
+      "customer": {
+        "name": "Girish Mahajan",
+        "phone": "9819977889",
+        "areaId": "vikhroli_w",
+        "areaName": "Vikhroli West (6.8 km • 6–9 km)",
+        "distanceKm": 6.8,
+        "address": "Godrej Platinum, Vikhroli West",
+        "landmark": "Eastern Express Highway"
+      },
+      "payment": {
+        "method": "UPI",
+        "provider": "Razorpay UPI",
+        "status": "PAID"
+      },
+      "partner": {
+        "provider": "Borzo Delivery",
+        "name": "Prashant Tambe",
+        "bike": "MH-04-AB-1234"
+      }
+    }
+  ],
+  "ownerNotifications": [],
+  "chatThreads": {
+    "919820098200": {
+      "phone": "919820098200",
+      "name": "Sneha Kulkarni",
+      "unread": false,
+      "lastMessage": "[Live Borzo Tracking Sent] 📍 https://borzodelivery.com/in/tracking?order_id=GC-1047 • Doorstep OTP: 6369",
+      "lastMessageTime": "2026-11-24T13:00:11.494Z",
+      "messages": [
+        {
+          "id": "MSG-001",
+          "direction": "incoming",
+          "sender": "Sneha Kulkarni",
+          "text": "Hi Gaav Curry, maine Chicken Thali order ki hai. Kitna time lagega?",
+          "orderId": "GC-1047",
+          "timestamp": "2026-11-24T12:39:26.159Z"
+        },
+        {
+          "id": "MSG-002",
+          "direction": "outgoing",
+          "sender": "Gaav Curry Kitchen",
+          "text": "Namaskar Sneha ji! 🙏 Aapka order #GC-1047 kitchen mein prepare ho raha hai. Hand-patted bhakari garam sek rahe hain.",
+          "orderId": "GC-1047",
+          "timestamp": "2026-11-24T12:42:26.159Z"
+        },
+        {
+          "id": "MSG-003",
+          "direction": "incoming",
+          "sender": "Sneha Kulkarni",
+          "text": "Super! Please thoda spicy rassa bhejna and extra kokam solkadhi chilled honi chahiye.",
+          "orderId": "GC-1047",
+          "timestamp": "2026-11-24T12:44:26.159Z"
+        },
+        {
+          "id": "MSG-004",
+          "direction": "outgoing",
+          "sender": "Gaav Curry Kitchen",
+          "text": "Ji bilkul, rider garam pack leke nikal raha hai!",
+          "orderId": "GC-1047",
+          "timestamp": "2026-11-24T12:45:26.159Z"
+        },
+        {
+          "id": "MSG-1795525211494-804",
+          "direction": "outgoing",
+          "sender": "Gaav Curry Kitchen",
+          "text": "[Live Borzo Tracking Sent] 📍 https://borzodelivery.com/in/tracking?order_id=GC-1047 • Doorstep OTP: 6369",
+          "orderId": "GC-1047",
+          "timestamp": "2026-11-24T13:00:11.494Z"
+        }
+      ]
+    },
+    "919876543210": {
+      "phone": "919876543210",
+      "name": "Priya Deshmukh",
+      "unread": false,
+      "lastMessage": "[Live Borzo Tracking Sent] 📍 https://porter.in/track/GC-1041 • Doorstep OTP: 3918",
+      "lastMessageTime": "2026-11-24T13:02:02.076Z",
+      "messages": [
+        {
+          "id": "MSG-101",
+          "direction": "incoming",
+          "sender": "Priya Deshmukh",
+          "text": "Hello, aaj ka fresh Surmai fish available hai kya?",
+          "orderId": "GC-1041",
+          "timestamp": "2026-11-24T11:38:26.159Z"
+        },
+        {
+          "id": "MSG-102",
+          "direction": "outgoing",
+          "sender": "Gaav Curry Kitchen",
+          "text": "Ho madam! Aaj morning fresh APS Surmai aayi hai, tawa fry mast banta hai.",
+          "orderId": "GC-1041",
+          "timestamp": "2026-11-24T11:43:26.159Z"
+        },
+        {
+          "id": "MSG-103",
+          "direction": "incoming",
+          "sender": "Priya Deshmukh",
+          "text": "Bahut zabardast Surmai Thali thi! ⭐⭐⭐⭐⭐ rating diya WhatsApp pe.",
+          "orderId": "GC-1041",
+          "timestamp": "2026-11-24T12:08:26.159Z"
+        },
+        {
+          "id": "MSG-1795525322076-568",
+          "direction": "outgoing",
+          "sender": "Gaav Curry Kitchen",
+          "text": "[Live Borzo Tracking Sent] 📍 https://porter.in/track/GC-1041 • Doorstep OTP: 3918",
+          "orderId": "GC-1041",
+          "timestamp": "2026-11-24T13:02:02.076Z"
+        }
+      ]
+    },
+    "919082864488": {
+      "phone": "919082864488",
+      "name": "Garv Kataria",
+      "unread": false,
+      "lastMessage": "Talk to Owner",
+      "lastMessageTime": "2026-11-25T06:54:55.279Z",
+      "messages": [
+        {
+          "id": "MSG-201",
+          "direction": "incoming",
+          "sender": "Garv Kataria",
+          "text": "Kanjurmarg deliver hoga kya bhai 4 thali ka bulk order?",
+          "orderId": "GC-1044",
+          "timestamp": "2026-11-24T12:31:26.159Z"
+        },
+        {
+          "id": "MSG-1795588471676-746",
+          "direction": "incoming",
+          "sender": "Garv Kataria",
+          "text": "Hi",
+          "orderId": null,
+          "timestamp": "2026-11-25T06:34:31.676Z"
+        },
+        {
+          "id": "MSG-1795589695279-685",
+          "direction": "incoming",
+          "sender": "Garv Kataria",
+          "text": "Talk to Owner",
+          "orderId": null,
+          "timestamp": "2026-11-25T06:54:55.279Z"
+        }
+      ]
+    },
+    "919833628782": {
+      "phone": "919833628782",
+      "name": "Rohan Sharma",
+      "unread": false,
+      "lastMessage": "Order received. OTP 1949 noted.",
+      "lastMessageTime": "2026-11-24T11:53:26.159Z",
+      "messages": [
+        {
+          "id": "MSG-301",
+          "direction": "outgoing",
+          "sender": "Gaav Curry Kitchen",
+          "text": "Namaskar Rohan! Aapka order #GC-1045 confirm ho gaya hai. Borzo rider dispatch ho raha hai.",
+          "orderId": "GC-1045",
+          "timestamp": "2026-11-24T11:51:26.159Z"
+        },
+        {
+          "id": "MSG-302",
+          "direction": "incoming",
+          "sender": "Rohan Sharma",
+          "text": "Order received. OTP 1949 noted.",
+          "orderId": "GC-1045",
+          "timestamp": "2026-11-24T11:53:26.159Z"
+        }
+      ]
+    },
+    "919000000001": {
+      "phone": "919000000001",
+      "name": "Test Customer",
+      "unread": false,
+      "lastMessage": "BTN_CLEAR_CART",
+      "lastMessageTime": "2026-11-25T12:31:55.176Z",
+      "messages": [
+        {
+          "id": "MSG-1795609907583-938",
+          "direction": "incoming",
+          "sender": "Test Customer",
+          "text": "Hi",
+          "orderId": null,
+          "timestamp": "2026-11-25T12:31:47.583Z"
+        },
+        {
+          "id": "MSG-1795609908780-809",
+          "direction": "incoming",
+          "sender": "Test Customer",
+          "text": "ADD_TH-05",
+          "orderId": null,
+          "timestamp": "2026-11-25T12:31:48.780Z"
+        },
+        {
+          "id": "MSG-1795609909525-547",
+          "direction": "incoming",
+          "sender": "Test Customer",
+          "text": "BTN_APPLY_COUPON",
+          "orderId": null,
+          "timestamp": "2026-11-25T12:31:49.525Z"
+        },
+        {
+          "id": "MSG-1795609910328-973",
+          "direction": "incoming",
+          "sender": "Test Customer",
+          "text": "APPLY_COUPON_FIRSTFREE",
+          "orderId": null,
+          "timestamp": "2026-11-25T12:31:50.328Z"
+        },
+        {
+          "id": "MSG-1795609910974-387",
+          "direction": "incoming",
+          "sender": "Test Customer",
+          "text": "BTN_CHECKOUT",
+          "orderId": null,
+          "timestamp": "2026-11-25T12:31:50.974Z"
+        },
+        {
+          "id": "MSG-1795609911698-958",
+          "direction": "incoming",
+          "sender": "Test Customer",
+          "text": "FC Road Shivajinagar Pune 411005",
+          "orderId": null,
+          "timestamp": "2026-11-25T12:31:51.698Z"
+        },
+        {
+          "id": "MSG-1795609912363-145",
+          "direction": "incoming",
+          "sender": "Test Customer",
+          "text": "Virar",
+          "orderId": null,
+          "timestamp": "2026-11-25T12:31:52.363Z"
+        },
+        {
+          "id": "MSG-1795609913078-793",
+          "direction": "incoming",
+          "sender": "Test Customer",
+          "text": "https://www.google.com/maps?q=19.0596,72.8295",
+          "orderId": null,
+          "timestamp": "2026-11-25T12:31:53.078Z"
+        },
+        {
+          "id": "MSG-1795609914174-385",
+          "direction": "incoming",
+          "sender": "Test Customer",
+          "text": "Majiwada",
+          "orderId": null,
+          "timestamp": "2026-11-25T12:31:54.174Z"
+        },
+        {
+          "id": "MSG-1795609915176-194",
+          "direction": "incoming",
+          "sender": "Test Customer",
+          "text": "BTN_CLEAR_CART",
+          "orderId": null,
+          "timestamp": "2026-11-25T12:31:55.176Z"
+        }
+      ]
+    }
+  },
+  "customers": [],
+  "webhookLogs": [
+    {
+      "id": "WH-1795609915870-616",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919000000001 (interactive)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919000000001",
+        "type": "interactive",
+        "interactive": {
+          "type": "button",
+          "body": {
+            "text": "🗑️ Your cart has been cleared. Tap below to start fresh:"
+          },
+          "action": {
+            "buttons": [
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "BTN_VIEW_MENU",
+                  "title": "View Menu 🍽️"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "response": {
+        "messaging_product": "whatsapp",
+        "contacts": [
+          {
+            "input": "919000000001",
+            "wa_id": "919000000001"
+          }
+        ],
+        "messages": [
+          {
+            "id": "wamid.HBgMOTE5MDAwMDAwMDAxFQIAERgSNjAzMThFRDU0NjYwODM2REFCAA=="
+          }
+        ]
+      },
+      "timestamp": "2026-11-25T12:31:55.870Z"
+    },
+    {
+      "id": "WH-1795609915159-109",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919000000001 (interactive)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919000000001",
+        "type": "interactive",
+        "interactive": {
+          "type": "button",
+          "header": {
+            "type": "text",
+            "text": "Total: ₹335 • Verified <=40km ✅"
+          },
+          "body": {
+            "text": "🧾 *Gaav Curry • Order Summary*\n✅ *Map Location Eligible:* 1.6 km / 40 km (Powai)\n────────────────────────\n• Chicken Thali ×1 = ₹280\n• 🎁 Konkani Solkadhi ×1 = FREE\n• 🎁 *Konkani Solkadhi* (Coupon FIRSTFREE) = *FREE (₹0)*\n────────────────────────\nSubtotal: ₹280\nPacking: ₹20\n• Borzo Delivery (1.6 km • Powai): *₹35*\n*Grand Total: ₹335*\n\n📍 *Deliver to:* Flat 402, Lake Homes (Powai • Map Pin 19.1176, 72.9060)\n🛵 *Speed:* Fresh in ~35–50 mins via Borzo Express\n\nHow would you like to pay? Tap below:"
+          },
+          "action": {
+            "buttons": [
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "PAY_UPI",
+                  "title": "💳 Pay Online (UPI/GPay)"
+                }
+              },
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "PAY_COD",
+                  "title": "💵 Cash on Delivery"
+                }
+              },
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "BTN_APPLY_COUPON",
+                  "title": "🏷️ Apply Coupon"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "response": {
+        "error": {
+          "message": "(#131009) Parameter value is not valid",
+          "code": 131009,
+          "type": "OAuthException",
+          "error_data": {
+            "messaging_product": "whatsapp",
+            "details": "Button title length invalid. Min length: 1, Max length: 20"
+          },
+          "fbtrace_id": "AaLDQtxTuVui2H9evMLZMY_"
+        }
+      },
+      "timestamp": "2026-11-25T12:31:55.159Z"
+    },
+    {
+      "id": "WH-1795609914652-353",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919000000001 (interactive)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919000000001",
+        "type": "interactive",
+        "interactive": {
+          "type": "button",
+          "header": {
+            "type": "text",
+            "text": "Total: ₹450 • Verified <=40km ✅"
+          },
+          "body": {
+            "text": "🧾 *Gaav Curry • Order Summary*\n✅ *Map Location Eligible:* 19.3 km / 40 km (Majiwada)\n────────────────────────\n• Chicken Thali ×1 = ₹280\n• 🎁 Konkani Solkadhi ×1 = FREE\n• 🎁 *Konkani Solkadhi* (Coupon FIRSTFREE) = *FREE (₹0)*\n────────────────────────\nSubtotal: ₹280\nPacking: ₹20\n• Borzo Delivery (19.3 km • Majiwada): *₹150*\n*Grand Total: ₹450*\n\n📍 *Deliver to:* Majiwada (19.2183, 72.9781) (Map Pin • 19.3 km)\n🛵 *Speed:* Fresh in ~35–50 mins via Borzo Express\n\nHow would you like to pay? Tap below:"
+          },
+          "action": {
+            "buttons": [
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "PAY_UPI",
+                  "title": "💳 Pay Online (UPI/GPay)"
+                }
+              },
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "PAY_COD",
+                  "title": "💵 Cash on Delivery"
+                }
+              },
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "BTN_APPLY_COUPON",
+                  "title": "🏷️ Apply Coupon"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "response": {
+        "error": {
+          "message": "(#131009) Parameter value is not valid",
+          "code": 131009,
+          "type": "OAuthException",
+          "error_data": {
+            "messaging_product": "whatsapp",
+            "details": "Button title length invalid. Min length: 1, Max length: 20"
+          },
+          "fbtrace_id": "ATRUOfreD4BG2FXzGWcYsC_"
+        }
+      },
+      "timestamp": "2026-11-25T12:31:54.652Z"
+    },
+    {
+      "id": "WH-1795609914165-605",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919000000001 (interactive)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919000000001",
+        "type": "interactive",
+        "interactive": {
+          "type": "button",
+          "header": {
+            "type": "text",
+            "text": "Total: ₹420 • Verified <=40km ✅"
+          },
+          "body": {
+            "text": "🧾 *Gaav Curry • Order Summary*\n✅ *Map Location Eligible:* 12 km / 40 km (Bandra)\n────────────────────────\n• Chicken Thali ×1 = ₹280\n• 🎁 Konkani Solkadhi ×1 = FREE\n• 🎁 *Konkani Solkadhi* (Coupon FIRSTFREE) = *FREE (₹0)*\n────────────────────────\nSubtotal: ₹280\nPacking: ₹20\n• Borzo Delivery (12 km • Bandra): *₹120*\n*Grand Total: ₹420*\n\n📍 *Deliver to:* https://www.google.com/maps?q=19.0596,72.8295 (Bandra • 12 km)\n🛵 *Speed:* Fresh in ~35–50 mins via Borzo Express\n\nHow would you like to pay? Tap below:"
+          },
+          "action": {
+            "buttons": [
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "PAY_UPI",
+                  "title": "💳 Pay Online (UPI/GPay)"
+                }
+              },
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "PAY_COD",
+                  "title": "💵 Cash on Delivery"
+                }
+              },
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "BTN_APPLY_COUPON",
+                  "title": "🏷️ Apply Coupon"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "response": {
+        "error": {
+          "message": "(#131009) Parameter value is not valid",
+          "code": 131009,
+          "type": "OAuthException",
+          "error_data": {
+            "messaging_product": "whatsapp",
+            "details": "Button title length invalid. Min length: 1, Max length: 20"
+          },
+          "fbtrace_id": "AwYSVevOpnzAdBzZembUAGu"
+        }
+      },
+      "timestamp": "2026-11-25T12:31:54.165Z"
+    },
+    {
+      "id": "WH-1795609913067-614",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919000000001 (interactive)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919000000001",
+        "type": "interactive",
+        "interactive": {
+          "type": "location_request_message",
+          "body": {
+            "text": "❌ *Not Eligible — Location Outside 40 km Delivery Radius*\n\n📍 *Detected Map Location:* Virar\n📏 *Distance:* *52 km* from our Chandivali, Powai kitchen (Exceeds our 40 km limit by *12 km*).\n\n🚫 Delivery is only eligible within *40 km*.\n\nIf you are ordering for an address within 40 km, please drop your pin below or use our 40 km Map:\n👉 https://gaavcurry.aurafam.in/locate?phone=919000000001"
+          },
+          "action": {
+            "name": "send_location"
+          }
+        }
+      },
+      "response": {
+        "messaging_product": "whatsapp",
+        "contacts": [
+          {
+            "input": "919000000001",
+            "wa_id": "919000000001"
+          }
+        ],
+        "messages": [
+          {
+            "id": "wamid.HBgMOTE5MDAwMDAwMDAxFQIAERgSN0Q1QTgwQUM2RTIwM0JENUNCAA=="
+          }
+        ]
+      },
+      "timestamp": "2026-11-25T12:31:53.067Z"
+    },
+    {
+      "id": "WH-1795609912351-169",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919000000001 (interactive)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919000000001",
+        "type": "interactive",
+        "interactive": {
+          "type": "location_request_message",
+          "body": {
+            "text": "❌ *Not Eligible — Location Outside 40 km Delivery Radius*\n\n📍 *Detected Map Location:* Pincode 411005\n📏 *Distance:* *120 km* from our Chandivali, Powai kitchen (Exceeds our 40 km limit by *80 km*).\n\n🚫 Delivery is only eligible within *40 km*.\n\nIf you are ordering for an address within 40 km, please drop your pin below or use our 40 km Map:\n👉 https://gaavcurry.aurafam.in/locate?phone=919000000001"
+          },
+          "action": {
+            "name": "send_location"
+          }
+        }
+      },
+      "response": {
+        "messaging_product": "whatsapp",
+        "contacts": [
+          {
+            "input": "919000000001",
+            "wa_id": "919000000001"
+          }
+        ],
+        "messages": [
+          {
+            "id": "wamid.HBgMOTE5MDAwMDAwMDAxFQIAERgSMzczQUE2MEFEODk5NjNGM0ExAA=="
+          }
+        ]
+      },
+      "timestamp": "2026-11-25T12:31:52.351Z"
+    },
+    {
+      "id": "WH-1795609911687-388",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919000000001 (interactive)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919000000001",
+        "type": "interactive",
+        "interactive": {
+          "type": "location_request_message",
+          "body": {
+            "text": "📍 *Share Your Map Location for Delivery (40 km Radius Check)*\n\n🛵 *Note:* Delivery is eligible *only within 40 km* of our Chandivali, Powai kitchen.\n\n*Choose any 1 option below:*\n1️⃣ *Tap \"Send Location\" button below* to drop your pin on WhatsApp Map\n2️⃣ *Or open our Interactive 40 km Delivery Map:*\n👉 https://gaavcurry.aurafam.in/locate?phone=919000000001\n3️⃣ *Or paste your Google Maps link* / address with pincode"
+          },
+          "action": {
+            "name": "send_location"
+          }
+        }
+      },
+      "response": {
+        "messaging_product": "whatsapp",
+        "contacts": [
+          {
+            "input": "919000000001",
+            "wa_id": "919000000001"
+          }
+        ],
+        "messages": [
+          {
+            "id": "wamid.HBgMOTE5MDAwMDAwMDAxFQIAERgSMTkxQkM5NEQ5QzQ4QkYwNzIzAA=="
+          }
+        ]
+      },
+      "timestamp": "2026-11-25T12:31:51.687Z"
+    },
+    {
+      "id": "WH-1795609910966-976",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919000000001 (interactive)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919000000001",
+        "type": "interactive",
+        "interactive": {
+          "type": "button",
+          "header": {
+            "type": "text",
+            "text": "✅ Coupon FIRSTFREE Applied!"
+          },
+          "body": {
+            "text": "🎉 Coupon *FIRSTFREE* applied to your cart!\nBenefit: 🎁 *FREE Complimentary Dish:* Konkani Solkadhi\n\nNow tap *📍 Pin Map & Pay* below to verify your delivery location (within 40 km):"
+          },
+          "action": {
+            "buttons": [
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "BTN_CHECKOUT",
+                  "title": "📍 Pin Map & Pay"
+                }
+              },
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "BTN_VIEW_MENU",
+                  "title": "➕ Add More Items"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "response": {
+        "messaging_product": "whatsapp",
+        "contacts": [
+          {
+            "input": "919000000001",
+            "wa_id": "919000000001"
+          }
+        ],
+        "messages": [
+          {
+            "id": "wamid.HBgMOTE5MDAwMDAwMDAxFQIAERgSQzk3MDYyRkNFMDAzMzEyRDM1AA=="
+          }
+        ]
+      },
+      "timestamp": "2026-11-25T12:31:50.966Z"
+    },
+    {
+      "id": "WH-1795609910315-114",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919000000001 (interactive)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919000000001",
+        "type": "interactive",
+        "interactive": {
+          "type": "list",
+          "header": {
+            "type": "text",
+            "text": "🏷️ Available Coupons & Free Dish Offers"
+          },
+          "body": {
+            "text": "Select a promo coupon below to apply a discount or claim a *FREE Complimentary Dish from our Menu*:"
+          },
+          "footer": {
+            "text": "Gaav Curry Instant Voucher Validation"
+          },
+          "action": {
+            "button": "Select Coupon 🏷️",
+            "sections": [
+              {
+                "title": "Active Vouchers",
+                "rows": [
+                  {
+                    "id": "APPLY_COUPON_GAAV50",
+                    "title": "🏷️ GAAV50 (Flat ₹50 OFF",
+                    "description": "Min Order ₹350 • Flat ₹50 OFF on orders above ₹350"
+                  },
+                  {
+                    "id": "APPLY_COUPON_MAHA10",
+                    "title": "🏷️ MAHA10 (10% OFF)",
+                    "description": "Min Order ₹500 • 10% OFF on Weekend Family Thali Orders"
+                  },
+                  {
+                    "id": "APPLY_COUPON_FIRSTFREE",
+                    "title": "🏷️ FIRSTFREE (🎁 FREE K",
+                    "description": "Min Order ₹250 • Free Konkani Solkadhi on 1st Order"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "response": {
+        "messaging_product": "whatsapp",
+        "contacts": [
+          {
+            "input": "919000000001",
+            "wa_id": "919000000001"
+          }
+        ],
+        "messages": [
+          {
+            "id": "wamid.HBgMOTE5MDAwMDAwMDAxFQIAERgSOTJENkM0RTEzNjJFMENDRTQzAA=="
+          }
+        ]
+      },
+      "timestamp": "2026-11-25T12:31:50.315Z"
+    },
+    {
+      "id": "WH-1795609909511-263",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919000000001 (interactive)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919000000001",
+        "type": "interactive",
+        "interactive": {
+          "type": "button",
+          "header": {
+            "type": "text",
+            "text": "Added Chicken Thali ✅"
+          },
+          "body": {
+            "text": "*🛒 Your Cart:*\n• Chicken Thali ×1 = ₹280\n\n🎁 *FREE Konkani Solkadhi included with Thali!*\n*Items Subtotal: ₹280*\n🚚 *Delivery:* Eligible within 40 km of Chandivali Kitchen\n\nWhat would you like to do next?"
+          },
+          "action": {
+            "buttons": [
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "BTN_CHECKOUT",
+                  "title": "📍 Pin Map & Pay"
+                }
+              },
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "BTN_APPLY_COUPON",
+                  "title": "🏷️ Apply Coupon"
+                }
+              },
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "BTN_VIEW_MENU",
+                  "title": "➕ Add More Items"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "response": {
+        "messaging_product": "whatsapp",
+        "contacts": [
+          {
+            "input": "919000000001",
+            "wa_id": "919000000001"
+          }
+        ],
+        "messages": [
+          {
+            "id": "wamid.HBgMOTE5MDAwMDAwMDAxFQIAERgSRjAxRUNEM0FERUY4MEVGRkFCAA=="
+          }
+        ]
+      },
+      "timestamp": "2026-11-25T12:31:49.511Z"
+    },
+    {
+      "id": "WH-1795609908761-300",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919000000001 (interactive)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919000000001",
+        "type": "interactive",
+        "interactive": {
+          "type": "button",
+          "header": {
+            "type": "text",
+            "text": "Gaav Curry • Chav Maharashtrachi"
+          },
+          "body": {
+            "text": "Namaskar! 🙏 Welcome to *Gaav Curry — Chav Maharashtrachi*\n_Gavran chav, ghar sarkha!_\n\n🚚 *Delivery:* Across Mumbai, Thane & Navi Mumbai (Up to 40 km via Borzo Express Bike)\n🕒 *Kitchen Status:* Open now for Dinner! Delivering fresh in 35–50 mins across Mumbai (up to 40 km via Borzo Express), or pre-order for tomorrow lunch.\n\nTap below to order authentic Gavran Thalis, Seafood & Bhakari:"
+          },
+          "footer": {
+            "text": "No app download • Direct on WhatsApp"
+          },
+          "action": {
+            "buttons": [
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "BTN_VIEW_MENU",
+                  "title": "🍽️ View Menu"
+                }
+              },
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "BTN_QUICK_THALIS",
+                  "title": "🍱 Popular Thalis"
+                }
+              },
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "BTN_TRACK_ORDER",
+                  "title": "🛵 Track Order"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "response": {
+        "messaging_product": "whatsapp",
+        "contacts": [
+          {
+            "input": "919000000001",
+            "wa_id": "919000000001"
+          }
+        ],
+        "messages": [
+          {
+            "id": "wamid.HBgMOTE5MDAwMDAwMDAxFQIAERgSODMzOUVBODY1OUE0OTQ0N0M0AA=="
+          }
+        ]
+      },
+      "timestamp": "2026-11-25T12:31:48.761Z"
+    },
+    {
+      "id": "WH-1795608354397-878",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919833628782 (text)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919833628782",
+        "type": "text",
+        "text": {
+          "body": "🛎️ *NEW ORDER GC-1059 (₹588)*\nCustomer: Aakash Mehta (+91 98205 55444)\nArea: Powai (2.5 km • 2.5 km (Borzo 40km))\nItems: Chicken Thali x2, Konkani Solkadhi (FREE 1st Month Thali Offer) x1\nSlot: Now (35–45 mins)"
+        }
+      },
+      "response": {
+        "messaging_product": "whatsapp",
+        "contacts": [
+          {
+            "input": "919833628782",
+            "wa_id": "919833628782"
+          }
+        ],
+        "messages": [
+          {
+            "id": "wamid.HBgMOTE5ODMzNjI4NzgyFQIAERgSNTg0QkNBN0E5RUQ4RUMwRUZCAA=="
+          }
+        ]
+      },
+      "timestamp": "2026-11-25T12:05:54.397Z"
+    },
+    {
+      "id": "WH-1795608353518-870",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919820555444 (text)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919820555444",
+        "type": "text",
+        "text": {
+          "body": "✅ *Gaav Curry Order Confirmed (GC-1059)*\nSlot: Now (35–45 mins)\nTotal: ₹588 (Razorpay • GPay)\nPartner: Assigning Delivery Partner... (2-Wheeler (Borzo Fleet))\nDelivery OTP: *6213*"
+        }
+      },
+      "response": {
+        "messaging_product": "whatsapp",
+        "contacts": [
+          {
+            "input": "919820555444",
+            "wa_id": "919820555444"
+          }
+        ],
+        "messages": [
+          {
+            "id": "wamid.HBgMOTE5ODIwNTU1NDQ0FQIAERgSMEUyMDgxMjE0RTZDRDI1MUJEAA=="
+          }
+        ]
+      },
+      "timestamp": "2026-11-25T12:05:53.518Z"
+    },
+    {
+      "id": "WH-1795608326756-529",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919833628782 (text)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919833628782",
+        "type": "text",
+        "text": {
+          "body": "🛎️ *NEW ORDER GC-1058 (₹0)*\nCustomer: Aakash Mehta (+91 98205 55444)\nArea: Powai (2.5 km • 2.5 km (Borzo 40km))\nItems: undefined x2\nSlot: Now (35–45 mins)"
+        }
+      },
+      "response": {
+        "messaging_product": "whatsapp",
+        "contacts": [
+          {
+            "input": "919833628782",
+            "wa_id": "919833628782"
+          }
+        ],
+        "messages": [
+          {
+            "id": "wamid.HBgMOTE5ODMzNjI4NzgyFQIAERgSOUExODdGNzg5MTBEMzY3OEM5AA=="
+          }
+        ]
+      },
+      "timestamp": "2026-11-25T12:05:26.756Z"
+    },
+    {
+      "id": "WH-1795608325885-727",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919820555444 (text)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919820555444",
+        "type": "text",
+        "text": {
+          "body": "✅ *Gaav Curry Order Confirmed (GC-1058)*\nSlot: Now (35–45 mins)\nTotal: ₹0 (Razorpay • GPay)\nPartner: Assigning Delivery Partner... (2-Wheeler (Borzo Fleet))\nDelivery OTP: *7516*"
+        }
+      },
+      "response": {
+        "messaging_product": "whatsapp",
+        "contacts": [
+          {
+            "input": "919820555444",
+            "wa_id": "919820555444"
+          }
+        ],
+        "messages": [
+          {
+            "id": "wamid.HBgMOTE5ODIwNTU1NDQ0FQIAERgSOEYwNDc0MzYxODM2N0E4MkM2AA=="
+          }
+        ]
+      },
+      "timestamp": "2026-11-25T12:05:25.885Z"
+    },
+    {
+      "id": "WH-1795594451443-960",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919082864488 (interactive)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919082864488",
+        "type": "interactive",
+        "interactive": {
+          "type": "button",
+          "header": {
+            "type": "text",
+            "text": "Total: ₹450 💳"
+          },
+          "body": {
+            "text": "🧾 *Gaav Curry • Order Summary*\n────────────────────────\n• Chicken Thali ×1 = ₹280\n• 🎁 Konkani Solkadhi ×1 = FREE\n────────────────────────\nSubtotal: ₹280\nPacking: ₹20\n• Borzo Delivery (16.5 km • Thane): *₹150*\n*Grand Total: ₹450*\n\n📍 *Deliver to:* Lodha Paradise, Majiwada, Thane 400601\n🛵 *Speed:* Fresh in ~35–50 mins via Borzo Express\n\nHow would you like to pay? Tap below:"
+          },
+          "action": {
+            "buttons": [
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "PAY_UPI",
+                  "title": "💳 Pay Online (UPI/GPay)"
+                }
+              },
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "PAY_COD",
+                  "title": "💵 Cash on Delivery"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "response": {
+        "error": {
+          "message": "(#131009) Parameter value is not valid",
+          "code": 131009,
+          "type": "OAuthException",
+          "error_data": {
+            "messaging_product": "whatsapp",
+            "details": "Button title length invalid. Min length: 1, Max length: 20"
+          },
+          "fbtrace_id": "AF2VUr_hQYVls8dv_iWu5C3"
+        }
+      },
+      "timestamp": "2026-11-25T08:14:11.443Z"
+    },
+    {
+      "id": "WH-1795594450962-811",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919082864488 (text)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919082864488",
+        "type": "text",
+        "text": {
+          "body": "⚠️ *Location Outside 40 km Delivery Radius*\nYour location (Pune) is approx *150 km* from our Chandivali kitchen.\n\nOur Borzo 2-wheeler express delivery covers up to *40 km* across Mumbai, Thane, and Navi Mumbai.\n\nPlease type a delivery address or pincode within 40 km:"
+        }
+      },
+      "response": {
+        "messaging_product": "whatsapp",
+        "contacts": [
+          {
+            "input": "919082864488",
+            "wa_id": "919082864488"
+          }
+        ],
+        "messages": [
+          {
+            "id": "wamid.HBgMOTE5MDgyODY0NDg4FQIAERgSODc3NDEwMDUyQTJFOEJGN0NCAA=="
+          }
+        ]
+      },
+      "timestamp": "2026-11-25T08:14:10.962Z"
+    },
+    {
+      "id": "WH-1795594233036-380",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919082864488 (text)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919082864488",
+        "type": "text",
+        "text": {
+          "body": "✅ *Order Confirmed! (#GC-1057)*\n────────────────────────\n• Total Amount: *₹400* (Cash on Delivery)\n• Delivery: *Flat 502, Matoshree Apts, Dadar West, near Shivaji Park 400028*\n• Partner: *Assigning Delivery Partner...*\n• Doorstep Delivery OTP: *4811*\n────────────────────────\n📍 *Track Live Delivery:* https://borzodelivery.com/in/tracking?order_id=GC-1057\n\nGaav Curry Kitchen is preparing your hot meal now! 🙏"
+        }
+      },
+      "response": {
+        "messaging_product": "whatsapp",
+        "contacts": [
+          {
+            "input": "919082864488",
+            "wa_id": "919082864488"
+          }
+        ],
+        "messages": [
+          {
+            "id": "wamid.HBgMOTE5MDgyODY0NDg4FQIAERgSNkFENjkwQzM2NkI5NTU2OTY3AA=="
+          }
+        ]
+      },
+      "timestamp": "2026-11-25T08:10:33.036Z"
+    },
+    {
+      "id": "WH-1795594232235-601",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919833628782 (text)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919833628782",
+        "type": "text",
+        "text": {
+          "body": "🛎️ *NEW GAAV CURRY ORDER GC-1057*\nType: LIVE (Now (35–50 mins))\nCustomer: Priya Deshmukh (+919082864488)\nDeliver To: Flat 502, Matoshree Apts, Dadar West, near Shivaji Park 400028 (Mumbai / Chandivali Region (5 km from Chandivali))\nItems: Chicken Thali x1, Jawar Bhakari x2, Konkani Solkadhi (FREE Thali Welcome Offer) x1\nTotal: *₹400* (COD)\nBorzo OTP: *4811*"
+        }
+      },
+      "response": {
+        "messaging_product": "whatsapp",
+        "contacts": [
+          {
+            "input": "919833628782",
+            "wa_id": "919833628782"
+          }
+        ],
+        "messages": [
+          {
+            "id": "wamid.HBgMOTE5ODMzNjI4NzgyFQIAERgSNkRFNjVGRTVCQUUzOTA4NTc3AA=="
+          }
+        ]
+      },
+      "timestamp": "2026-11-25T08:10:32.235Z"
+    },
+    {
+      "id": "WH-1795594231093-405",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919082864488 (interactive)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919082864488",
+        "type": "interactive",
+        "interactive": {
+          "type": "button",
+          "header": {
+            "type": "text",
+            "text": "Total: ₹470 💳"
+          },
+          "body": {
+            "text": "🧾 *Gaav Curry • Order Summary*\n────────────────────────\n• Chicken Thali ×1 = ₹280\n• Jawar Bhakari ×2 = ₹50\n• 🎁 Konkani Solkadhi ×1 = FREE\n────────────────────────\nSubtotal: ₹330\nPacking: ₹20\n• Borzo Delivery (15 km • Dadar): *₹120*\n*Grand Total: ₹470*\n\n📍 *Deliver to:* Flat 502, Matoshree Apts, Dadar West, near Shivaji Park 400028\n🛵 *Speed:* Fresh in ~35–50 mins via Borzo Express\n\nHow would you like to pay? Tap below:"
+          },
+          "action": {
+            "buttons": [
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "PAY_UPI",
+                  "title": "💳 Pay Online (UPI/GPay)"
+                }
+              },
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "PAY_COD",
+                  "title": "💵 Cash on Delivery"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "response": {
+        "error": {
+          "message": "(#131009) Parameter value is not valid",
+          "code": 131009,
+          "type": "OAuthException",
+          "error_data": {
+            "messaging_product": "whatsapp",
+            "details": "Button title length invalid. Min length: 1, Max length: 20"
+          },
+          "fbtrace_id": "ASVVGaSUAWDLNPFAKXKhzGm"
+        }
+      },
+      "timestamp": "2026-11-25T08:10:31.093Z"
+    },
+    {
+      "id": "WH-1795594230629-232",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919082864488 (text)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919082864488",
+        "type": "text",
+        "text": {
+          "body": "📍 *Where should Borzo deliver your food?*\n\n🛵 *We deliver anywhere in Mumbai, Thane & Navi Mumbai (Up to 40 km)!*\n\n• *Type your address:* (e.g. _\"Flat 402, Nahar Amrit Shakti, Chandivali\"_ OR _\"Dadar West, near Shivaji Park 400028\"_ OR _\"Bandra West Hill Rd\"_ OR _\"Thane Majiwada\"_)\n• *OR tap 📎 & share your WhatsApp Location Pin!*\n\nWe will instantly calculate your exact distance & delivery fare."
+        }
+      },
+      "response": {
+        "messaging_product": "whatsapp",
+        "contacts": [
+          {
+            "input": "919082864488",
+            "wa_id": "919082864488"
+          }
+        ],
+        "messages": [
+          {
+            "id": "wamid.HBgMOTE5MDgyODY0NDg4FQIAERgSREJFN0EyMkJDNDJEMTgzNDlBAA=="
+          }
+        ]
+      },
+      "timestamp": "2026-11-25T08:10:30.629Z"
+    },
+    {
+      "id": "WH-1795594229772-373",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919082864488 (interactive)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919082864488",
+        "type": "interactive",
+        "interactive": {
+          "type": "button",
+          "header": {
+            "type": "text",
+            "text": "Added Jawar Bhakari ✅"
+          },
+          "body": {
+            "text": "*🛒 Your Cart:*\n• Chicken Thali ×1 = ₹280\n• Jawar Bhakari ×2 = ₹50\n\n🎁 *FREE Konkani Solkadhi included with Thali!*\n*Items Subtotal: ₹330*\n🚚 *Delivery:* Anywhere across Mumbai (up to 40 km via Borzo)\n\nWhat would you like to do next?"
+          },
+          "action": {
+            "buttons": [
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "BTN_CHECKOUT",
+                  "title": "📍 Set Address & Pay"
+                }
+              },
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "BTN_VIEW_MENU",
+                  "title": "➕ Add More Items"
+                }
+              },
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "BTN_VIEW_CART",
+                  "title": "🛒 View Cart"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "response": {
+        "messaging_product": "whatsapp",
+        "contacts": [
+          {
+            "input": "919082864488",
+            "wa_id": "919082864488"
+          }
+        ],
+        "messages": [
+          {
+            "id": "wamid.HBgMOTE5MDgyODY0NDg4FQIAERgSQkFDMTUzNDhDNDM2RUE1NTM1AA=="
+          }
+        ]
+      },
+      "timestamp": "2026-11-25T08:10:29.772Z"
+    },
+    {
+      "id": "WH-1795594228910-757",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919082864488 (interactive)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919082864488",
+        "type": "interactive",
+        "interactive": {
+          "type": "button",
+          "header": {
+            "type": "text",
+            "text": "Added Chicken Thali ✅"
+          },
+          "body": {
+            "text": "*🛒 Your Cart:*\n• Chicken Thali ×1 = ₹280\n\n🎁 *FREE Konkani Solkadhi included with Thali!*\n*Items Subtotal: ₹280*\n🚚 *Delivery:* Anywhere across Mumbai (up to 40 km via Borzo)\n\nWhat would you like to do next?"
+          },
+          "action": {
+            "buttons": [
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "BTN_CHECKOUT",
+                  "title": "📍 Set Address & Pay"
+                }
+              },
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "BTN_VIEW_MENU",
+                  "title": "➕ Add More Items"
+                }
+              },
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "BTN_VIEW_CART",
+                  "title": "🛒 View Cart"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "response": {
+        "messaging_product": "whatsapp",
+        "contacts": [
+          {
+            "input": "919082864488",
+            "wa_id": "919082864488"
+          }
+        ],
+        "messages": [
+          {
+            "id": "wamid.HBgMOTE5MDgyODY0NDg4FQIAERgSNTFDMjg1NTgzRTIwRjIxQ0EwAA=="
+          }
+        ]
+      },
+      "timestamp": "2026-11-25T08:10:28.910Z"
+    },
+    {
+      "id": "WH-1795594228081-563",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919082864488 (interactive)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919082864488",
+        "type": "interactive",
+        "interactive": {
+          "type": "list",
+          "header": {
+            "type": "text",
+            "text": "🍱 Authentic Gavran Thalis"
+          },
+          "body": {
+            "text": "All Thalis come with fresh Jowar/Bajra Bhakari or Chapati, Gavran Rassa/Curry & Indrayani Rice.\n🎁 *Special Offer:* FREE Konkani Solkadhi included with every Thali!\n\nSelect a Thali to add to your cart:"
+          },
+          "footer": {
+            "text": "Tap a thali to add to cart"
+          },
+          "action": {
+            "button": "Select Thali 🍱",
+            "sections": [
+              {
+                "title": "Bestselling Thalis",
+                "rows": [
+                  {
+                    "id": "ADD_TH-01",
+                    "title": "🟢 Veg Thali ₹175",
+                    "description": "व्हेज थाळी • 2 Seasonal Veg bhaji, Dal Fry, 2 Bhakari / 3 Chapati, Indra"
+                  },
+                  {
+                    "id": "ADD_TH-02",
+                    "title": "🟢 Pithale Bhakari Thali",
+                    "description": "पिठलं भाकरी थाळी • Gavran lasooni Pithale, 2 hot Jawar/Bajra Bhakari, Mi"
+                  },
+                  {
+                    "id": "ADD_TH-03",
+                    "title": "🟢 Puri Bhaji Thali ₹190",
+                    "description": "पुरी भाजी थाळी • 5 Fluffy Puris, Traditional Batata Bhaji, Dal, Rice, Pa"
+                  },
+                  {
+                    "id": "ADD_TH-04",
+                    "title": "🔴 Egg Thali ₹199",
+                    "description": "अंडा थाळी • 2-Egg Gavran Masala Curry, Tambda/Pandhra Rassa, 2 Bhakari /"
+                  },
+                  {
+                    "id": "ADD_TH-05",
+                    "title": "🔴 Chicken Thali ₹280",
+                    "description": "गावरान चिकन थाळी • Gavran Chicken Curry, Tambda Rassa, 2 Jawar Bhakari /"
+                  },
+                  {
+                    "id": "ADD_TH-06",
+                    "title": "🔴 Kombdi Vade Thali ₹30",
+                    "description": "कोंबडी वडे थाळी • Malvani Chicken Curry, 5 Fluffy Multigrain Vade, Rassa"
+                  },
+                  {
+                    "id": "ADD_TH-07",
+                    "title": "🔴 Special Chicken Thali",
+                    "description": "स्पेशल चिकन थाळी • Chicken Sukha + Chicken Rassa, Boiled Egg, 2 Bhakari,"
+                  },
+                  {
+                    "id": "ADD_TH-08",
+                    "title": "🔴 Mutton Thali ₹355",
+                    "description": "मटण थाळी • Tender Goat Mutton Curry, Kolhapuri Tambda Rassa, 2 Bajra/Jaw"
+                  },
+                  {
+                    "id": "ADD_TH-09",
+                    "title": "🔴 Special Mutton Thali ",
+                    "description": "स्पेशल मटण थाळी • Mutton Sukha + Mutton Rassa + Kheema Vati, 2 Bhakari, "
+                  },
+                  {
+                    "id": "ADD_TH-10",
+                    "title": "🔴 Bangda Fish Thali (AP",
+                    "description": "बांगडा मच्छी थाळी • Crispy Rava Fried Bangda + Kokam Fish Curry, 2 Rice "
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "response": {
+        "messaging_product": "whatsapp",
+        "contacts": [
+          {
+            "input": "919082864488",
+            "wa_id": "919082864488"
+          }
+        ],
+        "messages": [
+          {
+            "id": "wamid.HBgMOTE5MDgyODY0NDg4FQIAERgSQkRDNUM2QzI0MUZDQkJGRTBDAA=="
+          }
+        ]
+      },
+      "timestamp": "2026-11-25T08:10:28.081Z"
+    },
+    {
+      "id": "WH-1795594227098-462",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919082864488 (interactive)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919082864488",
+        "type": "interactive",
+        "interactive": {
+          "type": "button",
+          "header": {
+            "type": "text",
+            "text": "Gaav Curry • Chav Maharashtrachi"
+          },
+          "body": {
+            "text": "Namaskar! 🙏 Welcome to *Gaav Curry — Chav Maharashtrachi*\n_Gavran chav, ghar sarkha!_\n\n🚚 *Delivery:* Across Mumbai, Thane & Navi Mumbai (Up to 40 km via Borzo Express Bike)\n🕒 *Kitchen Status:* Open now for Dinner! Delivering fresh in 35–50 mins across Mumbai (up to 40 km via Borzo Express), or pre-order for tomorrow lunch.\n\nTap below to order authentic Gavran Thalis, Seafood & Bhakari:"
+          },
+          "footer": {
+            "text": "No app download • Direct on WhatsApp"
+          },
+          "action": {
+            "buttons": [
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "BTN_VIEW_MENU",
+                  "title": "🍽️ View Menu"
+                }
+              },
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "BTN_QUICK_THALIS",
+                  "title": "🍱 Popular Thalis"
+                }
+              },
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "BTN_TRACK_ORDER",
+                  "title": "🛵 Track Order"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "response": {
+        "messaging_product": "whatsapp",
+        "contacts": [
+          {
+            "input": "919082864488",
+            "wa_id": "919082864488"
+          }
+        ],
+        "messages": [
+          {
+            "id": "wamid.HBgMOTE5MDgyODY0NDg4FQIAERgSOUZFRTg0NUI5MzQ5OTVFNzVEAA=="
+          }
+        ]
+      },
+      "timestamp": "2026-11-25T08:10:27.098Z"
+    },
+    {
+      "id": "WH-1795594156825-722",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919082864488 (text)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919082864488",
+        "type": "text",
+        "text": {
+          "body": "✅ *Order Confirmed! (#GC-1056)*\n────────────────────────\n• Total Amount: *₹680* (Cash on Delivery)\n• Delivery: *Flat 502, Matoshree Apts, Dadar West, near Shivaji Park 400028*\n• Partner: *Assigning Delivery Partner...*\n• Doorstep Delivery OTP: *2346*\n────────────────────────\n📍 *Track Live Delivery:* https://borzodelivery.com/in/tracking?order_id=GC-1056\n\nGaav Curry Kitchen is preparing your hot meal now! 🙏"
+        }
+      },
+      "response": {
+        "messaging_product": "whatsapp",
+        "contacts": [
+          {
+            "input": "919082864488",
+            "wa_id": "919082864488"
+          }
+        ],
+        "messages": [
+          {
+            "id": "wamid.HBgMOTE5MDgyODY0NDg4FQIAERgSMUNBQkU0MTk5QzU4QjE3QkRGAA=="
+          }
+        ]
+      },
+      "timestamp": "2026-11-25T08:09:16.825Z"
+    },
+    {
+      "id": "WH-1795594155974-337",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919833628782 (text)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919833628782",
+        "type": "text",
+        "text": {
+          "body": "🛎️ *NEW GAAV CURRY ORDER GC-1056*\nType: LIVE (Now (35–50 mins))\nCustomer: Priya Deshmukh (+919082864488)\nDeliver To: Flat 502, Matoshree Apts, Dadar West, near Shivaji Park 400028 (Mumbai / Chandivali Region (5 km from Chandivali))\nItems: Chicken Thali x1, Veg Dum Biryani x2, Konkani Solkadhi (FREE Thali Welcome Offer) x1\nTotal: *₹680* (COD)\nBorzo OTP: *2346*"
+        }
+      },
+      "response": {
+        "messaging_product": "whatsapp",
+        "contacts": [
+          {
+            "input": "919833628782",
+            "wa_id": "919833628782"
+          }
+        ],
+        "messages": [
+          {
+            "id": "wamid.HBgMOTE5ODMzNjI4NzgyFQIAERgSQUFBMjM1RTg5RjIwMzA3MjE1AA=="
+          }
+        ]
+      },
+      "timestamp": "2026-11-25T08:09:15.974Z"
+    },
+    {
+      "id": "WH-1795594154019-894",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919082864488 (interactive)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919082864488",
+        "type": "interactive",
+        "interactive": {
+          "type": "button",
+          "header": {
+            "type": "text",
+            "text": "Total: ₹800 💳"
+          },
+          "body": {
+            "text": "🧾 *Gaav Curry • Order Summary*\n────────────────────────\n• Chicken Thali ×1 = ₹280\n• Veg Dum Biryani ×2 = ₹380\n• 🎁 Konkani Solkadhi ×1 = FREE\n────────────────────────\nSubtotal: ₹660\nPacking: ₹20\n• Borzo Delivery (15 km • Dadar): *₹120*\n*Grand Total: ₹800*\n\n📍 *Deliver to:* Flat 502, Matoshree Apts, Dadar West, near Shivaji Park 400028\n🛵 *Speed:* Fresh in ~35–50 mins via Borzo Express\n\nHow would you like to pay? Tap below:"
+          },
+          "action": {
+            "buttons": [
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "PAY_UPI",
+                  "title": "💳 Pay Online (UPI/GPay)"
+                }
+              },
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "PAY_COD",
+                  "title": "💵 Cash on Delivery"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "response": {
+        "error": {
+          "message": "(#131009) Parameter value is not valid",
+          "code": 131009,
+          "type": "OAuthException",
+          "error_data": {
+            "messaging_product": "whatsapp",
+            "details": "Button title length invalid. Min length: 1, Max length: 20"
+          },
+          "fbtrace_id": "A16bc-lzPMXk0ISJIDjaWc3"
+        }
+      },
+      "timestamp": "2026-11-25T08:09:14.019Z"
+    },
+    {
+      "id": "WH-1795594153529-335",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919082864488 (text)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919082864488",
+        "type": "text",
+        "text": {
+          "body": "📍 *Where should Borzo deliver your food?*\n\n🛵 *We deliver anywhere in Mumbai, Thane & Navi Mumbai (Up to 40 km)!*\n\n• *Type your address:* (e.g. _\"Flat 402, Nahar Amrit Shakti, Chandivali\"_ OR _\"Dadar West, near Shivaji Park 400028\"_ OR _\"Bandra West Hill Rd\"_ OR _\"Thane Majiwada\"_)\n• *OR tap 📎 & share your WhatsApp Location Pin!*\n\nWe will instantly calculate your exact distance & delivery fare."
+        }
+      },
+      "response": {
+        "messaging_product": "whatsapp",
+        "contacts": [
+          {
+            "input": "919082864488",
+            "wa_id": "919082864488"
+          }
+        ],
+        "messages": [
+          {
+            "id": "wamid.HBgMOTE5MDgyODY0NDg4FQIAERgSMjNFNkFDNkU0QzBENzA4NkU4AA=="
+          }
+        ]
+      },
+      "timestamp": "2026-11-25T08:09:13.529Z"
+    },
+    {
+      "id": "WH-1795594152557-308",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919082864488 (interactive)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919082864488",
+        "type": "interactive",
+        "interactive": {
+          "type": "button",
+          "header": {
+            "type": "text",
+            "text": "Added Veg Dum Biryani ✅"
+          },
+          "body": {
+            "text": "*🛒 Your Cart:*\n• Chicken Thali ×1 = ₹280\n• Veg Dum Biryani ×2 = ₹380\n\n🎁 *FREE Konkani Solkadhi included with Thali!*\n*Items Subtotal: ₹660*\n🚚 *Delivery:* Anywhere across Mumbai (up to 40 km via Borzo)\n\nWhat would you like to do next?"
+          },
+          "action": {
+            "buttons": [
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "BTN_CHECKOUT",
+                  "title": "📍 Set Address & Pay"
+                }
+              },
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "BTN_VIEW_MENU",
+                  "title": "➕ Add More Items"
+                }
+              },
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "BTN_VIEW_CART",
+                  "title": "🛒 View Cart"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "response": {
+        "messaging_product": "whatsapp",
+        "contacts": [
+          {
+            "input": "919082864488",
+            "wa_id": "919082864488"
+          }
+        ],
+        "messages": [
+          {
+            "id": "wamid.HBgMOTE5MDgyODY0NDg4FQIAERgSMjk5MTczQTE4NUEzMUJGQTcxAA=="
+          }
+        ]
+      },
+      "timestamp": "2026-11-25T08:09:12.557Z"
+    },
+    {
+      "id": "WH-1795594151624-298",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919082864488 (interactive)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919082864488",
+        "type": "interactive",
+        "interactive": {
+          "type": "button",
+          "header": {
+            "type": "text",
+            "text": "Added Chicken Thali ✅"
+          },
+          "body": {
+            "text": "*🛒 Your Cart:*\n• Chicken Thali ×1 = ₹280\n\n🎁 *FREE Konkani Solkadhi included with Thali!*\n*Items Subtotal: ₹280*\n🚚 *Delivery:* Anywhere across Mumbai (up to 40 km via Borzo)\n\nWhat would you like to do next?"
+          },
+          "action": {
+            "buttons": [
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "BTN_CHECKOUT",
+                  "title": "📍 Set Address & Pay"
+                }
+              },
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "BTN_VIEW_MENU",
+                  "title": "➕ Add More Items"
+                }
+              },
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "BTN_VIEW_CART",
+                  "title": "🛒 View Cart"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "response": {
+        "messaging_product": "whatsapp",
+        "contacts": [
+          {
+            "input": "919082864488",
+            "wa_id": "919082864488"
+          }
+        ],
+        "messages": [
+          {
+            "id": "wamid.HBgMOTE5MDgyODY0NDg4FQIAERgSRTBEMEY4MzJBMTBCQzExQkM5AA=="
+          }
+        ]
+      },
+      "timestamp": "2026-11-25T08:09:11.624Z"
+    },
+    {
+      "id": "WH-1795594150819-381",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919082864488 (interactive)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919082864488",
+        "type": "interactive",
+        "interactive": {
+          "type": "list",
+          "header": {
+            "type": "text",
+            "text": "🍱 Authentic Gavran Thalis"
+          },
+          "body": {
+            "text": "All Thalis come with fresh Jowar/Bajra Bhakari or Chapati, Gavran Rassa/Curry & Indrayani Rice.\n🎁 *Special Offer:* FREE Konkani Solkadhi included with every Thali!\n\nSelect a Thali to add to your cart:"
+          },
+          "footer": {
+            "text": "Tap a thali to add to cart"
+          },
+          "action": {
+            "button": "Select Thali 🍱",
+            "sections": [
+              {
+                "title": "Bestselling Thalis",
+                "rows": [
+                  {
+                    "id": "ADD_TH-01",
+                    "title": "🟢 Veg Thali ₹175",
+                    "description": "व्हेज थाळी • 2 Seasonal Veg bhaji, Dal Fry, 2 Bhakari / 3 Chapati, Indra"
+                  },
+                  {
+                    "id": "ADD_TH-02",
+                    "title": "🟢 Pithale Bhakari Thali",
+                    "description": "पिठलं भाकरी थाळी • Gavran lasooni Pithale, 2 hot Jawar/Bajra Bhakari, Mi"
+                  },
+                  {
+                    "id": "ADD_TH-03",
+                    "title": "🟢 Puri Bhaji Thali ₹190",
+                    "description": "पुरी भाजी थाळी • 5 Fluffy Puris, Traditional Batata Bhaji, Dal, Rice, Pa"
+                  },
+                  {
+                    "id": "ADD_TH-04",
+                    "title": "🔴 Egg Thali ₹199",
+                    "description": "अंडा थाळी • 2-Egg Gavran Masala Curry, Tambda/Pandhra Rassa, 2 Bhakari /"
+                  },
+                  {
+                    "id": "ADD_TH-05",
+                    "title": "🔴 Chicken Thali ₹280",
+                    "description": "गावरान चिकन थाळी • Gavran Chicken Curry, Tambda Rassa, 2 Jawar Bhakari /"
+                  },
+                  {
+                    "id": "ADD_TH-06",
+                    "title": "🔴 Kombdi Vade Thali ₹30",
+                    "description": "कोंबडी वडे थाळी • Malvani Chicken Curry, 5 Fluffy Multigrain Vade, Rassa"
+                  },
+                  {
+                    "id": "ADD_TH-07",
+                    "title": "🔴 Special Chicken Thali",
+                    "description": "स्पेशल चिकन थाळी • Chicken Sukha + Chicken Rassa, Boiled Egg, 2 Bhakari,"
+                  },
+                  {
+                    "id": "ADD_TH-08",
+                    "title": "🔴 Mutton Thali ₹355",
+                    "description": "मटण थाळी • Tender Goat Mutton Curry, Kolhapuri Tambda Rassa, 2 Bajra/Jaw"
+                  },
+                  {
+                    "id": "ADD_TH-09",
+                    "title": "🔴 Special Mutton Thali ",
+                    "description": "स्पेशल मटण थाळी • Mutton Sukha + Mutton Rassa + Kheema Vati, 2 Bhakari, "
+                  },
+                  {
+                    "id": "ADD_TH-10",
+                    "title": "🔴 Bangda Fish Thali (AP",
+                    "description": "बांगडा मच्छी थाळी • Crispy Rava Fried Bangda + Kokam Fish Curry, 2 Rice "
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "response": {
+        "messaging_product": "whatsapp",
+        "contacts": [
+          {
+            "input": "919082864488",
+            "wa_id": "919082864488"
+          }
+        ],
+        "messages": [
+          {
+            "id": "wamid.HBgMOTE5MDgyODY0NDg4FQIAERgSQjQwQkIxODZERDk0QjFFNUYyAA=="
+          }
+        ]
+      },
+      "timestamp": "2026-11-25T08:09:10.819Z"
+    },
+    {
+      "id": "WH-1795594149902-242",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919082864488 (interactive)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919082864488",
+        "type": "interactive",
+        "interactive": {
+          "type": "button",
+          "header": {
+            "type": "text",
+            "text": "Gaav Curry • Chav Maharashtrachi"
+          },
+          "body": {
+            "text": "Namaskar! 🙏 Welcome to *Gaav Curry — Chav Maharashtrachi*\n_Gavran chav, ghar sarkha!_\n\n🚚 *Delivery:* Across Mumbai, Thane & Navi Mumbai (Up to 40 km via Borzo Express Bike)\n🕒 *Kitchen Status:* Open now for Dinner! Delivering fresh in 35–50 mins across Mumbai (up to 40 km via Borzo Express), or pre-order for tomorrow lunch.\n\nTap below to order authentic Gavran Thalis, Seafood & Bhakari:"
+          },
+          "footer": {
+            "text": "No app download • Direct on WhatsApp"
+          },
+          "action": {
+            "buttons": [
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "BTN_VIEW_MENU",
+                  "title": "🍽️ View Menu"
+                }
+              },
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "BTN_QUICK_THALIS",
+                  "title": "🍱 Popular Thalis"
+                }
+              },
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "BTN_TRACK_ORDER",
+                  "title": "🛵 Track Order"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "response": {
+        "messaging_product": "whatsapp",
+        "contacts": [
+          {
+            "input": "919082864488",
+            "wa_id": "919082864488"
+          }
+        ],
+        "messages": [
+          {
+            "id": "wamid.HBgMOTE5MDgyODY0NDg4FQIAERgSMjJGRjBBNTRBRjgzOEQ5RTUxAA=="
+          }
+        ]
+      },
+      "timestamp": "2026-11-25T08:09:09.902Z"
+    },
+    {
+      "id": "WH-1795589696458-177",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919082864488 (text)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919082864488",
+        "type": "text",
+        "text": {
+          "body": "💬 *Talk to Gaav Curry Owner (Chandivali)*\nPlease type your question below (e.g. today's fresh APS Surmai/Pomfret fish price, party order, or custom instructions). I will forward it straight to the owner's WhatsApp (+91 98336 28782):"
+        }
+      },
+      "response": {
+        "messaging_product": "whatsapp",
+        "contacts": [
+          {
+            "input": "919082864488",
+            "wa_id": "919082864488"
+          }
+        ],
+        "messages": [
+          {
+            "id": "wamid.HBgMOTE5MDgyODY0NDg4FQIAERgSRDU1ODc1QjY2MDIzMkE5OEQ0AA=="
+          }
+        ]
+      },
+      "timestamp": "2026-11-25T06:54:56.458Z"
+    },
+    {
+      "id": "WH-1795588473227-260",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919082864488 (interactive)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919082864488",
+        "type": "interactive",
+        "interactive": {
+          "type": "button",
+          "header": {
+            "type": "text",
+            "text": "Gaav Curry • Chav Maharashtrachi"
+          },
+          "body": {
+            "text": "Namaskar! 🙏 Welcome to *Gaav Curry — Chav Maharashtrachi* (Chandivali, Powai).\n_Gavran chav, ghar sarkha!_\n\n🕒 *Status:* Open now for Dinner! Delivering fresh in 35–45 mins, or pre-order for tomorrow lunch.\n🚚 *Delivery (9 km):* 0-3km ₹30 | 3-6km ₹50 | 6-9km ₹70 | *FREE above ₹499*"
+          },
+          "footer": {
+            "text": "No app download • Order in under 2 mins"
+          },
+          "action": {
+            "buttons": [
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "BTN_VIEW_MENU",
+                  "title": "View Menu"
+                }
+              },
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "BTN_TRACK_ORDER",
+                  "title": "Track Order"
+                }
+              },
+              {
+                "type": "reply",
+                "reply": {
+                  "id": "BTN_TALK_OWNER",
+                  "title": "Talk to Owner"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "response": {
+        "messaging_product": "whatsapp",
+        "contacts": [
+          {
+            "input": "919082864488",
+            "wa_id": "919082864488"
+          }
+        ],
+        "messages": [
+          {
+            "id": "wamid.HBgMOTE5MDgyODY0NDg4FQIAERgSMjUwMzkzMzM4M0Y1NjI3NTE2AA=="
+          }
+        ]
+      },
+      "timestamp": "2026-11-25T06:34:33.227Z"
+    },
+    {
+      "id": "WH-1795525323000-378",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919833628782 (text)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919833628782",
+        "type": "text",
+        "text": {
+          "body": "🛵 *Borzo Rider Tracking Alert (#GC-1041)*\nCustomer: Priya Deshmukh (98765 43210)\nAddress: Flat 704, Nahar Amrit Shakti, Iris Building, Chandivali\nOTP: 3918\n📍 Track Rider: https://porter.in/track/GC-1041"
+        }
+      },
+      "response": {
+        "messaging_product": "whatsapp",
+        "contacts": [
+          {
+            "input": "919833628782",
+            "wa_id": "919833628782"
+          }
+        ],
+        "messages": [
+          {
+            "id": "wamid.HBgMOTE5ODMzNjI4NzgyFQIAERgSQ0ZDN0UwNEIyQTMzOEExMEM4AA=="
+          }
+        ]
+      },
+      "timestamp": "2026-11-24T13:02:03.000Z"
+    },
+    {
+      "id": "WH-1795525322074-527",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919876543210 (text)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919876543210",
+        "type": "text",
+        "text": {
+          "body": "🛵 *Gaav Curry Live Delivery Tracking (#GC-1041)*\n\nNamaskar Priya Deshmukh! Aapka khana pack ho gaya hai aur Borzo delivery partner assign hua hai.\n\n📍 *Track Live Rider:* https://porter.in/track/GC-1041\n🔑 *Doorstep Delivery OTP:* *3918*\n🛵 *Rider:* Santosh Sawant (Borzo Live) (+91 98336 28782)\n\nGarv se Maharashtrian — Gaav Curry Chandivali! 🙏"
+        }
+      },
+      "response": {
+        "messaging_product": "whatsapp",
+        "contacts": [
+          {
+            "input": "919876543210",
+            "wa_id": "919876543210"
+          }
+        ],
+        "messages": [
+          {
+            "id": "wamid.HBgMOTE5ODc2NTQzMjEwFQIAERgSQTg4RDkwNkY3MThDNUQzMDUzAA=="
+          }
+        ]
+      },
+      "timestamp": "2026-11-24T13:02:02.074Z"
+    },
+    {
+      "id": "WH-1795525212465-676",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919833628782 (text)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919833628782",
+        "type": "text",
+        "text": {
+          "body": "🛵 *Borzo Rider Tracking Alert (#GC-1047)*\nCustomer: Sneha Kulkarni (9820098200)\nAddress: B-601, Lake Homes, Powai\nOTP: 6369\n📍 Track Rider: https://borzodelivery.com/in/tracking?order_id=GC-1047"
+        }
+      },
+      "response": {
+        "messaging_product": "whatsapp",
+        "contacts": [
+          {
+            "input": "919833628782",
+            "wa_id": "919833628782"
+          }
+        ],
+        "messages": [
+          {
+            "id": "wamid.HBgMOTE5ODMzNjI4NzgyFQIAERgSMDRCNjQzNjkzMUNERThGNkFBAA=="
+          }
+        ]
+      },
+      "timestamp": "2026-11-24T13:00:12.465Z"
+    },
+    {
+      "id": "WH-1795525211492-111",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919820098200 (text)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919820098200",
+        "type": "text",
+        "text": {
+          "body": "🛵 *Gaav Curry Live Delivery Tracking (#GC-1047)*\n\nNamaskar Sneha Kulkarni! Aapka khana pack ho gaya hai aur Borzo delivery partner assign hua hai.\n\n📍 *Track Live Rider:* https://borzodelivery.com/in/tracking?order_id=GC-1047\n🔑 *Doorstep Delivery OTP:* *6369*\n🛵 *Rider:* Assigning Delivery Partner... (+91 98336 28782)\n\nGarv se Maharashtrian — Gaav Curry Chandivali! 🙏"
+        }
+      },
+      "response": {
+        "messaging_product": "whatsapp",
+        "contacts": [
+          {
+            "input": "919820098200",
+            "wa_id": "919820098200"
+          }
+        ],
+        "messages": [
+          {
+            "id": "wamid.HBgMOTE5ODIwMDk4MjAwFQIAERgSNEI3NzlGNURGMzYzM0Y4RTgyAA=="
+          }
+        ]
+      },
+      "timestamp": "2026-11-24T13:00:11.492Z"
+    },
+    {
+      "id": "WH-1795524306642-553",
+      "source": "OUTBOUND_WHATSAPP_LIVE",
+      "event": "Sent to 919820098200 (text)",
+      "payload": {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": "919820098200",
+        "type": "text",
+        "text": {
+          "body": "🛵 *Gaav Curry Order Update (GC-1047)*\nCurrent Status: *Preparing*\nPartner: Assigning Delivery Partner... (2-Wheeler (Borzo Fleet)) • OTP: *6369*"
+        }
+      },
+      "response": {
+        "messaging_product": "whatsapp",
+        "contacts": [
+          {
+            "input": "919820098200",
+            "wa_id": "919820098200"
+          }
+        ],
+        "messages": [
+          {
+            "id": "wamid.HBgMOTE5ODIwMDk4MjAwFQIAERgSMjEyOEQ3OTgzQTQxMEQ1MzkzAA=="
+          }
+        ]
+      },
+      "timestamp": "2026-11-24T12:45:06.642Z"
+    }
+  ]
+}

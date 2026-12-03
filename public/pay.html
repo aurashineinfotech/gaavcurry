@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <link rel="icon" type="image/png" href="/gaavcurry-icon.png" />
+  <title>Pay Securely • Gaav Curry Chandivali</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
+    body {
+      min-height: 100dvh;
+      background: linear-gradient(160deg, #022c22 0%, #064e3b 50%, #0f172a 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      color: #0f172a;
+    }
+    .pay-card {
+      width: 100%;
+      max-width: 440px;
+      background: #ffffff;
+      border-radius: 22px;
+      overflow: hidden;
+      box-shadow: 0 25px 50px -12px rgba(0,0,0,0.45);
+    }
+    .pay-header {
+      background: linear-gradient(135deg, #064e3b, #059669);
+      color: #fff;
+      padding: 20px;
+      text-align: center;
+    }
+    .pay-badge {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 800;
+      background: rgba(255,255,255,0.18);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+      letter-spacing: 0.04em;
+    }
+    .pay-amount { font-size: 2.15rem; font-weight: 800; margin: 4px 0; }
+    .pay-sub { font-size: 0.78rem; opacity: 0.92; }
+    .pay-body { padding: 18px 20px 22px; }
+    .btn-cashfree {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg, #4f46e5, #7c3aed);
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 0.95rem;
+      border-radius: 12px;
+      border: none;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(79, 70, 229, 0.32);
+      margin-bottom: 12px;
+    }
+    .divider-text {
+      text-align: center;
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin: 8px 0 12px;
+    }
+    .btn-upi-app {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 13px;
+      background: #059669;
+      color: #ffffff;
+      text-decoration: none;
+      font-weight: 800;
+      font-size: 0.94rem;
+      border-radius: 12px;
+      border: none;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(5, 150, 105, 0.28);
+      margin-bottom: 12px;
+    }
+    .qr-box {
+      border: 2px dashed #cbd5e1;
+      border-radius: 16px;
+      padding: 14px;
+      text-align: center;
+      background: #f8fafc;
+      margin-bottom: 12px;
+    }
+    .qr-svg-wrap {
+      width: 182px;
+      height: 182px;
+      margin: 0 auto 10px;
+      background: #fff;
+      padding: 8px;
+      border-radius: 12px;
+      border: 1px solid #e2e8f0;
+    }
+    .qr-svg-wrap svg { width: 100%; height: 100%; display: block; }
+    .upi-id-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #e2e8f0;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #0f172a;
+      cursor: pointer;
+    }
+    .order-meta {
+      background: #f1f5f9;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.78rem;
+      color: #334155;
+      margin-bottom: 12px;
+      line-height: 1.45;
+    }
+    .utr-input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      margin-bottom: 9px;
+      outline: none;
+    }
+    .utr-input:focus { border-color: #059669; }
+    .proof-label {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+      padding: 10px;
+      border: 1.5px dashed #94a3b8;
+      border-radius: 10px;
+      background: #f8fafc;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #334155;
+      cursor: pointer;
+      margin-bottom: 10px;
+    }
+    .proof-label.has-file {
+      border-color: #059669;
+      background: #ecfdf5;
+      color: #065f46;
+    }
+    .btn-confirm-paid {
+      width: 100%;
+      padding: 13px;
+      border-radius: 12px;
+      border: none;
+      background: #0f172a;
+      color: #fff;
+      font-size: 0.9rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .status-box {
+      padding: 16px;
+      border-radius: 12px;
+      text-align: center;
+      font-size: 0.85rem;
+      font-weight: 700;
+      line-height: 1.55;
+    }
+    .status-paid { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .status-wait { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+    .btn-track-live {
+      display: inline-block;
+      margin-top: 10px;
+      padding: 10px 16px;
+      background: #065f46;
+      color: #fff;
+      text-decoration: none;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      font-weight: 800;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="pay-card">
+    <div class="pay-header">
+      <img src="/gaavcurry-logo.png" alt="Gaav Curry" style="height:50px; width:auto; background:#fff; padding:5px 10px; border-radius:12px; display:block; margin:0 auto 8px; box-shadow:0 4px 10px rgba(0,0,0,0.18);" />
+      <div class="pay-badge" id="payOrderBadge">ORDER #GC-...</div>
+      <div class="pay-amount" id="payAmountText">₹0</div>
+      <div class="pay-sub">Gaav Curry • Chav Maharashtrachi (100% Secure Payment)</div>
+    </div>
+
+    <div class="pay-body" id="payBodyLoading">
+      <p style="text-align:center; padding:24px; color:#64748b; font-weight:600;">Loading secure payment options...</p>
+    </div>
+
+    <div class="pay-body hidden" id="payBodyMain">
+      <!-- Option 1: Instant Auto-Verified Cashfree Checkout (shown automatically when configured) -->
+      <div id="cashfreeWrap" class="hidden">
+        <button type="button" id="btnCashfreePay" class="btn-cashfree" onclick="launchCashfreeCheckout()">
+          ⚡ Instant Pay via UPI / Card (Auto-Verified)
+        </button>
+        <div class="divider-text">— OR Direct UPI App / QR (0% Fee) —</div>
+      </div>
+
+      <div id="directUpiSection">
+        <a id="upiDeepLinkBtn" href="#" class="btn-upi-app">
+          📱 Open GPay / PhonePe / Paytm
+        </a>
+
+        <div class="qr-box">
+          <div style="font-size:0.75rem; font-weight:700; color:#475569; margin-bottom:8px;">Scan Dynamic QR with Any UPI App</div>
+          <div class="qr-svg-wrap" id="upiQrContainer"></div>
+          <div class="upi-id-pill" onclick="copyUpiId()" title="Tap to copy UPI ID">
+            <span id="upiIdText">gaavcurry@upi</span>
+            <span style="color:#059669;">📋 Copy</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="order-meta" id="orderSummaryMeta"></div>
+
+      <div id="confirmFormWrap">
+        <input type="text" id="utrRefInput" class="utr-input" maxlength="24" placeholder="Optional: Last 4 digits of UPI Ref / UTR" />
+        <label class="proof-label" id="proofLabelBox">
+          <input type="file" id="proofFileInput" accept="image/*" style="display:none;" onchange="onProofSelected(this)" />
+          <span id="proofLabelText">📷 Optional: Attach UPI Payment Screenshot</span>
+        </label>
+        <button type="button" id="btnMarkPaid" class="btn-confirm-paid" onclick="submitCustomerPaid()">
+          ✅ I Have Completed UPI Payment
+        </button>
+      </div>
+
+      <div id="payStatusBanner" class="status-box hidden"></div>
+      <div style="margin-top:16px; padding-top:12px; border-top:1px solid #e2e8f0; text-align:center; font-size:0.75rem; color:#64748b;">
+        <strong style="color:#0f172a;">PARAMPARA FOODS</strong> &bull; +91 9833628782 &bull; gaavcurry2013@gmail.com
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const pathParts = window.location.pathname.split("/").filter(Boolean);
+    const orderId = pathParts[pathParts.length - 1] || "";
+    const urlParams = new URLSearchParams(window.location.search);
+    const keyParam = urlParams.get("k") || "";
+    const querySuffix = keyParam ? `?k=${encodeURIComponent(keyParam)}` : "";
+    let currentUpiId = "";
+    let currentTrackUrl = "";
+    let botWaNumber = "";
+    let cashfreeEnv = "production";
+    let pollTimer = null;
+
+    function escapeHtml(s) {
+      return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function onProofSelected(input) {
+      const f = input.files && input.files[0];
+      const box = document.getElementById("proofLabelBox");
+      const txt = document.getElementById("proofLabelText");
+      if (f) {
+        box.classList.add("has-file");
+        txt.textContent = `✅ Screenshot Selected: ${f.name.slice(0, 28)}`;
+      } else {
+        box.classList.remove("has-file");
+        txt.textContent = "📷 Optional: Attach UPI Payment Screenshot";
+      }
+    }
+
+    async function loadPayDetails(isSilentPoll = false) {
+      try {
+        const res = await fetch(`/api/pay/${encodeURIComponent(orderId)}${querySuffix}`);
+        const data = await res.json();
+        const loadingEl = document.getElementById("payBodyLoading");
+        const mainEl = document.getElementById("payBodyMain");
+
+        if (!res.ok || !data.ok) {
+          if (!isSilentPoll) {
+            loadingEl.innerHTML = `<div class="status-box" style="background:#fee2e2;color:#991b1b;">⚠️ ${escapeHtml(data.error || "Invalid or expired payment link.")}</div>`;
+          }
+          return;
+        }
+
+        currentTrackUrl = data.trackUrl || "";
+        if (!isSilentPoll) {
+          loadingEl.classList.add("hidden");
+          mainEl.classList.remove("hidden");
+          document.getElementById("payOrderBadge").textContent = `ORDER #${data.orderId}`;
+          document.getElementById("payAmountText").textContent = `₹${data.total}`;
+          document.getElementById("upiDeepLinkBtn").href = data.upiUri;
+          document.getElementById("upiDeepLinkBtn").textContent = `📱 Pay ₹${data.total} on UPI App`;
+          document.getElementById("upiQrContainer").innerHTML = data.qrSvg || "";
+          document.getElementById("upiIdText").textContent = data.upiId;
+          currentUpiId = data.upiId;
+          if (data.botWhatsappNumber) botWaNumber = String(data.botWhatsappNumber).replace(/\D/g, "");
+
+          if (data.cashfree && data.cashfree.enabled) {
+            cashfreeEnv = data.cashfree.env || "production";
+            document.getElementById("cashfreeWrap").classList.remove("hidden");
+          }
+
+          document.getElementById("orderSummaryMeta").innerHTML =
+            `<strong>Items:</strong> ${escapeHtml(data.itemsSummary)}<br/>` +
+            `<strong>Slot:</strong> ${escapeHtml(data.deliverySlot)}`;
+        }
+
+        renderPaymentState(data.paymentStatus);
+
+        // If returning from Cashfree redirect (?cf_order=...), verify immediately!
+        const returnedCfOrder = urlParams.get("cf_order");
+        if (!isSilentPoll && returnedCfOrder && data.paymentStatus !== "PAID") {
+          verifyCashfreeReturn(returnedCfOrder);
+        }
+      } catch (err) {
+        if (!isSilentPoll) {
+          document.getElementById("payBodyLoading").innerHTML = `<p style="color:#dc2626;text-align:center;">Connection error: ${escapeHtml(err.message)}</p>`;
+        }
+      }
+    }
+
+    function renderPaymentState(paymentStatus) {
+      const formWrap = document.getElementById("confirmFormWrap");
+      const upiSec = document.getElementById("directUpiSection");
+      const cfWrap = document.getElementById("cashfreeWrap");
+      const banner = document.getElementById("payStatusBanner");
+
+      if (paymentStatus === "PAID") {
+        formWrap.classList.add("hidden");
+        upiSec.classList.add("hidden");
+        cfWrap.classList.add("hidden");
+        banner.className = "status-box status-paid";
+        banner.innerHTML =
+          `✅ <strong>Payment Confirmed!</strong><br/>` +
+          `Gaav Curry Kitchen has started preparing your fresh Gavran meal! 🍛<br/>` +
+          (currentTrackUrl
+            ? `<a href="${escapeHtml(currentTrackUrl)}" class="btn-track-live">📍 Open Live Order Tracker →</a>`
+            : "");
+        if (pollTimer) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+        }
+        if (currentTrackUrl) {
+          setTimeout(() => {
+            window.location.href = currentTrackUrl;
+          }, 2200);
+        }
+      } else if (paymentStatus === "AWAITING_OWNER_VERIFY") {
+        formWrap.classList.add("hidden");
+        upiSec.classList.add("hidden");
+        cfWrap.classList.add("hidden");
+        banner.className = "status-box status-wait";
+        banner.innerHTML =
+          `⏳ <strong>Payment Notification Sent to Kitchen!</strong><br/>` +
+          `Verifying your transfer live (this page updates automatically)...<br/>` +
+          (currentTrackUrl
+            ? `<a href="${escapeHtml(currentTrackUrl)}" class="btn-track-live" style="background:#0f172a;">📍 View Live Order Status →</a><br/>`
+            : "") +
+          `<a href="https://wa.me/${botWaNumber}" style="display:inline-block;margin-top:8px;color:#065f46;font-weight:800;text-decoration:underline;">💬 Open WhatsApp Chat</a>`;
+        startAutoPolling();
+      } else {
+        startAutoPolling();
+      }
+    }
+
+    function startAutoPolling() {
+      if (pollTimer) return;
+      pollTimer = setInterval(() => {
+        if (!document.hidden) loadPayDetails(true);
+      }, 4000);
+    }
+
+    function copyUpiId() {
+      if (!currentUpiId) return;
+      navigator.clipboard?.writeText(currentUpiId);
+      alert("Copied UPI ID: " + currentUpiId);
+    }
+
+    async function launchCashfreeCheckout() {
+      const btn = document.getElementById("btnCashfreePay");
+      btn.disabled = true;
+      btn.textContent = "⏳ Opening Instant Checkout...";
+      try {
+        const res = await fetch(`/api/pay/${encodeURIComponent(orderId)}/cashfree-session${querySuffix}`, {
+          method: "POST"
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          alert("⚠️ " + (data.error || "Could not start Cashfree checkout. Please use Direct UPI below."));
+          btn.disabled = false;
+          btn.textContent = "⚡ Instant Pay via UPI / Card (Auto-Verified)";
+          return;
+        }
+        if (data.alreadyPaid) {
+          renderPaymentState("PAID");
+          return;
+        }
+        if (typeof window.Cashfree === "function") {
+          const cf = window.Cashfree({ mode: data.env === "sandbox" ? "sandbox" : "production" });
+          const result = await cf.checkout({
+            paymentSessionId: data.paymentSessionId,
+            redirectTarget: "_modal"
+          });
+          if (result && !result.error) {
+            await verifyCashfreeReturn(data.cfOrderId);
+          }
+        } else {
+          alert("Cashfree SDK could not load. Please use the Direct UPI QR below.");
+        }
+      } catch (err) {
+        alert("Checkout error: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "⚡ Instant Pay via UPI / Card (Auto-Verified)";
+      }
+    }
+
+    async function verifyCashfreeReturn(cfOrderId) {
+      try {
+        const res = await fetch(`/api/pay/${encodeURIComponent(orderId)}/verify-cashfree${querySuffix}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ cfOrderId })
+        });
+        const data = await res.json();
+        if (res.ok && data.paid) {
+          if (data.trackUrl) currentTrackUrl = data.trackUrl;
+          renderPaymentState("PAID");
+        }
+      } catch (_) {}
+    }
+
+    async function submitCustomerPaid() {
+      const btn = document.getElementById("btnMarkPaid");
+      const utr = document.getElementById("utrRefInput")?.value.trim() || "";
+      const fileInput = document.getElementById("proofFileInput");
+      const proofFile = fileInput && fileInput.files && fileInput.files[0];
+
+      btn.disabled = true;
+      btn.textContent = proofFile ? "⏳ Uploading Screenshot & Notifying Kitchen..." : "⏳ Notifying Kitchen...";
+
+      try {
+        let res;
+        if (proofFile) {
+          const fd = new FormData();
+          fd.append("proof", proofFile);
+          if (utr) fd.append("utr", utr);
+          res = await fetch(`/api/pay/${encodeURIComponent(orderId)}/upload-proof${querySuffix}`, {
+            method: "POST",
+            body: fd
+          });
+        } else {
+          res = await fetch(`/api/pay/${encodeURIComponent(orderId)}/confirm-paid${querySuffix}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ utr })
+          });
+        }
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          if (data.trackUrl) currentTrackUrl = data.trackUrl;
+          renderPaymentState(data.paymentStatus || "AWAITING_OWNER_VERIFY");
+        } else {
+          alert("⚠️ " + (data.error || "Could not submit payment confirmation."));
+          btn.disabled = false;
+          btn.textContent = "✅ I Have Completed UPI Payment";
+        }
+      } catch (err) {
+        alert("Network error: " + err.message);
+        btn.disabled = false;
+        btn.textContent = "✅ I Have Completed UPI Payment";
+      }
+    }
+
+    loadPayDetails(false);
+  </script>
+</body>
+</html>

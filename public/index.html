@@ -1,0 +1,2348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#064e3b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="icon" type="image/png" href="/gaavcurry-icon.png" />
+  <link rel="apple-touch-icon" href="/gaavcurry-icon.png" />
+  <link rel="manifest" href="/manifest.json" />
+  <title>Gaav Curry • Unified Restaurant Admin &amp; Automation Console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="/styles.css?v=20261202cashfree1" />
+</head>
+<body>
+  <!-- ================= OWNER / STAFF PIN LOCK SCREEN ================= -->
+  <div id="ownerLockScreen" class="owner-lock-screen">
+    <div class="lock-card">
+      <img src="/gaavcurry-logo.png" alt="Gaav Curry" class="lock-brand-logo" />
+      <h2 class="lock-title">Gaav Curry • Console Lock</h2>
+      <p class="lock-subtitle">Enter <strong>Owner PIN</strong> (Admin) or <strong>Staff PIN</strong> (Kitchen) to unlock.</p>
+      <form onsubmit="submitOwnerPin(event)" class="lock-form">
+        <input
+          type="password"
+          id="ownerPinInput"
+          inputmode="numeric"
+          autocomplete="one-time-code"
+          maxlength="6"
+          placeholder="Enter PIN (••••)"
+          required
+          autofocus
+        />
+        <div id="ownerPinError" class="lock-error hidden"></div>
+        <button type="submit" id="btnUnlockDashboard" class="btn-unlock">🔓 Unlock Dashboard</button>
+      </form>
+      <p class="lock-footer-note">🛡️ Protected by IP &amp; Device Audit Logging</p>
+      <div style="margin-top:12px; padding-top:10px; border-top:1px solid #e2e8f0; font-size:0.74rem; color:#475569; line-height:1.5;">
+        <strong style="color:#0f172a;">PARAMPARA FOODS</strong><br />
+        +91 9833628782 &bull; gaavcurry2013@gmail.com
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= TOP COMMAND BAR ================= -->
+  <!-- ================= UNIFIED SINGLE TOP COMMAND BAR ================= -->
+  <header class="owner-topbar">
+    <div class="topbar-inner">
+      <!-- Left: Sidebar Toggle + Brand Identity + Live Status Pill -->
+      <div class="topbar-left">
+        <button id="btnToggleSidebar" class="btn-sidebar-hamburger" onclick="toggleAdminSidebar()" title="Toggle Management Sidebar">
+          <span class="hamburger-icon">☰</span>
+        </button>
+        <img src="/gaavcurry-logo.png" alt="Gaav Curry • Chav Maharashtrachi" class="brand-logo-img" />
+        <div class="brand-info">
+          <div class="brand-title-row">
+            <h1 class="brand-heading">Gaav Curry</h1>
+            <span id="headerStatusPill" class="live-pill pill-open">🟢 OPEN</span>
+            <button id="btnQuickResume" class="btn-quick-resume hidden" onclick="setStoreAction('resume')" title="Click to instantly resume live orders">▶️ Open Now</button>
+          </div>
+          <span class="brand-subtitle">PARAMPARA FOODS • +91 9833628782 • gaavcurry2013@gmail.com</span>
+        </div>
+      </div>
+
+      <!-- Center: Primary Daily Operational Tabs -->
+      <nav class="topbar-center-nav">
+        <button class="topbar-tab-btn active tab-btn admin-only-el" data-tab="analytics" onclick="switchTab('analytics')">
+          <span class="tab-icon">📊</span>
+          <span class="tab-label">Overview</span>
+        </button>
+        <button class="topbar-tab-btn tab-btn" data-tab="orders" onclick="switchTab('orders')">
+          <span class="tab-icon">📦</span>
+          <span class="tab-label">Orders</span>
+          <span id="badgeActiveOrders" class="tab-count-badge">0</span>
+        </button>
+        <button class="topbar-tab-btn tab-btn" data-tab="chat" onclick="switchTab('chat')">
+          <span class="tab-icon">💬</span>
+          <span class="tab-label">WhatsApp</span>
+          <span id="badgeUnreadChats" class="tab-count-badge unread">0</span>
+        </button>
+        <button class="topbar-tab-btn tab-btn" data-tab="menu" onclick="switchTab('menu')">
+          <span class="tab-icon">🍲</span>
+          <span class="tab-label">Menu</span>
+        </button>
+      </nav>
+
+      <!-- Right: Action Pills, Master Controls, Alerts & Admin -->
+      <div class="topbar-right">
+        <!-- Live Borzo Courier Wallet Balance Pill (Admin Only) -->
+        <button id="borzoWalletPill" class="borzo-wallet-pill admin-only-el desktop-only" onclick="refreshBorzoWallet(true)" title="Live Borzo Courier Wallet Balance (Click to refresh)">
+          <span>🛵</span>
+          <span id="borzoWalletText">Borzo: Checking...</span>
+        </button>
+
+        <!-- Loud Kitchen Order Bell / Siren Toggle -->
+        <button id="btnSoundToggle" class="btn-topbar-sound" onclick="toggleKitchenSound()" title="Toggle Loud Kitchen Order Bell & Payment Alert Sound">
+          <span id="soundToggleIcon">🔊</span>
+          <span id="soundToggleLabel" class="desktop-only">Bell ON</span>
+        </button>
+
+        <!-- Quick Pause Kitchen Action -->
+        <button id="btnTopPause" class="btn-topbar-pause" onclick="handleTopPauseClick()" title="Quick Kitchen Pause">
+          <span class="pause-clock-icon" id="topPauseIcon">⏸️</span>
+          <span class="pause-btn-text" id="topPauseLabel">Pause</span>
+        </button>
+
+        <!-- Store Pause & Schedule Controls Dropdown -->
+        <div class="store-control-menu">
+          <button id="btnStoreMenu" class="btn-store-menu" onclick="toggleStoreMenu()" title="Master Kitchen Controls">
+            <span id="storeControlLabel">⚙️ Controls</span>
+            <span class="dropdown-arrow">▼</span>
+          </button>
+          <div id="storeDropdownList" class="store-dropdown-content hidden">
+            <div class="dropdown-header">Master Kitchen Controls</div>
+            <button class="dropdown-item" onclick="setStoreAction('resume')">
+              <span class="item-icon">🟢</span>
+              <div>
+                <strong>Open Kitchen (Live Orders)</strong>
+                <small>Accept live &amp; instant dispatch</small>
+              </div>
+            </button>
+            <button class="dropdown-item" onclick="openPauseSchedulerModal()">
+              <span class="item-icon">⏱️</span>
+              <div>
+                <strong>Schedule Pause &amp; Auto-Open</strong>
+                <small>Select exact time to close till &amp; auto-reopen</small>
+              </div>
+            </button>
+            <div class="dropdown-divider"></div>
+            <button class="dropdown-item danger" onclick="setStoreAction('toggle')">
+              <span class="item-icon">🔴</span>
+              <div>
+                <strong id="toggleCloseLabel">Turn OFF / Close Kitchen</strong>
+                <small>Emergency / full day holiday</small>
+              </div>
+            </button>
+            <div class="dropdown-divider admin-only-el"></div>
+            <button class="dropdown-item admin-only-el" onclick="openSecurityAuditModal()">
+              <span class="item-icon">🛡️</span>
+              <div>
+                <strong>Security, PINs &amp; IP Logs</strong>
+                <small>Manage Admin / Staff PINs &amp; view audit logs</small>
+              </div>
+            </button>
+            <button class="dropdown-item admin-only-el" onclick="downloadSqliteBackup()">
+              <span class="item-icon">💾</span>
+              <div>
+                <strong>Download Full DB Backup (.sqlite)</strong>
+                <small>Save atomic SQLite snapshot to your device</small>
+              </div>
+            </button>
+            <a class="dropdown-item" href="/order" target="_blank" style="text-decoration:none; color:inherit;">
+              <span class="item-icon">🌐</span>
+              <div>
+                <strong>Open Direct Web Menu (/order)</strong>
+                <small>0%-commission customer visual cart link</small>
+              </div>
+            </a>
+            <button class="dropdown-item" onclick="lockOwnerDashboard()">
+              <span class="item-icon">🔒</span>
+              <div>
+                <strong>Lock Dashboard Now</strong>
+                <small>Require PIN again</small>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Real-time Alerts Notification Bell -->
+        <button id="btnNotifBell" class="btn-icon-topbar" onclick="toggleNotifDrawer()" title="View Alerts">
+          🔔
+          <span id="notifBadge" class="notif-badge">0</span>
+        </button>
+
+        <!-- Role Profile Pill -->
+        <div id="topRoleBadge" class="owner-pill desktop-only" title="Active Session Role">
+          <span id="topRoleIcon" class="owner-avatar">👑</span>
+          <span id="topRoleLabel" class="owner-name">Admin</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= PLACEHOLDER UPI ID WARNING BANNER (ADMIN ONLY) ================= -->
+  <div id="upiPlaceholderWarningBanner" class="pause-banner hidden" style="background:#fef9c3; border-bottom:1.5px solid #eab308;">
+    <div class="pause-banner-inner">
+      <div style="display:flex; align-items:center; gap:12px;">
+        <span class="pause-icon">💳</span>
+        <div class="pause-text">
+          <strong style="color:#854d0e;">Action Needed: Set Your Real Bank Merchant UPI ID!</strong>
+          <p style="color:#a16207;">Customer QR payments currently point to default placeholder <code>gaavcurry@upi</code>. Update your real VPA (e.g. <code>@okaxis</code> / <code>@ybl</code>) so GPay/PhonePe transfers reach your bank.</p>
+        </div>
+      </div>
+      <button class="btn-resume-now" style="background:#ca8a04;" onclick="switchTab('zones'); document.getElementById('cfgMerchantUpiId')?.focus();">⚙️ Set UPI ID Now →</button>
+    </div>
+  </div>
+
+  <!-- ================= WHATSAPP NOT CONNECTED WARNING BANNER (ADMIN ONLY) ================= -->
+  <div id="whatsappNotConnectedBanner" class="pause-banner hidden" style="background:#fef2f2; border-bottom:1.5px solid #ef4444;">
+    <div class="pause-banner-inner">
+      <div style="display:flex; align-items:center; gap:12px;">
+        <span class="pause-icon">💬</span>
+        <div class="pause-text">
+          <strong style="color:#991b1b;">Action Needed: WhatsApp Cloud API is Not Connected!</strong>
+          <p style="color:#b91c1c;">Customer bot replies &amp; automated order alerts are inactive. Add your Access Token, Phone Number ID &amp; WhatsApp Number to go live.</p>
+        </div>
+      </div>
+      <button class="btn-resume-now" style="background:#dc2626;" onclick="switchTab('whatsapp-setup')">⚙️ Setup WhatsApp Now →</button>
+    </div>
+  </div>
+
+  <!-- ================= TEMPORARY KITCHEN PAUSE ALERT BANNER ================= -->
+  <div id="pauseAlertBanner" class="pause-banner hidden">
+    <div class="pause-banner-inner">
+      <div style="display:flex; align-items:center; gap:14px;">
+        <span class="pause-icon">⏱️</span>
+        <div class="pause-text">
+          <strong id="pauseBannerTitle">Kitchen Paused Due to Rush</strong>
+          <p id="pauseBannerMsg">Live ordering is paused. Customers on WhatsApp are being offered pre-orders.</p>
+        </div>
+      </div>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <button class="btn-resume-now" onclick="setStoreAction('resume')">▶️ Resume Live Orders Now</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Action Banner / Toast Notification -->
+  <div id="dashboardToast" class="dashboard-toast hidden">
+    <div class="toast-icon" id="toastIcon">⏱️</div>
+    <div class="toast-content">
+      <strong id="toastTitle">Notification</strong>
+      <span id="toastMsg">Action completed successfully.</span>
+    </div>
+    <button class="toast-close" onclick="hideDashboardToast()">✕</button>
+  </div>
+
+  <!-- Mobile Backdrop for Sidebar -->
+  <div id="sidebarBackdrop" class="sidebar-backdrop hidden" onclick="closeAdminSidebar()"></div>
+
+  <!-- ================= ADMIN WORKSPACE LAYOUT (SIDEBAR + MAIN CONTENT) ================= -->
+  <div class="admin-layout-container">
+    <!-- Streamlined Left Sidebar (Management, Logistics & System) -->
+    <aside id="adminSidebar" class="admin-sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-brand-mini">
+          <span class="sidebar-icon">📂</span>
+          <span class="sidebar-title">Store Admin</span>
+        </div>
+        <button class="btn-sidebar-collapse desktop-only" onclick="toggleAdminSidebar()" title="Collapse / Expand Sidebar">
+          <span class="collapse-icon">◀</span>
+        </button>
+        <button class="btn-sidebar-close-mob mobile-only" onclick="closeAdminSidebar()" title="Close Navigation Drawer">
+          ✕
+        </button>
+      </div>
+
+      <div class="sidebar-scrollable">
+        <!-- Group 0: Primary Kitchen Operations -->
+        <div class="sidebar-category">
+          <span class="category-label">OPERATIONS</span>
+          <div class="sidebar-nav-list">
+            <button class="sidebar-nav-item tab-btn active admin-only-el" data-tab="analytics" onclick="switchTab('analytics')">
+              <span class="nav-icon">📊</span>
+              <span class="nav-text">Overview &amp; Analytics</span>
+            </button>
+            <button class="sidebar-nav-item tab-btn" data-tab="orders" onclick="switchTab('orders')">
+              <span class="nav-icon">📦</span>
+              <span class="nav-text">Live Orders (CRUD)</span>
+              <span id="sidebarOrdersBadge" class="sidebar-nav-badge">0</span>
+            </button>
+            <button class="sidebar-nav-item tab-btn" data-tab="chat" onclick="switchTab('chat')">
+              <span class="nav-icon">💬</span>
+              <span class="nav-text">WhatsApp CRM</span>
+              <span id="sidebarChatsBadge" class="sidebar-nav-badge unread">0</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Group 1: Store Management & Catalog (CRUD) -->
+        <div class="sidebar-category">
+          <span class="category-label">CATALOG &amp; CUSTOMERS</span>
+          <div class="sidebar-nav-list">
+            <button class="sidebar-nav-item tab-btn" data-tab="menu" onclick="switchTab('menu')">
+              <span class="nav-icon">🍲</span>
+              <span class="nav-text">Dishes &amp; Menu (CRUD)</span>
+            </button>
+            <button class="sidebar-nav-item tab-btn" data-tab="customers" onclick="switchTab('customers')">
+              <span class="nav-icon">👥</span>
+              <span class="nav-text">Customers &amp; CRM</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Group 2: Logistics & Offers -->
+        <div class="sidebar-category">
+          <span class="category-label">LOGISTICS &amp; OFFERS</span>
+          <div class="sidebar-nav-list">
+            <button class="sidebar-nav-item tab-btn" data-tab="zones" onclick="switchTab('zones')">
+              <span class="nav-icon">📍</span>
+              <span class="nav-text">Delivery Zones (40km)</span>
+            </button>
+            <button class="sidebar-nav-item tab-btn" data-tab="coupons" onclick="switchTab('coupons')">
+              <span class="nav-icon">🏷️</span>
+              <span class="nav-text">Coupons &amp; Offers</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Group 3: Kitchen & System Settings -->
+        <div class="sidebar-category">
+          <span class="category-label">KITCHEN &amp; AUTOMATION</span>
+          <div class="sidebar-nav-list">
+            <button class="sidebar-nav-item tab-btn" data-tab="schedule" onclick="switchTab('schedule')">
+              <span class="nav-icon">📅</span>
+              <span class="nav-text">Operating Schedule</span>
+            </button>
+            <button class="sidebar-nav-item tab-btn" data-tab="automations" onclick="switchTab('automations')">
+              <span class="nav-icon">🤖</span>
+              <span class="nav-text">Automations Engine</span>
+            </button>
+            <button class="sidebar-nav-item tab-btn admin-only-el" data-tab="whatsapp-setup" onclick="switchTab('whatsapp-setup')">
+              <span class="nav-icon">🔌</span>
+              <span class="nav-text">WhatsApp API Setup</span>
+            </button>
+            <button class="sidebar-nav-item" onclick="openPauseSchedulerModal()">
+              <span class="nav-icon">⏱️</span>
+              <span class="nav-text">Pause &amp; Auto-Open</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Live Kitchen & Fleet Pulse Monitor Widget -->
+        <div class="sidebar-pulse-widget">
+          <div class="pulse-widget-header">
+            <span class="pulse-title">⚡ Kitchen &amp; Fleet Pulse</span>
+            <span id="sidebarKitchenPulseDot" class="pulse-indicator online"></span>
+          </div>
+          <div class="pulse-stats-grid">
+            <div class="pulse-stat-item">
+              <span class="pulse-stat-label">TODAY'S ORDERS</span>
+              <strong class="pulse-stat-value" id="pulseTodayOrders">0</strong>
+            </div>
+            <div class="pulse-stat-item admin-only-el">
+              <span class="pulse-stat-label">TODAY'S SALES</span>
+              <strong class="pulse-stat-value" id="pulseTodayRevenue">₹0</strong>
+            </div>
+            <div class="pulse-stat-item staff-only-el" style="display:none;">
+              <span class="pulse-stat-label">ACTIVE QUEUE</span>
+              <strong class="pulse-stat-value text-amber" id="pulseActiveQueue">0</strong>
+            </div>
+            <div class="pulse-stat-item">
+              <span class="pulse-stat-label">BORZO FLEET</span>
+              <strong class="pulse-stat-value text-green">40km OK</strong>
+            </div>
+            <div class="pulse-stat-item">
+              <span class="pulse-stat-label">WHATSAPP BOT</span>
+              <strong class="pulse-stat-value text-amber" id="sidebarWhatsappPulseValue">Not Set Up</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sidebar Footer: Borzo & WhatsApp Status -->
+      <div class="sidebar-footer">
+        <div class="sidebar-footer-card">
+          <div class="footer-card-row">
+            <span class="status-dot-pulse">🟢</span>
+            <span class="footer-card-status">Mumbai 40km Borzo Active</span>
+          </div>
+          <div class="footer-card-sub" id="sidebarWhatsappFooterStatus">WhatsApp API is not set up</div>
+        </div>
+      </div>
+
+      <!-- Collapsed Mini Pulse Indicator -->
+      <div class="sidebar-collapsed-pulse" title="Mumbai 40km Borzo Fleet & WhatsApp Bot Live">
+        <span class="pulse-indicator online"></span>
+        <span class="collapsed-pulse-text">40KM</span>
+      </div>
+    </aside>
+
+    <!-- Main Viewport for Dashboard Views -->
+    <main class="admin-main-viewport">
+      <div id="mobilePullRefreshPill" class="mobile-pull-refresh-pill">🔄 Refreshing live data...</div>
+      <!-- ================= VIEW 1: SALES & FINANCIAL ANALYTICS ================= -->
+      <section id="viewAnalytics" class="dashboard-view active">
+    <!-- Timeframe Filters -->
+    <div class="analytics-filter-bar">
+      <div class="filter-title-group">
+        <h2 class="view-title">Sales, Revenue &amp; Financial Performance</h2>
+        <span class="view-subtitle">Real-time revenue metrics, payment splits, and delivery logistics analysis</span>
+      </div>
+      <div class="timeframe-buttons" style="display:flex; flex-wrap:wrap; align-items:center; gap:6px;">
+        <button class="btn-timeframe active" data-period="today" onclick="setAnalyticsPeriod('today')">Today (IST)</button>
+        <button class="btn-timeframe" data-period="yesterday" onclick="setAnalyticsPeriod('yesterday')">Yesterday</button>
+        <button class="btn-timeframe" data-period="week" onclick="setAnalyticsPeriod('week')">7 Days</button>
+        <button class="btn-timeframe" data-period="month" onclick="setAnalyticsPeriod('month')">30 Days</button>
+        <button class="btn-timeframe" data-period="all" onclick="setAnalyticsPeriod('all')">All Time</button>
+        <input type="date" id="analyticsFromDate" title="From Date (IST)" style="padding:5px 8px; border:1px solid #cbd5e1; border-radius:7px; font-size:0.76rem; font-weight:700;" onchange="applyCustomAnalyticsRange()" />
+        <input type="date" id="analyticsToDate" title="To Date (IST)" style="padding:5px 8px; border:1px solid #cbd5e1; border-radius:7px; font-size:0.76rem; font-weight:700;" onchange="applyCustomAnalyticsRange()" />
+        <button type="button" class="btn-action-primary" style="padding:6px 12px; font-size:0.78rem; background:#065f46;" onclick="downloadGstExcelReport()">📥 CA / GST Excel (.xlsx)</button>
+      </div>
+    </div>
+
+    <div id="analyticsBorzoMarginStrip" style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:10px; padding:9px 14px; margin-bottom:14px; display:flex; flex-wrap:wrap; gap:16px; justify-content:space-between; align-items:center; font-size:0.8rem; color:#065f46;">
+      <span>🛵 <strong>Delivery Fee Collected:</strong> <span id="kpiDelivCollected">₹0</span></span>
+      <span>💸 <strong>Actual Borzo Wallet Spent:</strong> <span id="kpiBorzoSpent">₹0</span></span>
+      <span>📊 <strong>Net Delivery Margin:</strong> <strong id="kpiDelivMargin">₹0</strong></span>
+      <span>🏛️ <strong>GST Collected:</strong> <span id="kpiGstTotal">₹0</span></span>
+      <span>🏷️ <strong>Promo Discounts:</strong> <span id="kpiDiscountsGiven">₹0</span></span>
+    </div>
+
+    <!-- 5 KPI Summary Cards -->
+    <div class="kpi-grid">
+      <div class="kpi-card revenue">
+        <div class="kpi-header">
+          <span class="kpi-label">TOTAL SALES / REVENUE</span>
+          <span class="kpi-icon">💰</span>
+        </div>
+        <div class="kpi-value" id="kpiTotalRevenue">₹0</div>
+        <div class="kpi-footer">
+          <span class="kpi-badge positive" id="kpiRevenuePeriodLabel">Selected Period</span>
+          <span class="kpi-sub" id="kpiOrderCountSub">0 orders</span>
+        </div>
+      </div>
+
+      <div class="kpi-card orders">
+        <div class="kpi-header">
+          <span class="kpi-label">TOTAL DELIVERED ORDERS</span>
+          <span class="kpi-icon">📦</span>
+        </div>
+        <div class="kpi-value" id="kpiOrderCount">0</div>
+        <div class="kpi-footer">
+          <span class="kpi-sub" id="kpiCancelledSub">0 cancelled / rejected</span>
+        </div>
+      </div>
+
+      <div class="kpi-card aov">
+        <div class="kpi-header">
+          <span class="kpi-label">AVERAGE ORDER VALUE (AOV)</span>
+          <span class="kpi-icon">📈</span>
+        </div>
+        <div class="kpi-value" id="kpiAov">₹0</div>
+        <div class="kpi-footer">
+          <span class="kpi-sub">Per completed customer bill</span>
+        </div>
+      </div>
+
+      <div class="kpi-card online">
+        <div class="kpi-header">
+          <span class="kpi-label">ONLINE UPI PAYMENTS</span>
+          <span class="kpi-icon">⚡</span>
+        </div>
+        <div class="kpi-value" id="kpiPaidOnlineTotal">₹0</div>
+        <div class="kpi-footer">
+          <span class="kpi-sub" id="kpiPaidOnlineCount">0 UPI orders</span>
+        </div>
+      </div>
+
+      <div class="kpi-card cod">
+        <div class="kpi-header">
+          <span class="kpi-label">CASH ON DELIVERY (COD)</span>
+          <span class="kpi-icon">💵</span>
+        </div>
+        <div class="kpi-value" id="kpiCodTotal">₹0</div>
+        <div class="kpi-footer">
+          <span class="kpi-sub" id="kpiCodCount">0 COD orders</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Analytics Columns (Row 2) -->
+    <div class="analytics-columns">
+      <div class="analytics-card">
+        <div class="card-head">
+          <h3>🔥 Top Selling Dishes &amp; Thalis</h3>
+          <span class="card-sub">Ranked by revenue contribution</span>
+        </div>
+        <div class="top-dishes-list" id="topDishesList"></div>
+      </div>
+
+      <div class="analytics-card">
+        <div class="card-head">
+          <h3>📍 Delivery Logistics Distribution (40 km Mumbai MMR)</h3>
+          <span class="card-sub">Real-time dispatch across Powai Hub, Western Suburbs, Central &amp; Navi Mumbai via Borzo</span>
+        </div>
+        <div class="area-dist-list" id="areaDistList"></div>
+      </div>
+    </div>
+
+    <!-- Executive Command Hub (Row 3): Real-time Order Stream, Logistics Engine & Quick Action Shortcuts -->
+    <div class="command-hub-grid">
+      <!-- Card 1: Live Kitchen Queue & Recent Orders Feed -->
+      <div class="analytics-card" style="display:flex; flex-direction:column;">
+        <div class="card-head" style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <h3>🕒 Live Kitchen Queue &amp; Recent Orders</h3>
+            <span class="card-sub">Active incoming orders, prep progress &amp; Borzo dispatch status</span>
+          </div>
+          <button class="btn-tbl-action" style="background:#f1f5f9; color:#064e3b; font-weight:700; border:1px solid #cbd5e1; padding:5px 12px; border-radius:6px; cursor:pointer;" onclick="switchTab('orders')">
+            View All Live Orders →
+          </button>
+        </div>
+        <div id="overviewRecentOrdersList" class="overview-orders-list" style="flex:1;">
+          <!-- Dynamically populated with latest 5 orders -->
+        </div>
+      </div>
+
+      <!-- Card 2: 40km Logistics Pulse, Courier SLAs & Fleet Health -->
+      <div class="analytics-card" style="display:flex; flex-direction:column;">
+        <div class="card-head">
+          <h3>⚡ Fleet Logistics, Automation &amp; Courier SLAs</h3>
+          <span class="card-sub">Real-time Borzo 40km Mumbai MMR logistics and WhatsApp engine telemetry</span>
+        </div>
+        <div class="fleet-telemetry-grid">
+          <div class="telemetry-item">
+            <div class="telemetry-icon-box" style="background:#e0f2fe; color:#0284c7;">🛵</div>
+            <div class="telemetry-info">
+              <strong>Borzo Hyperlocal Fleet</strong>
+              <span>Chandivali Powai Hub • 40km radius active</span>
+            </div>
+            <span class="telemetry-status-pill online">Connected</span>
+          </div>
+
+          <div class="telemetry-item">
+            <div class="telemetry-icon-box" style="background:#dcfce7; color:#166534;">💬</div>
+            <div class="telemetry-info">
+              <strong>WhatsApp Cloud Bot API</strong>
+              <span>Real-time cart, interactive menu &amp; live bill generation</span>
+            </div>
+            <span id="fleetWhatsappStatusPill" class="telemetry-status-pill offline">Not Connected</span>
+          </div>
+
+          <div class="telemetry-item">
+            <div class="telemetry-icon-box" style="background:#fef3c7; color:#b45309;">⏱️</div>
+            <div class="telemetry-info">
+              <strong>Average Kitchen SLA</strong>
+              <span>18-22 mins preparation • 45 mins doorstep delivery</span>
+            </div>
+            <span class="telemetry-status-pill SLA">98.4% On-Time</span>
+          </div>
+
+          <div class="telemetry-item">
+            <div class="telemetry-icon-box" style="background:#f3e8ff; color:#7e22ce;">🏷️</div>
+            <div class="telemetry-info">
+              <strong>Active Promo Engine</strong>
+              <span>FIRSTFREE, GAAV50, FLAT100 automated checkout discounts</span>
+            </div>
+            <span class="telemetry-status-pill active">3 Active Promos</span>
+          </div>
+        </div>
+
+        <!-- Quick Operational Shortcut Action Bar -->
+        <div class="quick-action-shortcuts-box" style="margin-top:16px; padding-top:14px; border-top:1px solid #f1f5f9;">
+          <span style="font-size:0.75rem; font-weight:800; color:#475569; letter-spacing:0.04em; text-transform:uppercase; display:block; margin-bottom:10px;">
+            ⚡ Quick Operational Actions
+          </span>
+          <div class="quick-actions-pills-row">
+            <button class="btn-quick-action" onclick="openCreateOrderModal()">
+              <span>➕</span> New Manual Order
+            </button>
+            <button class="btn-quick-action" onclick="switchTab('chat')">
+              <span>💬</span> WhatsApp CRM
+            </button>
+            <button class="btn-quick-action" onclick="switchTab('menu')">
+              <span>🐟</span> Daily Fish Rates
+            </button>
+            <button class="btn-quick-action" onclick="switchTab('zones')">
+              <span>🛵</span> Borzo Estimator
+            </button>
+            <button class="btn-quick-action" onclick="openPauseSchedulerModal()">
+              <span>⏱️</span> Pause &amp; Auto-Open
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= VIEW 2: ORDERS MANAGEMENT (FULL CRUD) ================= -->
+  <section id="viewOrders" class="dashboard-view">
+    <div class="menu-control-header">
+      <div>
+        <h2 class="view-title">📦 Live Orders &amp; Kitchen Dispatch (CRUD)</h2>
+        <span class="view-subtitle">Real-time order processing, chef ticket status, and Borzo rider dispatch</span>
+      </div>
+    </div>
+
+    <!-- Orders KPI Summary Bar -->
+    <div class="section-kpi-bar">
+      <div class="section-kpi-chip">
+        <span class="kpi-chip-label">ACTIVE LIVE ORDERS</span>
+        <strong class="kpi-chip-val text-amber" id="ordersKpiActive">0</strong>
+        <span class="kpi-chip-sub">Cooking &amp; In Transit</span>
+      </div>
+      <div class="section-kpi-chip">
+        <span class="kpi-chip-label">SCHEDULED PRE-ORDERS</span>
+        <strong class="kpi-chip-val text-purple" id="ordersKpiPreOrder">0</strong>
+        <span class="kpi-chip-sub">Advance Slots Queued</span>
+      </div>
+      <div class="section-kpi-chip">
+        <span class="kpi-chip-label">DELIVERED ORDERS</span>
+        <strong class="kpi-chip-val text-green" id="ordersKpiDelivered">0</strong>
+        <span class="kpi-chip-sub">Delivered via Borzo / Pickup</span>
+      </div>
+      <div class="section-kpi-chip">
+        <span class="kpi-chip-label">FLEET COVERAGE</span>
+        <strong class="kpi-chip-val text-blue">40 km Radius</strong>
+        <span class="kpi-chip-sub">Mumbai Hyperlocal Dispatch</span>
+      </div>
+    </div>
+
+    <div class="orders-toolbar">
+      <div class="orders-filters">
+        <button class="btn-filter active" data-filter="ALL" onclick="setOrdersFilter('ALL')">All Orders (<span id="countAllOrders">0</span>)</button>
+        <button class="btn-filter" data-filter="ACTIVE" onclick="setOrdersFilter('ACTIVE')">🔥 Live Kitchen Rush (<span id="countActiveOrders">0</span>)</button>
+        <button class="btn-filter" data-filter="PRE_ORDER" onclick="setOrdersFilter('PRE_ORDER')">📅 Scheduled Pre-Orders (<span id="countPreOrders">0</span>)</button>
+        <button class="btn-filter" data-filter="DELIVERED" onclick="setOrdersFilter('DELIVERED')">✅ Delivered (<span id="countDeliveredOrders">0</span>)</button>
+        <button class="btn-filter" data-filter="CANCELLED" onclick="setOrdersFilter('CANCELLED')">❌ Cancelled (<span id="countCancelledOrders">0</span>)</button>
+      </div>
+
+      <div class="orders-search-action-bar">
+        <button type="button" id="btnToggleKdsView" class="btn-tbl-action" style="background:#0f172a; color:#fff; font-weight:800; padding:8px 12px;" onclick="toggleKdsMode()">👨‍🍳 KDS Prep Board</button>
+        <button class="btn-action-primary" onclick="openCreateOrderModal()">+ New Manual Order</button>
+        <div class="orders-search">
+          <input type="text" id="orderSearchInput" placeholder="🔍 Search Order ID, Name, Phone..." oninput="handleOrderSearch(this.value)" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Kitchen Display System (KDS) Card Board (Hidden until toggled) -->
+    <div id="kdsBoardContainer" class="hidden" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap:14px; margin-bottom:18px;"></div>
+
+    <!-- Orders Table Container -->
+    <div id="ordersTableWrapper" class="orders-table-wrapper">
+      <table class="orders-table">
+        <thead>
+          <tr>
+            <th>ORDER ID &amp; SLOT</th>
+            <th>CUSTOMER &amp; ADDRESS</th>
+            <th>ITEMS &amp; NOTES</th>
+            <th>BILL TOTAL &amp; MODE</th>
+            <th>KITCHEN STATUS</th>
+            <th>BORZO RIDER</th>
+            <th>ACTIONS</th>
+          </tr>
+        </thead>
+        <tbody id="ordersTableBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ================= VIEW 3: WHATSAPP CUSTOMER INBOX ================= -->
+  <section id="viewChat" class="dashboard-view">
+    <div id="waNotSetupBanner" style="display:none; margin-bottom:12px; padding:12px 16px; border-radius:10px; background:#fef2f2; border:1px solid #fecaca; color:#991b1b; display:none; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+      <div style="font-size:0.86rem; font-weight:700;">
+        ⚠️ WhatsApp API is not set up — incoming/outgoing live WhatsApp messages are disabled until you enter your Meta credentials.
+      </div>
+      <button type="button" class="btn-action-primary admin-only-el" onclick="switchTab('whatsapp-setup')" style="padding:7px 14px; font-size:0.8rem;">
+        🔌 Configure WhatsApp API →
+      </button>
+    </div>
+    <div class="whatsapp-inbox-container">
+      <div class="chat-sidebar">
+        <div class="chat-sidebar-header">
+          <div class="sidebar-title-row">
+            <h3>💬 WhatsApp Chats</h3>
+            <button class="btn-new-chat" onclick="openNewChatModal()">+ New Chat</button>
+          </div>
+          <div class="chat-search-box">
+            <input type="text" id="chatSearchInput" placeholder="🔍 Search customer or phone..." oninput="filterChatThreads(this.value)" />
+          </div>
+        </div>
+        <div class="chat-threads-list" id="chatThreadsList"></div>
+      </div>
+
+      <div class="chat-active-pane">
+        <div class="active-pane-header" id="activeChatHeader">
+          <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1; overflow:hidden;">
+            <button id="btnBackToChatList" class="btn-back-chat-mob mobile-only" onclick="closeMobileChat()" title="Back to Customer List">
+              ←
+            </button>
+            <div class="chat-user-info" style="min-width:0; flex:1; overflow:hidden;">
+              <div class="user-avatar" id="activeChatAvatar" style="flex-shrink:0;">👤</div>
+              <div style="min-width:0; flex:1; overflow:hidden;">
+                <h4 id="activeChatName" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin:0;">Select a Customer to Chat</h4>
+                <span id="activeChatPhone" class="user-phone" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block;">Direct two-way Meta WhatsApp Cloud API messaging</span>
+              </div>
+            </div>
+          </div>
+          <div class="chat-header-actions" id="activeChatActions" style="flex-shrink:0;"></div>
+        </div>
+
+        <div class="chat-messages-area" id="chatMessagesArea">
+          <div class="chat-placeholder">
+            <span class="placeholder-icon">💬</span>
+            <strong>Select a customer thread from the left</strong>
+            <p>You can read incoming WhatsApp messages, reply in real-time, and send live Borzo tracking links directly to their WhatsApp!</p>
+          </div>
+        </div>
+
+        <div id="chatWindowExpiredBanner" class="hidden" style="background:#fef2f2; border-top:1px solid #fecaca; color:#991b1b; padding:9px 14px; font-size:0.78rem; font-weight:700; display:flex; align-items:center; gap:8px;">
+          <span>🔒</span>
+          <span id="chatWindowExpiredText">24-Hour Reply Window Closed — Customer ke aakhri message ko 24 ghante poore ho gaye hain. Jab customer dobara message karega tabhi reply khulega.</span>
+        </div>
+
+        <div class="quick-replies-bar" id="quickRepliesBar">
+          <span class="quick-label">⚡ Quick Replies:</span>
+          <button class="btn-quick-reply" onclick="insertQuickReply('Namaskar! Aapka khana kitchen mein garam pack ho raha hai, 10 min mein rider nikal raha hai. 🙏')">👨‍🍳 Cooking Ready Soon</button>
+          <button class="btn-quick-reply" onclick="insertQuickReply('Borzo delivery rider aapke location ke liye dispatch ho chuka hai. Live link WhatsApp pe bheja hai.')">🛵 Rider Dispatched</button>
+          <button class="btn-quick-reply" onclick="insertQuickReply('Rider aapke doorstep par pahunch gaya hai. Kripya order receive karein.')">🛵 Rider Arrived</button>
+          <button class="btn-quick-reply" onclick="insertQuickReply('Kripya apna exact building number ya landmark share karein.')">📍 Need Landmark</button>
+        </div>
+
+        <div class="chat-input-bar">
+          <textarea id="chatInputText" placeholder="Type a message..." rows="1" onkeydown="handleChatKeyDown(event)"></textarea>
+          <button id="btnSendWhatsApp" class="btn-send-whatsapp" onclick="sendActiveReply()">
+            <span class="desktop-only">Send via WhatsApp</span>
+            <span class="mobile-only">Send</span>
+            <span class="send-icon">➤</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= VIEW 4: MENU & DISHES MANAGEMENT (FULL CRUD) ================= -->
+  <section id="viewMenu" class="dashboard-view">
+    <div class="menu-control-header">
+      <div>
+        <h2 class="view-title">🍲 Menu, Inventory &amp; Daily Fish Pricing (CRUD)</h2>
+        <span class="view-subtitle">Add new dishes, edit prices, manage stock, and update daily coastal fish rates</span>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <button class="btn-action-primary admin-only-el" onclick="openCreateDishModal()">+ Add New Dish</button>
+        <button class="btn-secondary" onclick="exportMenuExcel()">📥 Export Excel</button>
+      </div>
+    </div>
+
+    <!-- Menu KPI Summary Chips -->
+    <div class="section-kpi-bar">
+      <div class="section-kpi-chip">
+        <span class="kpi-chip-label">ACTIVE MENU ITEMS</span>
+        <strong class="kpi-chip-val" id="menuKpiTotal">50</strong>
+        <span class="kpi-chip-sub">Live on WhatsApp Bot</span>
+      </div>
+      <div class="section-kpi-chip">
+        <span class="kpi-chip-label">PURE VEG DISHES</span>
+        <strong class="kpi-chip-val text-green" id="menuKpiVeg">16</strong>
+        <span class="kpi-chip-sub">Thalis, Mains &amp; Bhakari</span>
+      </div>
+      <div class="section-kpi-chip">
+        <span class="kpi-chip-label">NON-VEG &amp; SEAFOOD</span>
+        <strong class="kpi-chip-val text-amber" id="menuKpiNonVeg">34</strong>
+        <span class="kpi-chip-sub">Gavran Chicken, Mutton &amp; Fish</span>
+      </div>
+      <div class="section-kpi-chip">
+        <span class="kpi-chip-label">DAILY FRESH CATCH (APS)</span>
+        <strong class="kpi-chip-val text-blue" id="menuKpiAps">3</strong>
+        <span class="kpi-chip-sub">Surmai, Pomfret &amp; Bangda</span>
+      </div>
+    </div>
+
+    <!-- APS Coastal Fish Daily Price Callout -->
+    <div class="aps-price-card admin-only-el">
+      <div class="aps-card-header">
+        <span class="aps-badge">🐟 APS • AS PER SIZE / DAILY FISH PRICE</span>
+        <h3>Update Daily Coastal Fish Prices (Surmai, Pomfret, Bangda)</h3>
+        <p>Morning catch rates from Sassoon Dock / Crawford Market directly update on WhatsApp Bot and Customer Cart.</p>
+      </div>
+      <div class="aps-inputs-grid">
+        <div class="aps-input-item">
+          <label>Surmai Fish Thali (TH-11)</label>
+          <div class="price-input-row">
+            <span>₹</span>
+            <input type="number" id="priceSurmai" value="420" />
+            <button class="btn-save-price" onclick="updateItemPrice('TH-11', 'priceSurmai')">Save</button>
+          </div>
+        </div>
+        <div class="aps-input-item">
+          <label>Pomfret Fish Thali (TH-12)</label>
+          <div class="price-input-row">
+            <span>₹</span>
+            <input type="number" id="pricePomfret" value="495" />
+            <button class="btn-save-price" onclick="updateItemPrice('TH-12', 'pricePomfret')">Save</button>
+          </div>
+        </div>
+        <div class="aps-input-item">
+          <label>Bangda Fish Thali (TH-10)</label>
+          <div class="price-input-row">
+            <span>₹</span>
+            <input type="number" id="priceBangda" value="275" />
+            <button class="btn-save-price" onclick="updateItemPrice('TH-10', 'priceBangda')">Save</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Full Menu Inventory Table with Category Filters & Search -->
+    <div class="menu-table-card">
+      <div class="table-toolbar-row">
+        <div class="segment-filter-pills" id="menuCategoryPills">
+          <button class="filter-pill active" data-cat="ALL" onclick="setMenuCategoryFilter('ALL')">All Dishes (<span id="catCountAll">50</span>)</button>
+          <button class="filter-pill" data-cat="Thalis" onclick="setMenuCategoryFilter('Thalis')">🍱 Thalis</button>
+          <button class="filter-pill" data-cat="Non-Veg Main" onclick="setMenuCategoryFilter('Non-Veg Main')">🍗 Non-Veg Main</button>
+          <button class="filter-pill" data-cat="Veg Main" onclick="setMenuCategoryFilter('Veg Main')">🥬 Veg Main</button>
+          <button class="filter-pill" data-cat="Biryani & Rice" onclick="setMenuCategoryFilter('Biryani & Rice')">🍚 Biryani &amp; Rice</button>
+          <button class="filter-pill" data-cat="Breads" onclick="setMenuCategoryFilter('Breads')">🫓 Breads</button>
+          <button class="filter-pill" data-cat="Tandoori & Starters" onclick="setMenuCategoryFilter('Tandoori & Starters')">🍢 Starters</button>
+          <button class="filter-pill" data-cat="Beverages & Seasonal" onclick="setMenuCategoryFilter('Beverages & Seasonal')">🥤 Drinks</button>
+        </div>
+        <div class="table-search-inline">
+          <input type="text" id="dishSearchInput" placeholder="🔍 Search dish name, ID, or description..." oninput="filterDishesTable(this.value)" />
+        </div>
+      </div>
+
+      <div class="table-responsive-wrapper">
+        <table class="inventory-table">
+          <thead>
+            <tr>
+              <th style="width:10%;">ITEM ID</th>
+              <th style="width:34%;">DISH &amp; DESCRIPTION</th>
+              <th style="width:14%;">CATEGORY</th>
+              <th style="width:14%;">PORTION / QTY</th>
+              <th style="width:10%;">SELLING PRICE</th>
+              <th style="width:10%;">STOCK STATUS</th>
+              <th style="width:8%;">ACTIONS</th>
+            </tr>
+          </thead>
+          <tbody id="inventoryTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= VIEW 5: CUSTOMER CRM (FULL CRUD) ================= -->
+  <section id="viewCustomers" class="dashboard-view">
+    <div class="menu-control-header">
+      <div>
+        <h2 class="view-title">👥 Customer Directory &amp; WhatsApp CRM (CRUD)</h2>
+        <span class="view-subtitle">Manage customer profiles, order history, VIP tags, and direct messaging</span>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn-action-primary admin-only-el" style="background:#7c3aed;" onclick="openBroadcastTemplateModal()">📢 WhatsApp Broadcast</button>
+        <button class="btn-action-primary" onclick="openCreateCustomerModal()">+ Add Customer</button>
+      </div>
+    </div>
+
+    <!-- Customer KPI Summary Chips -->
+    <div class="section-kpi-bar">
+      <div class="section-kpi-chip">
+        <span class="kpi-chip-label">TOTAL REGISTERED</span>
+        <strong class="kpi-chip-val" id="custKpiTotal">0</strong>
+        <span class="kpi-chip-sub">Customer Profiles</span>
+      </div>
+      <div class="section-kpi-chip">
+        <span class="kpi-chip-label">VIP PATRONS</span>
+        <strong class="kpi-chip-val text-amber" id="custKpiVip">0</strong>
+        <span class="kpi-chip-sub">Priority WhatsApp Tier</span>
+      </div>
+      <div class="section-kpi-chip admin-only-el">
+        <span class="kpi-chip-label">LIFETIME REVENUE (LTV)</span>
+        <strong class="kpi-chip-val text-green" id="custKpiLtv">₹0</strong>
+        <span class="kpi-chip-sub">Cumulative Customer Spend</span>
+      </div>
+      <div class="section-kpi-chip">
+        <span class="kpi-chip-label">DELIVERY REACH</span>
+        <strong class="kpi-chip-val text-blue" id="custKpiAreas">Mumbai MMR</strong>
+        <span class="kpi-chip-sub">Powai, Thane &amp; 40km Borzo</span>
+      </div>
+    </div>
+
+    <div class="menu-table-card">
+      <!-- Toolbar with Segment Pills and Inline Search -->
+      <div class="table-toolbar-row">
+        <div class="segment-filter-pills" id="custSegmentPills">
+          <button class="filter-pill active" data-cust-filter="ALL" onclick="setCustomerSegment('ALL')">All Customers (<span id="custCountAll">0</span>)</button>
+          <button class="filter-pill" data-cust-filter="VIP" onclick="setCustomerSegment('VIP')">⭐ VIPs (<span id="custCountVip">0</span>)</button>
+          <button class="filter-pill" data-cust-filter="REPEAT" onclick="setCustomerSegment('REPEAT')">🔁 Frequent 2+ (<span id="custCountRepeat">0</span>)</button>
+          <button class="filter-pill" data-cust-filter="POWAI" onclick="setCustomerSegment('POWAI')">📍 Powai / Chandivali</button>
+          <button class="filter-pill" data-cust-filter="EXTENDED" onclick="setCustomerSegment('EXTENDED')">🛵 40km Borzo Fleet</button>
+        </div>
+        <div class="table-search-inline">
+          <input type="text" id="custSearchInput" placeholder="🔍 Search by name, phone, or address..." oninput="filterCustomersTable(this.value)" />
+        </div>
+      </div>
+
+      <div class="table-responsive-wrapper">
+        <table class="inventory-table">
+          <thead>
+            <tr>
+              <th style="width:24%;">CUSTOMER NAME &amp; PHONE</th>
+              <th style="width:14%;">LIFETIME ORDERS</th>
+              <th style="width:16%;" class="admin-only-el">TOTAL SPENT</th>
+              <th style="width:26%;">DEFAULT DELIVERY ADDRESS</th>
+              <th style="width:10%;">STATUS TAG</th>
+              <th style="width:10%;">ACTIONS</th>
+            </tr>
+          </thead>
+          <tbody id="customersTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= VIEW 6: DELIVERY ZONES & SLABS (FULL CRUD) ================= -->
+  <section id="viewZones" class="dashboard-view">
+    <div class="menu-control-header">
+      <div>
+        <h2 class="view-title">📍 Delivery Zones, Slabs &amp; Logistics (CRUD)</h2>
+        <span class="view-subtitle">Configure 40 km Mumbai MMR delivery fees, Borzo dispatch &amp; packing charges</span>
+      </div>
+      <button class="btn-action-primary admin-only-el" onclick="openCreateZoneModal()">+ Add Delivery Area</button>
+    </div>
+
+    <!-- Logistics KPI Summary Chips -->
+    <div class="section-kpi-bar kpi-bar-5">
+      <div class="section-kpi-chip clickable" onclick="focusZoneEditTarget('deliverySlabsCard', null)" title="Click to view & edit 40km delivery coverage slabs">
+        <span class="kpi-chip-label">FLEET COVERAGE</span>
+        <strong class="kpi-chip-val text-blue">40 km Radius</strong>
+        <span class="kpi-chip-sub">Mumbai, Thane &amp; Navi Mumbai</span>
+      </div>
+      <div class="section-kpi-chip clickable" onclick="focusZoneEditTarget('deliverySlabsCard', null)" title="Click to edit configured delivery areas">
+        <span class="kpi-chip-label">CONFIGURED HUBS</span>
+        <strong class="kpi-chip-val" id="zonesKpiCount">9 Areas</strong>
+        <span class="kpi-chip-sub">Slabs from Chandivali Kitchen</span>
+      </div>
+      <div class="section-kpi-chip clickable" onclick="focusZoneEditTarget('policyFreeDeliveryCard', 'globalFreeThreshold')" title="Click to edit Free Delivery threshold">
+        <span class="kpi-chip-label">FREE DELIVERY ABOVE</span>
+        <strong class="kpi-chip-val text-green" id="zonesKpiFree">₹499</strong>
+        <span class="kpi-chip-sub" id="zonesKpiFreeSub">Zero delivery on cart ≥ ₹499</span>
+      </div>
+      <div class="section-kpi-chip clickable" onclick="focusZoneEditTarget('policyPackingCard', 'globalPackingCharge')" title="Click to edit Packing & Hygiene fee">
+        <span class="kpi-chip-label">PACKING &amp; HYGIENE</span>
+        <strong class="kpi-chip-val text-amber" id="zonesKpiPack">₹20</strong>
+        <span class="kpi-chip-sub" id="zonesKpiPackSub">Food-grade tamper-proof boxes</span>
+      </div>
+      <div class="section-kpi-chip clickable" onclick="focusZoneEditTarget('policyGstCard', 'policyGstRate')" title="Click to edit Restaurant GST settings">
+        <span class="kpi-chip-label">RESTAURANT GST</span>
+        <strong class="kpi-chip-val text-blue" id="zonesKpiGst">Disabled</strong>
+        <span class="kpi-chip-sub" id="zonesKpiGstSub">GSTIN: 27AABCG4821M1Z5</span>
+      </div>
+    </div>
+
+    <!-- Two-Column Balanced Layout: Table + Map (Left) + Billing & Payment Policy (Right) -->
+    <div class="two-col-dashboard-grid">
+      <!-- Left Column: Delivery Zones Table + Interactive 40km Map -->
+      <div style="display:flex; flex-direction:column; gap:16px;">
+        <div id="deliverySlabsCard" class="menu-table-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+            <h3 style="font-size:1rem; font-weight:800; color:#0f172a;">🗺️ Configured Delivery Slabs</h3>
+            <span style="font-size:0.75rem; color:#64748b; font-weight:600;">Chandivali Kitchen Base</span>
+          </div>
+          <div class="table-responsive-wrapper">
+            <table class="inventory-table">
+              <thead>
+                <tr>
+                  <th style="width:30%;">AREA ID &amp; NAME</th>
+                  <th style="width:18%;">DISTANCE (KM)</th>
+                  <th style="width:22%;">DISTANCE SLAB</th>
+                  <th style="width:16%;">DELIVERY FEE</th>
+                  <th style="width:14%;">ACTIONS</th>
+                </tr>
+              </thead>
+              <tbody id="deliveryZonesTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Interactive 40 km Map Location Pin & Geofence Eligibility Checker -->
+        <div class="menu-table-card" style="padding:18px; border:2px solid #0ea5e9; background:linear-gradient(180deg,#f0f9ff 0%,#ffffff 100%);">
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+            <div>
+              <h4 style="font-size:0.96rem; font-weight:800; color:#0f172a; margin:0;">🗺️ Interactive 40 km Map Location &amp; Eligibility Checker</h4>
+              <span style="font-size:0.74rem; color:#475569;">Click/drag pin on map, paste Google Maps link, or enter address/pincode — eligible only within 40 km!</span>
+            </div>
+            <span style="font-size:0.7rem; background:#0284c7; color:#ffffff; padding:3px 9px; border-radius:999px; font-weight:700;">40 km Geofence</span>
+          </div>
+
+          <!-- Input Row: Google Maps Link / Coordinates / Address + Buttons -->
+          <div style="display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap;">
+            <input
+              type="text"
+              id="borzoTestAddress"
+              placeholder="Paste Google Maps Link, GPS (19.0760, 72.8777), Pincode, or Area..."
+              onkeydown="if(event.key==='Enter'){event.preventDefault();testBorzoFareEstimate();}"
+              style="flex:1; min-width:210px; padding:8px 12px; border:1px solid #94a3b8; border-radius:6px; font-size:0.82rem; font-weight:600;"
+            />
+            <button
+              type="button"
+              class="btn-tbl-action"
+              style="background:#0284c7; color:#ffffff; padding:8px 12px; border-radius:6px; font-weight:700; border:none; cursor:pointer;"
+              onclick="testBorzoFareEstimate()"
+            >
+              🔍 Check 40km Eligibility
+            </button>
+            <button
+              type="button"
+              class="btn-tbl-action"
+              style="background:#059669; color:#ffffff; padding:8px 10px; border-radius:6px; font-weight:700; border:none; cursor:pointer;"
+              onclick="useLiveGpsFor40kmMap('zones')"
+              title="Use your current GPS coordinates"
+            >
+              📍 Live GPS
+            </button>
+          </div>
+
+          <!-- Quick Test Presets (Inside 40km vs Outside 40km) -->
+          <div style="display:flex; gap:5px; flex-wrap:wrap; margin-bottom:10px; align-items:center;">
+            <span style="font-size:0.7rem; font-weight:700; color:#64748b;">Test Pins:</span>
+            <button type="button" onclick="quickTestMapLocation('Powai Hiranandani 400076', 19.1176, 72.9060)" style="font-size:0.7rem; padding:2px 8px; border-radius:999px; border:1px solid #86efac; background:#dcfce7; color:#166534; cursor:pointer; font-weight:700;">🟢 Powai (2.5 km)</button>
+            <button type="button" onclick="quickTestMapLocation('Bandra West Hill Road 400050', 19.0596, 72.8295)" style="font-size:0.7rem; padding:2px 8px; border-radius:999px; border:1px solid #86efac; background:#dcfce7; color:#166534; cursor:pointer; font-weight:700;">🟢 Bandra (14 km)</button>
+            <button type="button" onclick="quickTestMapLocation('Thane West Majiwada 400601', 19.2183, 72.9781)" style="font-size:0.7rem; padding:2px 8px; border-radius:999px; border:1px solid #86efac; background:#dcfce7; color:#166534; cursor:pointer; font-weight:700;">🟢 Thane (16.5 km)</button>
+            <button type="button" onclick="quickTestMapLocation('Kalyan West 421301', 19.2403, 73.1305)" style="font-size:0.7rem; padding:2px 8px; border-radius:999px; border:1px solid #fde047; background:#fef9c3; color:#854d0e; cursor:pointer; font-weight:700;">🟡 Kalyan (38 km)</button>
+            <button type="button" onclick="quickTestMapLocation('Vasai West 401202', 19.3919, 72.8397)" style="font-size:0.7rem; padding:2px 8px; border-radius:999px; border:1px solid #fca5a5; background:#fee2e2; color:#991b1b; cursor:pointer; font-weight:700;">🔴 Vasai (44 km)</button>
+            <button type="button" onclick="quickTestMapLocation('Virar West 401303', 19.4564, 72.8115)" style="font-size:0.7rem; padding:2px 8px; border-radius:999px; border:1px solid #fca5a5; background:#fee2e2; color:#991b1b; cursor:pointer; font-weight:700;">🔴 Virar (53 km)</button>
+            <button type="button" onclick="quickTestMapLocation('Pune Shivajinagar 411005', 18.5204, 73.8567)" style="font-size:0.7rem; padding:2px 8px; border-radius:999px; border:1px solid #fca5a5; background:#fee2e2; color:#991b1b; cursor:pointer; font-weight:700;">🔴 Pune (148 km)</button>
+          </div>
+
+          <!-- Interactive Leaflet Map with 40 km Circle & Draggable Pin -->
+          <div style="position:relative; border:1px solid #cbd5e1; border-radius:10px; overflow:hidden; margin-bottom:10px;">
+            <div id="deliveryGeofenceMap" style="width:100%; height:260px; background:#e2e8f0;"></div>
+            <div style="background:#0f172a; color:#f8fafc; font-size:0.72rem; padding:5px 10px; display:flex; justify-content:space-between; align-items:center;">
+              <span>👆 <strong>Click anywhere on the map</strong> or drag the pin to check 40 km eligibility</span>
+              <span id="mapLiveCoordBadge" style="color:#38bdf8; font-family:monospace;">19.1116, 72.8963</span>
+            </div>
+          </div>
+
+          <!-- Eligibility Result Card -->
+          <div id="borzoEstimateResult" style="display:block; font-size:0.82rem; background:#f0fdf4; border:1px solid #86efac; border-radius:8px; padding:12px; color:#065f46;">
+            <strong>🟢 Ready:</strong> Click any point on the map or enter a Google Maps link / location above to check if it falls within our <strong>40 km delivery radius</strong>.
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Settings & Live Calculator -->
+      <div style="display:flex; flex-direction:column; gap:16px;">
+        <!-- Billing, Taxes (GST) & Delivery Policy Control Panel -->
+        <div class="aps-price-card" style="margin-bottom:0; padding:18px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <h3 style="font-size:1.02rem; margin:0; color:#065f46;">🧾 Billing, Taxes (GST) &amp; Delivery Policy</h3>
+            <span style="font-size:0.7rem; background:#ecfdf5; color:#047857; padding:2px 8px; border-radius:12px; font-weight:700; border:1px solid #a7f3d0;">Live Sync</span>
+          </div>
+          <p style="font-size:0.78rem; margin-bottom:14px; color:#475569;">Configure whether to offer Free Delivery, charge Packing Fees, or add GST on customer bills.</p>
+
+          <div style="display:flex; flex-direction:column; gap:14px;">
+            <!-- 0. Zero-Fee Direct UPI QR & Payment Gateway Policy (Admin Only) -->
+            <div class="admin-only-el" style="background:#f0fdf4; border:1.5px solid #86efac; border-radius:8px; padding:12px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:8px;">
+                <div>
+                  <strong style="font-size:0.85rem; color:#065f46;">💳 Customer UPI Payment &amp; Direct QR Setup</strong>
+                  <div style="font-size:0.72rem; color:#047857;">0% Gateway Fee Dynamic UPI QR + 1-Tap WhatsApp / Console Verification</div>
+                </div>
+                <span style="font-size:0.68rem; font-weight:800; background:#16a34a; color:#fff; padding:2px 7px; border-radius:999px;">0% Fee Ready</span>
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px;">
+                <div>
+                  <label style="font-size:0.75rem; font-weight:700; display:block; margin-bottom:3px; color:#064e3b;">Merchant UPI ID (VPA):</label>
+                  <input type="text" id="cfgMerchantUpiId" value="gaavcurry@upi" placeholder="e.g. 9833628782@okaxis" style="padding:6px 10px; border:1px solid #86efac; border-radius:6px; font-weight:800; width:100%; box-sizing:border-box; font-size:0.82rem; background:#fff;" />
+                </div>
+                <div>
+                  <label style="font-size:0.75rem; font-weight:700; display:block; margin-bottom:3px; color:#064e3b;">Checkout Mode:</label>
+                  <select id="cfgPaymentMode" style="padding:6px 10px; border:1px solid #86efac; border-radius:6px; font-weight:700; width:100%; box-sizing:border-box; font-size:0.8rem; background:#fff;">
+                    <option value="AUTO">Auto (Cashfree / Razorpay if keys set, else Direct UPI QR)</option>
+                    <option value="DIRECT_UPI_QR">Manual Only (0%-Fee Direct UPI QR)</option>
+                  </select>
+                </div>
+              </div>
+              <div style="margin-top:8px;">
+                <label style="font-size:0.74rem; font-weight:700; display:block; margin-bottom:3px; color:#064e3b;">Payee Display Name on GPay / PhonePe:</label>
+                <input type="text" id="cfgMerchantPayeeName" value="Gaav Curry Chandivali" placeholder="Gaav Curry Chandivali" style="padding:6px 10px; border:1px solid #86efac; border-radius:6px; font-weight:700; width:100%; box-sizing:border-box; font-size:0.8rem; background:#fff;" />
+              </div>
+
+              <!-- Razorpay API Keys (Admin Direct Setup) -->
+              <div style="margin-top:10px; padding-top:10px; border-top:1px dashed #86efac;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                  <div>
+                    <strong style="font-size:0.8rem; color:#0369a1;">🔐 Razorpay API Gateway (Optional Auto-Verify)</strong>
+                    <div style="font-size:0.7rem; color:#0284c7;">Add Razorpay Live Keys directly from Admin to auto-create payment links &amp; verify payments</div>
+                  </div>
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                  <input type="text" id="cfgRazorpayKeyId" placeholder="Razorpay Key ID (e.g. rzp_live_...)" style="padding:6px 9px; border:1px solid #bae6fd; border-radius:6px; font-size:0.78rem; background:#fff;" />
+                  <input type="password" id="cfgRazorpayKeySecret" placeholder="Razorpay Key Secret (leave blank to keep)" style="padding:6px 9px; border:1px solid #bae6fd; border-radius:6px; font-size:0.78rem; background:#fff;" />
+                </div>
+                <input type="password" id="cfgRazorpayWebhookSecret" placeholder="Razorpay Webhook Secret (optional, leave blank to keep)" style="margin-top:6px; padding:6px 9px; border:1px solid #bae6fd; border-radius:6px; font-size:0.78rem; width:100%; box-sizing:border-box; background:#fff;" />
+              </div>
+
+              <!-- Dual Option: Cashfree Payment Gateway (Instant Auto-Verify Webhook) -->
+              <div style="margin-top:10px; padding-top:10px; border-top:1px dashed #86efac;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:8px;">
+                  <div>
+                    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                      <strong style="font-size:0.8rem; color:#312e81;">⚡ Cashfree Payment Gateway (Instant Auto-Verify)</strong>
+                      <span id="cashfreeAdminStatusBadge" style="font-size:0.65rem; font-weight:800; padding:2px 7px; border-radius:999px; background:#fef3c7; color:#92400e;">Not Configured</span>
+                    </div>
+                    <div style="font-size:0.7rem; color:#4338ca;">0%-MDR UPI + Cards/Netbanking auto-verified via Cashfree Checkout &amp; Webhook</div>
+                  </div>
+                  <label class="toggle-switch">
+                    <input type="checkbox" id="cfgCashfreeEnabled" checked />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                  <input type="text" id="cfgCashfreeAppId" placeholder="Cashfree App ID (Client ID)" style="padding:6px 9px; border:1px solid #c7d2fe; border-radius:6px; font-size:0.78rem; background:#fff;" />
+                  <select id="cfgCashfreeEnv" style="padding:6px 9px; border:1px solid #c7d2fe; border-radius:6px; font-size:0.78rem; font-weight:700; background:#fff;">
+                    <option value="production">Production (Live)</option>
+                    <option value="sandbox">Sandbox (Test)</option>
+                  </select>
+                </div>
+                <input type="password" id="cfgCashfreeSecretKey" placeholder="Cashfree Secret Key (leave blank to keep saved key)" style="margin-top:6px; padding:6px 9px; border:1px solid #c7d2fe; border-radius:6px; font-size:0.78rem; width:100%; box-sizing:border-box; background:#fff;" />
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:7px; flex-wrap:wrap;">
+                  <div style="display:flex; align-items:center; gap:6px; font-size:0.7rem; color:#3730a3; background:#eef2ff; padding:4px 8px; border-radius:6px; border:1px solid #c7d2fe; max-width:100%; overflow:hidden;">
+                    <span style="font-weight:700;">Webhook:</span>
+                    <code id="cashfreeWebhookUrlText" style="font-size:0.68rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">https://gaavcurry.aurafam.in/api/webhooks/cashfree</code>
+                    <button type="button" onclick="copyCashfreeWebhookUrl()" style="border:none; background:#4f46e5; color:#fff; font-size:0.66rem; font-weight:700; padding:2px 7px; border-radius:4px; cursor:pointer;">Copy</button>
+                  </div>
+                  <button type="button" onclick="testCashfreeConnection()" style="border:1px solid #a5b4fc; background:#e0e7ff; color:#312e81; font-size:0.74rem; font-weight:800; padding:5px 10px; border-radius:6px; cursor:pointer;">🧪 Test Cashfree</button>
+                </div>
+                <div id="cashfreeTestFeedback" style="display:none; margin-top:5px; font-size:0.72rem; font-weight:700;"></div>
+              </div>
+            </div>
+
+            <!-- 1. Free Delivery Toggle & Threshold -->
+            <div id="policyFreeDeliveryCard" style="background:#ffffff; border:1px solid #e2e8f0; border-radius:8px; padding:12px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <div>
+                  <strong style="font-size:0.85rem; color:#0f172a;">🚚 Free Delivery Policy</strong>
+                  <div style="font-size:0.72rem; color:#64748b;">Enable or disable free delivery for qualifying orders</div>
+                </div>
+                <label class="toggle-switch">
+                  <input type="checkbox" id="policyFreeDeliveryToggle" checked onchange="handlePolicyToggleChange()">
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+              <div id="policyFreeDeliverySettings" style="margin-top:8px; display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                <div>
+                  <label style="font-size:0.75rem; font-weight:700; display:block; margin-bottom:3px; color:#334155;">Min Order Subtotal (₹):</label>
+                  <input type="number" id="globalFreeThreshold" value="499" oninput="updatePolicyBillPreview()" style="padding:6px 10px; border:1px solid #cbd5e1; border-radius:6px; font-weight:700; width:100%; box-sizing:border-box; font-size:0.82rem;" />
+                </div>
+                <div>
+                  <label style="font-size:0.75rem; font-weight:700; display:block; margin-bottom:3px; color:#334155;">Max Radius for Free (km):</label>
+                  <input type="number" id="policyFreeMaxKm" value="6" oninput="updatePolicyBillPreview()" style="padding:6px 10px; border:1px solid #cbd5e1; border-radius:6px; font-weight:700; width:100%; box-sizing:border-box; font-size:0.82rem;" />
+                </div>
+              </div>
+              <div id="policyFreeDisabledMsg" style="display:none; font-size:0.72rem; color:#b91c1c; font-weight:600; margin-top:4px;">
+                ⚠️ Free delivery disabled: All customers pay standard distance delivery fees.
+              </div>
+            </div>
+
+            <!-- 2. Packaging Fee Toggle & Amount -->
+            <div id="policyPackingCard" style="background:#ffffff; border:1px solid #e2e8f0; border-radius:8px; padding:12px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <div>
+                  <strong style="font-size:0.85rem; color:#0f172a;">📦 Standard Hygiene Packing Charge</strong>
+                  <div style="font-size:0.72rem; color:#64748b;">Tamper-proof food packaging charge per order</div>
+                </div>
+                <label class="toggle-switch">
+                  <input type="checkbox" id="policyPackingToggle" checked onchange="handlePolicyToggleChange()">
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+              <div id="policyPackingSettings" style="margin-top:8px;">
+                <label style="font-size:0.75rem; font-weight:700; display:block; margin-bottom:3px; color:#334155;">Packing Fee per Order (₹):</label>
+                <input type="number" id="globalPackingCharge" value="20" oninput="updatePolicyBillPreview()" style="padding:6px 10px; border:1px solid #cbd5e1; border-radius:6px; font-weight:700; width:100%; box-sizing:border-box; font-size:0.82rem;" />
+              </div>
+              <div id="policyPackingDisabledMsg" style="display:none; font-size:0.72rem; color:#047857; font-weight:600; margin-top:4px;">
+                ✅ Packing charge waived: ₹0 packing fee will be added to orders.
+              </div>
+            </div>
+
+            <!-- 3. GST & Taxes Policy -->
+            <div id="policyGstCard" style="background:#ffffff; border:1px solid #e2e8f0; border-radius:8px; padding:12px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <div>
+                  <strong style="font-size:0.85rem; color:#0f172a;">🏛️ Restaurant GST &amp; Taxes</strong>
+                  <div style="font-size:0.72rem; color:#64748b;">Add Goods &amp; Services Tax to WhatsApp &amp; web checkout bills</div>
+                </div>
+                <label class="toggle-switch">
+                  <input type="checkbox" id="policyGstToggle" onchange="handlePolicyToggleChange()">
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+              <div id="policyGstSettings" style="margin-top:8px; display:none; flex-direction:column; gap:8px;">
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                  <div>
+                    <label style="font-size:0.75rem; font-weight:700; display:block; margin-bottom:3px; color:#334155;">GST Rate (%):</label>
+                    <input type="number" id="policyGstRate" value="5" min="0" max="28" step="0.5" oninput="updatePolicyBillPreview()" style="padding:6px 10px; border:1px solid #cbd5e1; border-radius:6px; font-weight:700; width:100%; box-sizing:border-box; font-size:0.82rem;" />
+                  </div>
+                  <div>
+                    <label style="font-size:0.75rem; font-weight:700; display:block; margin-bottom:3px; color:#334155;">Tax Calculation:</label>
+                    <select id="policyGstType" onchange="updatePolicyBillPreview()" style="padding:6px 10px; border:1px solid #cbd5e1; border-radius:6px; font-weight:700; width:100%; box-sizing:border-box; font-size:0.82rem; background:white;">
+                      <option value="EXCLUSIVE">EXCLUSIVE (Add on top)</option>
+                      <option value="INCLUSIVE">INCLUSIVE (In menu price)</option>
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label style="font-size:0.75rem; font-weight:700; display:block; margin-bottom:3px; color:#334155;">Restaurant GSTIN:</label>
+                  <input type="text" id="policyGstNumber" value="27AABCG4821M1Z5" placeholder="e.g. 27AABCG4821M1Z5" style="padding:6px 10px; border:1px solid #cbd5e1; border-radius:6px; font-weight:700; width:100%; box-sizing:border-box; font-size:0.82rem;" />
+                </div>
+              </div>
+              <div id="policyGstDisabledMsg" style="font-size:0.72rem; color:#64748b; font-weight:500; margin-top:4px;">
+                ℹ️ GST disabled: Zero tax is added to bills.
+              </div>
+            </div>
+
+            <!-- 4. Dynamic Live Bill Calculation Simulator -->
+            <div style="background:#f8fafc; border:1px dashed #cbd5e1; border-radius:8px; padding:10px 12px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <span style="font-size:0.75rem; font-weight:800; color:#475569; text-transform:uppercase;">🧪 Sample Bill Preview (Powai 2.5km • ₹400 Cart)</span>
+                <span id="previewBillStatus" style="font-size:0.7rem; font-weight:700; color:#0284c7;">Active Policy</span>
+              </div>
+              <div style="font-size:0.78rem; display:flex; flex-direction:column; gap:3px; color:#334155;">
+                <div style="display:flex; justify-content:space-between;"><span>Items Subtotal:</span><strong>₹400</strong></div>
+                <div style="display:flex; justify-content:space-between;" id="previewDeliveryRow"><span>Delivery Fee (Powai 2.5km):</span><strong id="previewDeliveryVal">FREE</strong></div>
+                <div style="display:flex; justify-content:space-between;" id="previewPackingRow"><span>Packing Charge:</span><strong id="previewPackingVal">₹20</strong></div>
+                <div style="display:flex; justify-content:space-between;" id="previewGstRow"><span>GST Tax:</span><strong id="previewGstVal">₹0</strong></div>
+                <div style="display:flex; justify-content:space-between; border-top:1px solid #cbd5e1; padding-top:4px; margin-top:2px; font-size:0.88rem; color:#065f46;">
+                  <span><strong>Customer Grand Total:</strong></span>
+                  <strong id="previewGrandTotalVal" style="font-size:1rem;">₹420</strong>
+                </div>
+              </div>
+            </div>
+
+            <!-- Save Button -->
+            <button class="btn-save-price" style="width:100%; padding:10px; font-size:0.85rem; font-weight:800;" onclick="saveBillingAndTaxSettings()">💾 Save Billing, Tax &amp; Delivery Policy</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= VIEW 7: COUPONS & PROMOTIONS (FULL CRUD) ================= -->
+  <section id="viewCoupons" class="dashboard-view">
+    <div class="menu-control-header">
+      <div>
+        <h2 class="view-title">🏷️ Promotional Coupons &amp; Offers (CRUD)</h2>
+        <span class="view-subtitle">Manage discount vouchers, launch offers, and min order thresholds</span>
+      </div>
+      <button class="btn-action-primary admin-only-el" onclick="openCreateCouponModal()">+ Create Coupon</button>
+    </div>
+
+    <!-- Coupons KPI Summary Chips -->
+    <div class="section-kpi-bar">
+      <div class="section-kpi-chip">
+        <span class="kpi-chip-label">ACTIVE PROMO CODES</span>
+        <strong class="kpi-chip-val text-green" id="couponsKpiActive">2 Live</strong>
+        <span class="kpi-chip-sub">Redeemable on WhatsApp Bot</span>
+      </div>
+      <div class="section-kpi-chip">
+        <span class="kpi-chip-label">MAX DISCOUNT VALUE</span>
+        <strong class="kpi-chip-val text-amber">₹100 Flat</strong>
+        <span class="kpi-chip-sub">High-value order incentive</span>
+      </div>
+      <div class="section-kpi-chip">
+        <span class="kpi-chip-label">MIN ORDER THRESHOLD</span>
+        <strong class="kpi-chip-val text-blue">₹300 Cart</strong>
+        <span class="kpi-chip-sub">Basket size booster</span>
+      </div>
+      <div class="section-kpi-chip">
+        <span class="kpi-chip-label">FIRST-MONTH PROMO</span>
+        <strong class="kpi-chip-val text-purple">ACTIVE 🔥</strong>
+        <span class="kpi-chip-sub">Free Delivery &amp; Solkadhi</span>
+      </div>
+    </div>
+
+    <!-- Visual Voucher Promo Cards -->
+    <div class="coupons-voucher-grid" id="couponsVoucherGrid"></div>
+
+    <!-- Coupons Data Table -->
+    <div class="menu-table-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <h3 style="font-size:1rem; font-weight:800; color:#0f172a;">🎟️ All Configured Vouchers</h3>
+        <span style="font-size:0.75rem; color:#64748b;">Instant WhatsApp Bot Validation</span>
+      </div>
+      <div class="table-responsive-wrapper">
+        <table class="inventory-table">
+          <thead>
+            <tr>
+              <th style="width:16%;">COUPON CODE</th>
+              <th style="width:22%;">DISCOUNT TYPE &amp; VALUE</th>
+              <th style="width:13%;">MINIMUM ORDER</th>
+              <th style="width:24%;">DESCRIPTION</th>
+              <th style="width:10%;">STATUS</th>
+              <th style="width:15%;">ACTIONS</th>
+            </tr>
+          </thead>
+          <tbody id="couponsTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= VIEW 8: AUTOMATION RULES & WORKFLOWS ENGINE ================= -->
+  <section id="viewAutomations" class="dashboard-view">
+    <div class="menu-control-header">
+      <div>
+        <h2 class="view-title">🤖 Restaurant &amp; WhatsApp Automation Engine</h2>
+        <span class="view-subtitle">Full automation rules for Borzo courier dispatch, customer notifications, and kitchen rush protection</span>
+      </div>
+      <button class="btn-action-primary" onclick="saveAutomationsConfig()">💾 Save Automation Settings</button>
+    </div>
+
+    <!-- Automations Engine Health KPI Bar -->
+    <div class="section-kpi-bar">
+      <div class="section-kpi-chip">
+        <span class="kpi-chip-label">AUTOMATION RULES</span>
+        <strong class="kpi-chip-val text-green">10 / 10 Active</strong>
+        <span class="kpi-chip-sub">Zero Manual Work Required</span>
+      </div>
+      <div class="section-kpi-chip">
+        <span class="kpi-chip-label">BORZO AUTO-DISPATCH</span>
+        <strong class="kpi-chip-val text-blue">15m / Slot Smart</strong>
+        <span class="kpi-chip-sub">15m Post-Pay • 1h Pre-Slot Wakeup</span>
+      </div>
+      <div class="section-kpi-chip">
+        <span class="kpi-chip-label">WHATSAPP TRIGGERS</span>
+        <strong class="kpi-chip-val text-purple">2-Way API Live</strong>
+        <span class="kpi-chip-sub">Bills, Tracking &amp; OTP Alerts</span>
+      </div>
+      <div class="section-kpi-chip">
+        <span class="kpi-chip-label">KITCHEN RUSH GUARD</span>
+        <strong class="kpi-chip-val text-amber">Auto-Protection</strong>
+        <span class="kpi-chip-sub">Pre-Order Fallback Mode</span>
+      </div>
+    </div>
+
+    <!-- Smart Borzo & Pre-Order Slot Timing Controls -->
+    <div class="menu-table-card" style="margin-bottom:18px; padding:16px; border:1.5px solid #a7f3d0; background:linear-gradient(180deg,#ecfdf5 0%,#ffffff 100%);">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+        <div>
+          <h4 style="margin:0; font-size:0.95rem; font-weight:800; color:#065f46;">⏱️ Smart Kitchen Prep &amp; Borzo Auto-Booking Timer</h4>
+          <span style="font-size:0.76rem; color:#475569;">Prevents rider waiting charges on live orders &amp; wakes up kitchen before scheduled time slots</span>
+        </div>
+        <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end;">
+          <div>
+            <label style="display:block; font-size:0.72rem; font-weight:700; color:#0f172a; margin-bottom:4px;">Live Order Borzo Delay (mins)</label>
+            <input type="number" id="autoBorzoPrepDelayInput" min="1" max="90" value="15" style="width:110px; padding:7px 10px; border:1px solid #94a3b8; border-radius:6px; font-weight:800; font-size:0.85rem;" />
+          </div>
+          <div>
+            <label style="display:block; font-size:0.72rem; font-weight:700; color:#0f172a; margin-bottom:4px;">Slot Wakeup Lead (mins prior)</label>
+            <input type="number" id="autoPreOrderWakeupInput" min="15" max="180" value="60" style="width:110px; padding:7px 10px; border:1px solid #94a3b8; border-radius:6px; font-weight:800; font-size:0.85rem;" />
+          </div>
+          <button type="button" class="btn-action-primary" onclick="saveAutomationsConfig()" style="padding:8px 14px; font-size:0.8rem;">💾 Save Timers</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="automations-grid" id="automationsGrid">
+      <!-- 10 Automation Cards populated dynamically -->
+    </div>
+  </section>
+
+  <!-- ================= VIEW 9: PRE-ORDERS & SCHEDULE ================= -->
+  <section id="viewSchedule" class="dashboard-view">
+    <div class="schedule-header">
+      <div>
+        <h2 class="view-title">📅 Kitchen Schedule &amp; Advance Pre-Orders</h2>
+        <span class="view-subtitle">Organized by time slots to ensure fresh, on-time preparation and Borzo dispatch</span>
+      </div>
+      <button class="btn-refresh-schedule" onclick="fetchBootstrap()">🔄 Refresh Schedule</button>
+    </div>
+
+    <!-- Operating Shifts KPI Bar -->
+    <div class="section-kpi-bar">
+      <div class="section-kpi-chip">
+        <span class="kpi-chip-label">LUNCH SHIFT</span>
+        <strong class="kpi-chip-val text-green">11:30 AM – 4:00 PM</strong>
+        <span class="kpi-chip-sub">Fresh Afternoon Service</span>
+      </div>
+      <div class="section-kpi-chip">
+        <span class="kpi-chip-label">DINNER SHIFT</span>
+        <strong class="kpi-chip-val text-blue">7:30 PM – 11:30 PM</strong>
+        <span class="kpi-chip-sub">Evening Rush &amp; Seafood Thalis</span>
+      </div>
+      <div class="section-kpi-chip">
+        <span class="kpi-chip-label">SCHEDULED PRE-ORDERS</span>
+        <strong class="kpi-chip-val text-purple" id="schedulePreOrderKpi">0 Orders</strong>
+        <span class="kpi-chip-sub">Queued for Advance Prep</span>
+      </div>
+      <div class="section-kpi-chip">
+        <span class="kpi-chip-label">DISPATCH WINDOWS</span>
+        <strong class="kpi-chip-val text-amber">Every 30 Mins</strong>
+        <span class="kpi-chip-sub">Borzo Bike Courier Pickup</span>
+      </div>
+    </div>
+
+    <div class="slots-timeline-grid" id="slotsTimelineGrid"></div>
+  </section>
+
+  <!-- ================= VIEW 10: WHATSAPP CLOUD API SETUP ================= -->
+  <section id="viewWhatsappSetup" class="dashboard-view">
+    <div class="schedule-header">
+      <div>
+        <h2 class="view-title">🔌 WhatsApp Cloud API Setup</h2>
+        <span class="view-subtitle">Enter, update, test, or clear your Meta WhatsApp Business API credentials anytime from one place</span>
+      </div>
+      <button type="button" class="btn-refresh-schedule" onclick="loadWhatsappConfig()">🔄 Refresh Status</button>
+    </div>
+
+    <div id="waSetupStatusBanner" style="margin-bottom:16px; padding:14px 18px; border-radius:12px; border:1px solid #fecaca; background:#fef2f2; color:#991b1b; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+      <div>
+        <strong id="waSetupStatusTitle" style="font-size:0.98rem;">⚠️ WhatsApp API is not set up</strong>
+        <div id="waSetupStatusSub" style="font-size:0.8rem; margin-top:2px; opacity:0.9;">Add your Phone Number ID, Access Token, and other Meta credentials below to activate live WhatsApp automation.</div>
+      </div>
+      <span id="waSetupStatusBadge" style="padding:5px 12px; border-radius:999px; font-size:0.75rem; font-weight:800; background:#fee2e2; color:#991b1b;">NOT CONFIGURED</span>
+    </div>
+
+    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:14px 18px; margin-bottom:16px;">
+      <div style="font-size:0.78rem; font-weight:800; color:#334155; margin-bottom:6px;">🌐 Meta Webhook Callback URL</div>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <input type="text" id="waSetupCallbackUrl" readonly style="flex:1; min-width:240px; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; background:#fff; font-family:monospace; font-size:0.82rem; color:#0f172a;" />
+        <button type="button" class="btn-action-secondary" onclick="copyWhatsappCallbackUrl()" style="padding:9px 14px; font-size:0.8rem; border:1px solid #cbd5e1; border-radius:8px; background:#fff; cursor:pointer; font-weight:700;">📋 Copy URL</button>
+      </div>
+    </div>
+
+    <form id="waSetupForm" onsubmit="saveWhatsappConfig(event)" style="background:#fff; border:1px solid #e2e8f0; border-radius:14px; padding:20px;">
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:14px;">
+        <div>
+          <label style="display:block; font-size:0.78rem; font-weight:800; color:#1e293b; margin-bottom:5px;">Bot WhatsApp Number (Display)</label>
+          <input type="text" id="waInputBotNumber" placeholder="+1 555 181 7008 or +91 98..." style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem;" />
+        </div>
+        <div>
+          <label style="display:block; font-size:0.78rem; font-weight:800; color:#1e293b; margin-bottom:5px;">Phone Number ID *</label>
+          <input type="text" id="waInputPhoneId" placeholder="e.g. 1533304543191568" style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem; font-family:monospace;" />
+        </div>
+        <div>
+          <label style="display:block; font-size:0.78rem; font-weight:800; color:#1e293b; margin-bottom:5px;">WABA / Messaging Account ID</label>
+          <input type="text" id="waInputWabaId" placeholder="e.g. 1042727592184682" style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem; font-family:monospace;" />
+        </div>
+        <div>
+          <label style="display:block; font-size:0.78rem; font-weight:800; color:#1e293b; margin-bottom:5px;">Meta App ID</label>
+          <input type="text" id="waInputAppId" placeholder="e.g. 2003314557718594" style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem; font-family:monospace;" />
+        </div>
+        <div>
+          <label style="display:block; font-size:0.78rem; font-weight:800; color:#1e293b; margin-bottom:5px;">Meta App Secret</label>
+          <div style="display:flex; gap:6px;">
+            <input type="password" id="waInputAppSecret" placeholder="Leave blank to keep existing" style="flex:1; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem; font-family:monospace;" />
+            <button type="button" onclick="toggleInputVisibility('waInputAppSecret', this)" style="padding:0 10px; border:1px solid #cbd5e1; border-radius:8px; background:#f8fafc; cursor:pointer;">👁️</button>
+          </div>
+          <small id="waAppSecretHint" style="font-size:0.72rem; color:#64748b;"></small>
+        </div>
+        <div>
+          <label style="display:block; font-size:0.78rem; font-weight:800; color:#1e293b; margin-bottom:5px;">Webhook Verify Token</label>
+          <input type="text" id="waInputVerifyToken" placeholder="e.g. gaavcurry-whatsapp-verify-2026" style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem; font-family:monospace;" />
+        </div>
+        <div style="grid-column: 1 / -1;">
+          <label style="display:block; font-size:0.78rem; font-weight:800; color:#1e293b; margin-bottom:5px;">WhatsApp Access Token *</label>
+          <div style="display:flex; gap:6px;">
+            <input type="password" id="waInputAccessToken" placeholder="Paste Meta WhatsApp Access Token (EAA...)" style="flex:1; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem; font-family:monospace;" />
+            <button type="button" onclick="toggleInputVisibility('waInputAccessToken', this)" style="padding:0 10px; border:1px solid #cbd5e1; border-radius:8px; background:#f8fafc; cursor:pointer;">👁️</button>
+          </div>
+          <small id="waAccessTokenHint" style="font-size:0.72rem; color:#64748b;"></small>
+        </div>
+        <div>
+          <label style="display:block; font-size:0.78rem; font-weight:800; color:#1e293b; margin-bottom:5px;">Meta Graph API Version</label>
+          <input type="text" id="waInputApiVersion" value="v21.0" placeholder="v21.0" style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem; font-family:monospace;" />
+        </div>
+      </div>
+
+      <div id="waSetupFeedback" style="display:none; margin-top:14px; padding:10px 14px; border-radius:8px; font-size:0.84rem; font-weight:700;"></div>
+
+      <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:18px;">
+        <button type="submit" class="btn-action-primary" style="padding:10px 18px; font-size:0.85rem;">💾 Save &amp; Activate WhatsApp API</button>
+        <button type="button" onclick="testWhatsappConnection()" style="padding:10px 16px; font-size:0.85rem; border:1px solid #0284c7; color:#0369a1; background:#e0f2fe; border-radius:8px; font-weight:700; cursor:pointer;">🧪 Test Connection</button>
+        <button type="button" onclick="clearWhatsappConfig()" style="padding:10px 16px; font-size:0.85rem; border:1px solid #fca5a5; color:#991b1b; background:#fef2f2; border-radius:8px; font-weight:700; cursor:pointer; margin-left:auto;">🗑️ Clear / Disconnect API</button>
+      </div>
+    </form>
+  </section>
+  <footer style="margin-top:24px; padding:12px 16px; border-top:1px solid #e2e8f0; text-align:center; font-size:0.76rem; color:#64748b; line-height:1.5;">
+    <strong style="color:#0f172a;">PARAMPARA FOODS</strong> &bull; Gaav Curry (Chav Maharashtrachi)<br />
+    <a href="tel:+919833628782" style="color:#065f46; font-weight:700; text-decoration:none;">+91 9833628782</a> &bull;
+    <a href="mailto:gaavcurry2013@gmail.com" style="color:#065f46; font-weight:700; text-decoration:none;">gaavcurry2013@gmail.com</a>
+  </footer>
+  </main>
+  </div>
+
+  <!-- ================= MODAL 1: ORDER DETAILS ================= -->
+  <div id="orderDetailModal" class="modal-backdrop hidden">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <div>
+          <h3 id="modalOrderTitle">Order Details</h3>
+          <span id="modalOrderSubtitle" class="modal-subtitle">Full bill breakdown &amp; delivery logistics</span>
+        </div>
+        <button class="btn-close-modal" onclick="closeOrderDetailModal()">✕</button>
+      </div>
+      <div class="modal-body" id="modalOrderDetailBody"></div>
+      <div class="modal-footer" id="modalOrderDetailFooter"></div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 2: EDIT ORDER ================= -->
+  <div id="orderEditModal" class="modal-backdrop hidden">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h3>✏️ Edit Order &amp; Delivery Address</h3>
+          <span id="editOrderSubtitle" class="modal-subtitle">Update customer address, slot, or status</span>
+        </div>
+        <button class="btn-close-modal" onclick="closeOrderEditModal()">✕</button>
+      </div>
+      <form id="orderEditForm" onsubmit="handleOrderEditSubmit(event)" class="modal-body">
+        <input type="hidden" id="editOrderId" />
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>Customer Name</label>
+            <input type="text" id="editCustomerName" required />
+          </div>
+          <div class="form-group">
+            <label>Customer Phone (WhatsApp)</label>
+            <input type="text" id="editCustomerPhone" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Delivery Address</label>
+          <textarea id="editCustomerAddress" rows="2" required></textarea>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>Landmark</label>
+            <input type="text" id="editCustomerLandmark" />
+          </div>
+          <div class="form-group">
+            <label>Delivery Slot</label>
+            <input type="text" id="editDeliverySlot" required />
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>Order Status</label>
+            <select id="editOrderStatus">
+              <option value="Order Received">Order Received</option>
+              <option value="Preparing">Preparing (Cooking)</option>
+              <option value="Partner Picked Up">Partner Picked Up</option>
+              <option value="Out for Delivery">Out for Delivery</option>
+              <option value="Delivered">Delivered</option>
+              <option value="Cancelled">Cancelled</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Payment Status</label>
+            <select id="editPaymentStatus">
+              <option value="COD_COLLECT_ON_DELIVERY">COD (Collect on Delivery)</option>
+              <option value="PAID">PAID (Online UPI / Razorpay)</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Kitchen Notes</label>
+          <input type="text" id="editKitchenNotes" placeholder="Optional notes for chefs or riders" />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-cancel" onclick="closeOrderEditModal()">Cancel</button>
+          <button type="submit" class="btn-save-order">💾 Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 3: CREATE MANUAL ORDER (NEW!) ================= -->
+  <div id="createOrderModal" class="modal-backdrop hidden">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <div>
+          <h3>➕ Create New Manual Order</h3>
+          <span class="modal-subtitle">For phone orders, walk-ins, or WhatsApp direct bookings</span>
+        </div>
+        <button class="btn-close-modal" onclick="closeCreateOrderModal()">✕</button>
+      </div>
+      <form onsubmit="handleCreateOrderSubmit(event)" class="modal-body">
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>Customer Name</label>
+            <input type="text" id="newOrderCustName" required placeholder="e.g. Rahul Patil" />
+          </div>
+          <div class="form-group">
+            <label>Mobile Number (10 digits)</label>
+            <input type="text" id="newOrderCustPhone" required placeholder="e.g. 9820098200" />
+          </div>
+        </div>
+        <div class="form-group">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+            <label style="margin:0;">Delivery Address / Google Maps Link (Max 40 km Radius)</label>
+            <div style="display:flex; gap:6px;">
+              <button type="button" onclick="toggleOrderModalMapPicker()" style="font-size:0.72rem; background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc; border-radius:6px; padding:3px 8px; font-weight:700; cursor:pointer;">🗺️ Pick on 40km Map</button>
+              <button type="button" onclick="useLiveGpsFor40kmMap('order')" style="font-size:0.72rem; background:#dcfce7; color:#15803d; border:1px solid #86efac; border-radius:6px; padding:3px 8px; font-weight:700; cursor:pointer;">📍 Live GPS</button>
+            </div>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <input
+              type="text"
+              id="newOrderCustAddress"
+              required
+              placeholder="Paste Google Maps Link, GPS Coordinates, or Flat/Area/Pincode..."
+              oninput="scheduleOrderModalLocationCheck()"
+              style="flex:1;"
+            />
+            <button type="button" onclick="checkOrderModalLocationEligibility()" style="background:#0284c7; color:#fff; border:none; border-radius:6px; padding:0 12px; font-size:0.78rem; font-weight:700; cursor:pointer; white-space:nowrap;">Check 40km</button>
+          </div>
+          <input type="hidden" id="newOrderCustLat" value="" />
+          <input type="hidden" id="newOrderCustLng" value="" />
+
+          <!-- Collapsible Interactive Map Picker inside Create Order Modal -->
+          <div id="orderModalMapWrap" class="hidden" style="margin-top:8px; border:1px solid #94a3b8; border-radius:8px; overflow:hidden;">
+            <div id="orderModalGeofenceMap" style="width:100%; height:210px; background:#e2e8f0;"></div>
+            <div style="background:#0f172a; color:#f8fafc; font-size:0.72rem; padding:4px 10px; display:flex; justify-content:space-between;">
+              <span>👆 Click on map to drop customer delivery pin (Green circle = 40 km eligible zone)</span>
+              <span id="orderModalCoordLabel" style="color:#38bdf8; font-family:monospace;">19.1116, 72.8963</span>
+            </div>
+          </div>
+
+          <!-- Live 40 km Eligibility Verdict Banner -->
+          <div id="newOrderEligibilityBanner" style="margin-top:6px; font-size:0.78rem; padding:8px 10px; border-radius:6px; background:#f0fdf4; border:1px solid #86efac; color:#166534; font-weight:600;">
+            🟢 Enter address, paste a Google Maps link, or pick a pin on the map to verify 40 km delivery eligibility.
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>Delivery Area</label>
+            <select id="newOrderAreaSelect"></select>
+          </div>
+          <div class="form-group">
+            <label>Delivery Slot</label>
+            <select id="newOrderSlotSelect">
+              <option value="Now (35–45 mins)">Now (35–45 mins)</option>
+              <option value="Today 7:30 PM – 8:00 PM">Today 7:30 PM – 8:00 PM</option>
+              <option value="Today 8:00 PM – 8:30 PM">Today 8:00 PM – 8:30 PM</option>
+              <option value="Today 8:30 PM – 9:00 PM">Today 8:30 PM – 9:00 PM</option>
+              <option value="Today 9:00 PM – 9:30 PM">Today 9:00 PM – 9:30 PM</option>
+              <option value="Tomorrow 12:30 PM – 1:00 PM">Tomorrow 12:30 PM – 1:00 PM</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>Payment Collection Mode</label>
+            <select id="newOrderPayMethod">
+              <option value="ALREADY_PAID">✅ Already Paid (UPI / Walk-in Verified)</option>
+              <option value="SEND_UPI_LINK">📲 Send UPI QR Payment Link on WhatsApp</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>🌶️ Kitchen / Spice Instructions (Printed on KOT)</label>
+            <input type="text" id="newOrderKitchenNotes" placeholder="e.g. Less spicy, kadak bhakari..." />
+          </div>
+        </div>
+
+        <!-- Multi-Item POS Cart Builder -->
+        <div class="form-group" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:12px;">
+          <label style="margin-bottom:6px;">🍲 Build Multi-Item Order Cart</label>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+            <select id="newOrderDishSelect" style="flex:1; min-width:200px;"></select>
+            <input type="number" id="newOrderDishQty" value="1" min="1" max="20" style="width:72px; text-align:center; font-weight:800;" />
+            <button type="button" onclick="addManualPosCartItem()" style="background:#065f46; color:#fff; border:none; border-radius:8px; padding:8px 14px; font-weight:800; font-size:0.82rem; cursor:pointer; white-space:nowrap;">➕ Add Item</button>
+          </div>
+          <div id="manualPosCartList" style="display:flex; flex-direction:column; gap:6px; font-size:0.82rem;"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-cancel" onclick="closeCreateOrderModal()">Cancel</button>
+          <button type="submit" class="btn-save-order" id="newOrderSubmitBtn">🚀 Place &amp; Book Order</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 4: CREATE DISH (NEW!) ================= -->
+  <div id="createDishModal" class="modal-backdrop hidden">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h3>🍲 Add New Dish to Menu</h3>
+          <span class="modal-subtitle">Will be available immediately on WhatsApp Bot and Web</span>
+        </div>
+        <button class="btn-close-modal" onclick="closeCreateDishModal()">✕</button>
+      </div>
+      <form onsubmit="handleCreateDishSubmit(event)" class="modal-body">
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>Dish Name (English)</label>
+            <input type="text" id="newDishName" required placeholder="e.g. Gavran Kombdi Vade" />
+          </div>
+          <div class="form-group">
+            <label>Marathi Name</label>
+            <input type="text" id="newDishMarathi" placeholder="e.g. गावरान कोंबडी वडे" />
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>Category</label>
+            <select id="newDishCategory">
+              <option value="Thalis">Thalis</option>
+              <option value="Non-Veg Main">Non-Veg Main</option>
+              <option value="Veg Main">Veg Main</option>
+              <option value="Biryani &amp; Rice">Biryani &amp; Rice</option>
+              <option value="Breads">Breads &amp; Roti</option>
+              <option value="Snacks &amp; Fasting">Snacks &amp; Fasting</option>
+              <option value="Tandoori &amp; Starters">Tandoori &amp; Starters</option>
+              <option value="Beverages &amp; Seasonal">Beverages &amp; Seasonal</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Selling Price (₹)</label>
+            <input type="number" id="newDishPrice" required placeholder="e.g. 295" />
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>Portion / Quantity</label>
+            <input type="text" id="newDishQuantity" required placeholder="e.g. 1 Thali (Serves 1), 2 Pcs, 500g" value="1 Thali (Serves 1)" />
+          </div>
+          <div class="form-group">
+            <label>Food Type</label>
+            <select id="newDishVeg">
+              <option value="true">🟢 Pure Veg</option>
+              <option value="false">🔴 Non-Veg / Fish</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Dish Description &amp; Included Items</label>
+          <textarea id="newDishDesc" rows="3" placeholder="e.g. 2 Jowar Bhakari, Sukka Chicken, Tambda Rassa, Indrayani Rice, Solkadhi"></textarea>
+        </div>
+        <div class="form-group">
+          <label>Special Badge (Optional)</label>
+          <input type="text" id="newDishBadge" placeholder="e.g. Chef Special, Best Seller" />
+        </div>
+        <div class="form-group" style="background:#f8fafc; border:1px dashed #cbd5e1; border-radius:8px; padding:10px;">
+          <label style="color:#065f46;">📷 Dish Photo for /order Web Menu (Upload Phone/PC Photo OR Paste Image URL)</label>
+          <input type="file" id="newDishPhotoFile" accept="image/*" style="margin-bottom:6px; font-size:0.78rem;" />
+          <input type="text" id="newDishImageUrl" placeholder="Or paste image URL (https://... or /uploads/menu/...)" />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-cancel" onclick="closeCreateDishModal()">Cancel</button>
+          <button type="submit" class="btn-save-order">💾 Save Dish</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 4B: EDIT DISH DETAILS (FULL CRUD) ================= -->
+  <div id="editDishModal" class="modal-backdrop hidden">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h3>✏️ Edit Dish Details &amp; Quantity</h3>
+          <span class="modal-subtitle">Update name, price, portion quantity, and ingredients description</span>
+        </div>
+        <button class="btn-close-modal" onclick="closeEditDishModal()">✕</button>
+      </div>
+      <form onsubmit="handleEditDishSubmit(event)" class="modal-body">
+        <input type="hidden" id="editDishId" />
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>Dish Name (English)</label>
+            <input type="text" id="editDishName" required />
+          </div>
+          <div class="form-group">
+            <label>Marathi Name</label>
+            <input type="text" id="editDishMarathi" />
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>Category</label>
+            <select id="editDishCategory">
+              <option value="Thalis">Thalis</option>
+              <option value="Non-Veg Main">Non-Veg Main</option>
+              <option value="Veg Main">Veg Main</option>
+              <option value="Biryani &amp; Rice">Biryani &amp; Rice</option>
+              <option value="Breads">Breads &amp; Roti</option>
+              <option value="Snacks &amp; Fasting">Snacks &amp; Fasting</option>
+              <option value="Tandoori &amp; Starters">Tandoori &amp; Starters</option>
+              <option value="Beverages &amp; Seasonal">Beverages &amp; Seasonal</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Selling Price (₹)</label>
+            <input type="number" id="editDishPrice" required />
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>Portion / Quantity</label>
+            <input type="text" id="editDishQuantity" placeholder="e.g. 1 Thali (Serves 1), 2 Pcs, 500g" required />
+          </div>
+          <div class="form-group">
+            <label>Food Type</label>
+            <select id="editDishVeg">
+              <option value="true">🟢 Pure Veg</option>
+              <option value="false">🔴 Non-Veg / Fish</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Dish Description &amp; Included Items</label>
+          <textarea id="editDishDescription" rows="3" placeholder="e.g. 2 Jowar Bhakari, Sukka Chicken, Tambda Rassa, Indrayani Rice, Solkadhi"></textarea>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>Special Badge (Optional)</label>
+            <input type="text" id="editDishBadge" placeholder="e.g. Bestseller 🔥, Chef Special" />
+          </div>
+          <div class="form-group">
+            <label>Stock Availability</label>
+            <select id="editDishInStock">
+              <option value="true">🟢 In Stock (Available)</option>
+              <option value="false">🔴 Out of Stock (Sold Out)</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group" style="background:#f8fafc; border:1px dashed #cbd5e1; border-radius:8px; padding:10px;">
+          <label style="color:#065f46;">📷 Dish Photo for /order Web Menu (Upload Phone/PC Photo OR Paste Image URL)</label>
+          <input type="file" id="editDishPhotoFile" accept="image/*" style="margin-bottom:6px; font-size:0.78rem;" />
+          <input type="text" id="editDishImageUrl" placeholder="Or paste image URL (https://... or /uploads/menu/...)" />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-cancel" onclick="closeEditDishModal()">Cancel</button>
+          <button type="submit" class="btn-save-order">💾 Update Dish</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 5: CREATE CUSTOMER (NEW!) ================= -->
+  <div id="createCustomerModal" class="modal-backdrop hidden">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3>👥 Add Customer Profile</h3>
+        <button class="btn-close-modal" onclick="closeCreateCustomerModal()">✕</button>
+      </div>
+      <form onsubmit="handleCreateCustomerSubmit(event)" class="modal-body">
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>Customer Name</label>
+            <input type="text" id="newCustName" required placeholder="e.g. Priya Deshmukh" />
+          </div>
+          <div class="form-group">
+            <label>Phone Number (10 digits)</label>
+            <input type="text" id="newCustPhone" required placeholder="e.g. 9876543210" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Default Delivery Address</label>
+          <input type="text" id="newCustAddress" placeholder="e.g. Flat 704, Nahar Amrit Shakti, Chandivali" />
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>Landmark</label>
+            <input type="text" id="newCustLandmark" placeholder="e.g. Near Nahar Club House" />
+          </div>
+          <div class="form-group">
+            <label>Customer Tag</label>
+            <select id="newCustTag">
+              <option value="Regular">Regular Customer</option>
+              <option value="⭐ VIP Customer">⭐ VIP Customer</option>
+              <option value="Lead / Enquiry">Lead / Enquiry</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-cancel" onclick="closeCreateCustomerModal()">Cancel</button>
+          <button type="submit" class="btn-save-order">💾 Save Customer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 5B: EDIT CUSTOMER (FULL CRUD) ================= -->
+  <div id="editCustomerModal" class="modal-backdrop hidden">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3>✏️ Edit Customer Profile</h3>
+        <button class="btn-close-modal" onclick="closeEditCustomerModal()">✕</button>
+      </div>
+      <form onsubmit="handleEditCustomerSubmit(event)" class="modal-body">
+        <input type="hidden" id="editCustPhoneKey" />
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>Customer Name</label>
+            <input type="text" id="editCustName" required />
+          </div>
+          <div class="form-group">
+            <label>Phone Number</label>
+            <input type="text" id="editCustPhone" readonly style="background:#f1f5f9; cursor:not-allowed;" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Default Delivery Address</label>
+          <input type="text" id="editCustAddress" />
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>Landmark</label>
+            <input type="text" id="editCustLandmark" />
+          </div>
+          <div class="form-group">
+            <label>Customer Tag</label>
+            <select id="editCustTag">
+              <option value="Regular">Regular Customer</option>
+              <option value="⭐ VIP Customer">⭐ VIP Customer</option>
+              <option value="Lead / Enquiry">Lead / Enquiry</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-cancel" onclick="closeEditCustomerModal()">Cancel</button>
+          <button type="submit" class="btn-save-order">💾 Update Customer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 6: CREATE DELIVERY ZONE (NEW!) ================= -->
+  <div id="createZoneModal" class="modal-backdrop hidden">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3>📍 Add New Delivery Zone</h3>
+        <button class="btn-close-modal" onclick="closeCreateZoneModal()">✕</button>
+      </div>
+      <form onsubmit="handleCreateZoneSubmit(event)" class="modal-body">
+        <div class="form-group">
+          <label>Area / Society Name</label>
+          <input type="text" id="newZoneName" required placeholder="e.g. Raheja Vihar, Powai" />
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>Distance from Chandivali (km)</label>
+            <input type="number" step="0.1" id="newZoneDistance" required placeholder="e.g. 2.8" />
+          </div>
+          <div class="form-group">
+            <label>Delivery Fee (₹)</label>
+            <input type="number" id="newZoneCharge" required placeholder="e.g. 30" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Distance Slab</label>
+          <select id="newZoneSlab">
+            <option value="0–3 km">0–3 km (Standard ₹30)</option>
+            <option value="3–6 km">3–6 km (Standard ₹50)</option>
+            <option value="6–9 km">6–9 km (Standard ₹70)</option>
+          </select>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-cancel" onclick="closeCreateZoneModal()">Cancel</button>
+          <button type="submit" class="btn-save-order">💾 Add Zone</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 7: CREATE / EDIT COUPON ================= -->
+  <div id="createCouponModal" class="modal-backdrop hidden">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h3 id="couponModalTitle">🏷️ Create New Promo Coupon</h3>
+          <span class="modal-subtitle" id="couponModalSubtitle">Configure ₹/% discount or select a complimentary free dish from menu</span>
+        </div>
+        <button class="btn-close-modal" onclick="closeCreateCouponModal()">✕</button>
+      </div>
+      <form onsubmit="handleCreateCouponSubmit(event)" class="modal-body">
+        <input type="hidden" id="editCouponOriginalCode" value="" />
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>Coupon Code (Uppercase)</label>
+            <input type="text" id="newCouponCode" required placeholder="e.g. GAAV50 or FIRSTFREE" />
+          </div>
+          <div class="form-group">
+            <label>Discount Type</label>
+            <select id="newCouponType" onchange="onCouponTypeOrValueChange()">
+              <option value="FLAT">Flat ₹ Discount</option>
+              <option value="PERCENT">Percentage % Discount</option>
+              <option value="FREE_ITEM">🎁 Free / Complimentary Dish (No Money Value)</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group" id="couponValueGroup">
+            <label id="couponValueLabel">Discount Value (Leave 0/blank for Free Dish)</label>
+            <input type="number" id="newCouponValue" min="0" placeholder="e.g. 50 (or leave empty for Free Dish)" oninput="onCouponTypeOrValueChange()" />
+          </div>
+          <div class="form-group">
+            <label>Min Order Amount (₹)</label>
+            <input type="number" id="newCouponMinOrder" min="0" required placeholder="e.g. 350" oninput="onCouponMinOrderChange()" />
+          </div>
+        </div>
+
+        <!-- Complimentary / Free Dish Selection (Active when no money value or FREE_ITEM selected, or as bonus free item) -->
+        <div class="form-group" id="couponFreeDishSection" style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:10px; padding:12px; margin-bottom:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <label style="margin:0; color:#065f46; font-weight:700;">🎁 Complimentary / Free Dish (From Menu or Any 1 Dish Free)</label>
+            <span id="couponFreeDishBadge" style="font-size:0.72rem; font-weight:700; background:#dcfce7; color:#15803d; padding:2px 8px; border-radius:999px;">Optional if ₹/% entered</span>
+          </div>
+          <select id="newCouponFreeDishSelect" onchange="onCouponFreeDishSelectChange()" style="width:100%; margin-bottom:8px;">
+            <option value="">-- No Free Dish (Money Discount Only) --</option>
+            <option value="ANY_1_DISH">🎁 Any 1 Dish Free (Customer Choice from Menu)</option>
+            <option value="ANY_1_STARTER">🎁 Any 1 Starter / Snack Free (From Menu)</option>
+            <option value="ANY_1_BEVERAGE">🎁 Any 1 Beverage / Solkadhi Free (From Menu)</option>
+            <option value="CUSTOM">✏️ Custom Complimentary Dish Name...</option>
+          </select>
+          <div id="couponCustomFreeDishWrap" class="hidden" style="margin-top:6px;">
+            <input type="text" id="newCouponFreeItemCustom" placeholder="Type complimentary dish name (e.g. Free Konkani Solkadhi / Any 1 Sweet)" oninput="onCouponCustomFreeDishInput()" />
+          </div>
+          <small id="couponFreeDishHint" style="display:block; font-size:0.75rem; color:#047857; margin-top:4px;">
+            💡 Tip: If Discount Value has no money value (0 or empty), the customer will receive the selected complimentary dish free!
+          </small>
+        </div>
+
+        <div class="form-group">
+          <label>Description</label>
+          <input type="text" id="newCouponDesc" placeholder="e.g. Flat ₹50 OFF or Free Konkani Solkadhi on orders above ₹250" />
+        </div>
+        <div class="form-row-2" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px; margin-bottom:10px;">
+          <div class="form-group" style="margin:0;">
+            <label>Max Uses Per Customer (0 = Unlimited)</label>
+            <input type="number" id="newCouponMaxPerCust" min="0" value="0" placeholder="e.g. 1" />
+            <label style="display:inline-flex; align-items:center; gap:6px; margin-top:6px; font-size:0.76rem; cursor:pointer;">
+              <input type="checkbox" id="newCouponFirstOnly" />
+              <span>1st Order Only (New Customers)</span>
+            </label>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label>Expiry Date (Optional, IST)</label>
+            <input type="date" id="newCouponExpiresAt" />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-cancel" onclick="closeCreateCouponModal()">Cancel</button>
+          <button type="submit" class="btn-save-order" id="couponModalSubmitBtn">💾 Create Coupon</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 8: 80MM THERMAL KOT PRINT ================= -->
+  <div id="kotModal" class="modal-backdrop hidden">
+    <div class="modal-dialog modal-kot">
+      <div class="modal-header no-print">
+        <h3>🖨️ Thermal Kitchen Order Ticket (80mm KOT)</h3>
+        <button class="btn-close-modal" onclick="closeKotModal()">✕</button>
+      </div>
+      <div class="modal-body kot-scroll-area">
+        <div id="kotPrintableArea" class="kot-thermal-receipt"></div>
+      </div>
+      <div class="modal-footer no-print">
+        <button class="btn-cancel" onclick="closeKotModal()">Close</button>
+        <button class="btn-print-kot" onclick="window.print()">🖨️ Print Ticket</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 9: START NEW WHATSAPP CHAT ================= -->
+  <div id="newChatModal" class="modal-backdrop hidden">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3>💬 Start New WhatsApp Chat</h3>
+        <button class="btn-close-modal" onclick="closeNewChatModal()">✕</button>
+      </div>
+      <form onsubmit="handleNewChatSubmit(event)" class="modal-body">
+        <div class="form-group">
+          <label>Customer Mobile Number (10 digits)</label>
+          <input type="text" id="newChatPhone" placeholder="e.g. 9820098200" required />
+        </div>
+        <div class="form-group">
+          <label>Customer Name</label>
+          <input type="text" id="newChatName" placeholder="e.g. Rahul Patil" required />
+        </div>
+        <div class="form-group">
+          <label>Initial Message</label>
+          <textarea id="newChatMessage" rows="3" placeholder="Namaskar! GaavCurry kitchen se bol rahe hain..." required></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-cancel" onclick="closeNewChatModal()">Cancel</button>
+          <button type="submit" class="btn-send-whatsapp">➤ Send WhatsApp Message</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 9B: QUICK KITCHEN PAUSE CONFIRMATION ================= -->
+  <div id="modalQuickPauseConfirm" class="modal-backdrop hidden">
+    <div class="modal-dialog" style="max-width: 420px;">
+      <div class="modal-header">
+        <div>
+          <h3 style="display:flex; align-items:center; gap:8px;">
+            <span>⏸️</span> Temporarily Pause Kitchen?
+          </h3>
+          <span class="modal-subtitle">Quick rush pause • WhatsApp customers will see pre-orders</span>
+        </div>
+        <button class="btn-close-modal" onclick="closeQuickPauseModal()">✕</button>
+      </div>
+      <div class="modal-body" style="padding: 16px 20px;">
+        <p style="font-size:0.85rem; color:#475569; margin-bottom:14px; line-height:1.4;">
+          Kitchen will be marked <strong>temporarily paused</strong>. Incoming customers on WhatsApp will be offered advance pre-orders instead of immediate dispatch.
+        </p>
+
+        <div class="form-group" style="margin-bottom:16px;">
+          <label style="font-size:0.8rem; font-weight:700; color:#1e293b; display:block; margin-bottom:6px;">
+            Reason for Pause (Optional)
+          </label>
+          <select id="quickPauseReasonSelect" class="form-control" style="width:100%; padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.85rem; font-weight:600;">
+            <option value="Kitchen Rush">👨‍🍳 Kitchen Rush / Peak Order Volume</option>
+            <option value="Staff Break">☕ Short Staff / Shift Break</option>
+            <option value="Stock Preparation">🥘 Fresh Batch Cooking &amp; Restocking</option>
+            <option value="Courier Congestion">🛵 Courier / Rain Congestion in Area</option>
+          </select>
+        </div>
+
+        <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:10px 12px; font-size:0.78rem; color:#92400e; display:flex; align-items:center; gap:8px;">
+          <span>💡</span>
+          <span>You can resume live orders anytime with 1-click from the top banner.</span>
+        </div>
+      </div>
+      <div class="modal-footer" style="padding: 12px 20px; display:flex; justify-content:flex-end; gap:10px;">
+        <button type="button" class="btn-cancel" onclick="closeQuickPauseModal()">Cancel</button>
+        <button type="button" class="btn-action-primary" style="background:#ea580c; border-color:#ea580c; color:#ffffff; font-weight:700; padding:8px 16px;" onclick="confirmQuickPause()">
+          ⏸️ Confirm &amp; Pause Now
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 10: ADVANCED KITCHEN PAUSE & AUTO-OPEN SCHEDULER ================= -->
+  <div id="modalSchedulePause" class="modal-backdrop hidden">
+    <div class="modal-dialog" style="max-width: 500px;">
+      <div class="modal-header">
+        <div>
+          <h3>⏱️ Kitchen Pause &amp; Auto-Open Scheduler</h3>
+          <span class="modal-subtitle">Close kitchen temporarily and auto-reopen at exact time</span>
+        </div>
+        <button class="btn-close-modal" onclick="closePauseSchedulerModal()">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Current Status Banner -->
+        <div id="schedulerCurrentStatusBox" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px; margin-bottom:16px;">
+          <div style="font-size:0.85rem; font-weight:700; color:#334155; margin-bottom:4px;">Current Status:</div>
+          <div id="schedulerCurrentStatusText" style="font-size:0.95rem; font-weight:800; color:#0284c7;">🟢 Open • Accepting Live Orders</div>
+        </div>
+
+        <!-- Quick Duration Presets -->
+        <div class="form-group" style="margin-bottom:16px;">
+          <label style="font-size:0.85rem; font-weight:700; color:#1e293b; margin-bottom:6px; display:block;">⚡ Quick Presets (Click to Auto-Calculate):</label>
+          <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            <button type="button" class="btn-quick-chip" onclick="selectPausePreset(15)">+15 Mins</button>
+            <button type="button" class="btn-quick-chip active" onclick="selectPausePreset(30)">+30 Mins</button>
+            <button type="button" class="btn-quick-chip" onclick="selectPausePreset(45)">+45 Mins</button>
+            <button type="button" class="btn-quick-chip" onclick="selectPausePreset(60)">+1 Hour</button>
+            <button type="button" class="btn-quick-chip" onclick="selectPausePreset(120)">+2 Hours</button>
+            <button type="button" class="btn-quick-chip" onclick="selectPausePreset('dinner')">Till Dinner (7:30 PM)</button>
+            <button type="button" class="btn-quick-chip" onclick="selectPausePreset('tomorrow_lunch')">Tomorrow Lunch (11:30 AM)</button>
+          </div>
+        </div>
+
+        <!-- Custom Exact Time / Date Selector -->
+        <div class="form-group" style="margin-bottom:16px;">
+          <label style="font-size:0.85rem; font-weight:700; color:#1e293b; margin-bottom:6px; display:block;">🎯 Or Set Custom Reopen Time (Auto-Opens Automatically):</label>
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+            <div>
+              <span style="font-size:0.75rem; color:#64748b; font-weight:600; display:block; margin-bottom:3px;">Reopen Time</span>
+              <input type="time" id="pauseInputTime" class="form-input" style="width:100%; padding:8px 12px; font-weight:700;" onchange="onManualTimeChange()">
+            </div>
+            <div>
+              <span style="font-size:0.75rem; color:#64748b; font-weight:600; display:block; margin-bottom:3px;">Reopen Date</span>
+              <input type="date" id="pauseInputDate" class="form-input" style="width:100%; padding:8px 12px;" onchange="onManualTimeChange()">
+            </div>
+          </div>
+        </div>
+
+        <!-- Auto-Calculate Live Summary Box -->
+        <div id="pauseSummaryBox" style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:12px; margin-bottom:16px;">
+          <div style="font-size:0.8rem; font-weight:700; color:#1e40af; margin-bottom:4px;">⏱️ Auto-Schedule Preview:</div>
+          <div id="pauseSummaryText" style="font-size:0.95rem; font-weight:800; color:#1d4ed8;">
+            Kitchen will pause NOW and automatically OPEN at: 02:45 PM (in 30 mins)
+          </div>
+          <div style="font-size:0.75rem; color:#3b82f6; margin-top:4px;">
+            ✓ Pre-orders will remain active on WhatsApp during this pause.<br>
+            ✓ When time arrives, kitchen automatically switches back to OPEN without you touching anything!
+          </div>
+        </div>
+
+        <!-- Pause Reason -->
+        <div class="form-group" style="margin-bottom:0;">
+          <label style="font-size:0.85rem; font-weight:700; color:#1e293b; margin-bottom:4px; display:block;">Reason (Shown in log &amp; WhatsApp notice):</label>
+          <input type="text" id="pauseInputReason" class="form-input" value="Kitchen Rush (Heavy Orders)" placeholder="e.g. Kitchen Rush, Staff Break, Stock Refill" style="width:100%; padding:8px 12px;">
+        </div>
+      </div>
+
+      <div class="modal-footer" style="display:flex; justify-content:space-between; align-items:center;">
+        <button type="button" class="btn-cancel" onclick="closePauseSchedulerModal()">Cancel</button>
+        <div style="display:flex; gap:8px;">
+          <button type="button" id="btnModalResumeNow" class="btn-action-outline hidden" onclick="setStoreAction('resume'); closePauseSchedulerModal();">🟢 Open Kitchen Now</button>
+          <button type="button" class="btn-save-order" style="background:#ea580c; border-color:#ea580c;" onclick="applyPauseSchedule()">⏸️ Confirm &amp; Auto-Schedule</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= NOTIFICATION DRAWER ================= -->
+  <div id="notifDrawer" class="notif-drawer-backdrop hidden" onclick="closeNotifDrawer(event)">
+    <div class="notif-drawer-panel" onclick="event.stopPropagation()">
+      <div class="drawer-header">
+        <div class="drawer-title-row">
+          <h3>🔔 Operational Alerts &amp; Logs</h3>
+          <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+            <button class="btn-clear-notifs" onclick="clearAllNotifications()">Clear All</button>
+            <button type="button" class="btn-close-notif-drawer" onclick="closeNotifDrawer(event)" title="Close Notifications">✕</button>
+          </div>
+        </div>
+        <span class="drawer-subtitle">New orders, WhatsApp enquiries &amp; Borzo alerts</span>
+      </div>
+      <div class="drawer-body" id="notifListContainer"></div>
+    </div>
+  </div>
+
+  <!-- ================= SECURITY AUDIT & ADMIN/STAFF PIN MODAL ================= -->
+  <div id="securityAuditModal" class="modal-backdrop hidden" onclick="closeSecurityAuditModal()">
+    <div class="modal-dialog" style="max-width:700px;" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <h3>🛡️ Security, Admin / Staff PINs &amp; IP Audit Log</h3>
+          <span class="modal-subtitle">Separate Owner &amp; Staff PINs • Every login &amp; WhatsApp action is tracked by Role, IP &amp; Device</span>
+        </div>
+        <button class="btn-close-modal" onclick="closeSecurityAuditModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <!-- Admin PIN Card -->
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:14px; margin-bottom:12px;">
+          <h4 style="font-size:0.88rem; margin:0 0 8px 0; color:#0f172a;">👑 Admin (Owner) PIN — Full Sales &amp; Security Access</h4>
+          <form onsubmit="submitChangeOwnerPin(event)" style="display:flex; gap:8px; flex-wrap:wrap;">
+            <input type="password" id="currentPinInput" inputmode="numeric" maxlength="6" placeholder="Current Admin PIN" required style="flex:1; min-width:120px; padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px;" />
+            <input type="password" id="newPinInput" inputmode="numeric" maxlength="6" placeholder="New Admin PIN (4-6 digits)" required style="flex:1; min-width:140px; padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px;" />
+            <button type="submit" class="btn-action-primary" style="padding:8px 14px;">Update Admin PIN</button>
+          </form>
+        </div>
+
+        <!-- Staff PIN & Toggle Card -->
+        <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:14px; margin-bottom:16px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:8px; flex-wrap:wrap;">
+            <div>
+              <h4 style="font-size:0.88rem; margin:0; color:#1e3a8a;">👨‍🍳 Staff (Kitchen) PIN — Operations Only (Sales Hidden)</h4>
+              <span style="font-size:0.74rem; color:#475569;">Active Staff PIN: <strong id="currentStaffPinDisplay" style="color:#1d4ed8; font-family:monospace;">1234</strong> • Total sales &amp; revenue are 100% hidden</span>
+            </div>
+            <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-size:0.78rem; font-weight:800; color:#1e3a8a;">
+              <input type="checkbox" id="staffLoginEnabledToggle" checked />
+              <span>Staff Access Enabled</span>
+            </label>
+          </div>
+          <form onsubmit="submitStaffPinSettings(event)" style="display:flex; gap:8px; flex-wrap:wrap;">
+            <input type="text" id="newStaffPinInput" inputmode="numeric" maxlength="6" placeholder="New Staff PIN (4-6 digits, e.g. 1234)" style="flex:1; min-width:180px; padding:8px 10px; border:1px solid #93c5fd; border-radius:8px; background:#fff;" />
+            <button type="submit" class="btn-action-primary" style="padding:8px 14px; background:#1d4ed8;">Save Staff Access</button>
+          </form>
+        </div>
+
+        <h4 style="font-size:0.88rem; margin-bottom:8px; color:#0f172a;">🕵️ Recent Role, IP &amp; Activity Logs</h4>
+        <div id="auditLogsList" style="max-height:280px; overflow-y:auto; display:flex; flex-direction:column; gap:8px;">
+          <div style="color:#64748b; font-size:0.82rem;">Loading audit logs...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MOBILE APP-LIKE BOTTOM NAVIGATION DOCK ================= -->
+  <nav id="mobileBottomNav" class="mobile-bottom-nav">
+    <button class="mobile-nav-btn active tab-btn admin-only-el" data-tab="analytics" onclick="switchTab('analytics')">
+      <span class="mob-icon">📊</span>
+      <span class="mob-label">Overview</span>
+    </button>
+    <button class="mobile-nav-btn tab-btn" data-tab="orders" onclick="switchTab('orders')">
+      <span class="mob-icon-wrap">
+        <span class="mob-icon">📦</span>
+        <span id="badgeActiveOrdersBottom" class="mob-nav-badge">0</span>
+      </span>
+      <span class="mob-label">Orders</span>
+    </button>
+    <button class="mobile-nav-btn tab-btn" data-tab="chat" onclick="switchTab('chat')">
+      <span class="mob-icon-wrap">
+        <span class="mob-icon">💬</span>
+        <span id="badgeUnreadChatsBottom" class="mob-nav-badge unread">0</span>
+      </span>
+      <span class="mob-label">WhatsApp</span>
+    </button>
+    <button class="mobile-nav-btn tab-btn" data-tab="menu" onclick="switchTab('menu')">
+      <span class="mob-icon">🍲</span>
+      <span class="mob-label">Menu</span>
+    </button>
+    <button class="mobile-nav-btn" onclick="toggleAdminSidebar()" title="Open Full Menu">
+      <span class="mob-icon">☰</span>
+      <span class="mob-label">More</span>
+    </button>
+  </nav>
+
+  <!-- ================= MODAL 12: WHATSAPP META TEMPLATE BROADCAST (ADMIN ONLY) ================= -->
+  <div id="broadcastTemplateModal" class="modal-backdrop hidden">
+    <div class="modal-dialog" style="max-width:520px;">
+      <div class="modal-header">
+        <div>
+          <h3>📢 WhatsApp Campaign Broadcast (Meta Templates)</h3>
+          <span class="modal-subtitle">Safely reach customers outside the 24-hour window using approved Meta templates</span>
+        </div>
+        <button class="btn-close-modal" onclick="closeBroadcastTemplateModal()">✕</button>
+      </div>
+      <form onsubmit="submitBroadcastTemplate(event)" class="modal-body">
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>Approved Meta Template Name *</label>
+            <input type="text" id="bcTemplateName" required placeholder="e.g. gaavcurry_weekend_special" />
+          </div>
+          <div class="form-group">
+            <label>Language Code</label>
+            <input type="text" id="bcTemplateLang" value="en" placeholder="en or en_US" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Target Customer Segment</label>
+          <select id="bcSegmentSelect" onchange="document.getElementById('bcCustomPhonesWrap').classList.toggle('hidden', this.value !== 'CUSTOM')">
+            <option value="VIP">⭐ VIP &amp; Loyal Patrons (3+ Orders)</option>
+            <option value="REPEAT">🔁 Repeat Customers (2+ Orders)</option>
+            <option value="ORDERED">🍛 All Past Ordering Customers (1+ Orders)</option>
+            <option value="ALL">👥 Entire Directory (Orders + Enquiries)</option>
+            <option value="CUSTOM">📱 Custom Phone Numbers...</option>
+          </select>
+        </div>
+        <div id="bcCustomPhonesWrap" class="form-group hidden">
+          <label>Comma-Separated Mobile Numbers</label>
+          <textarea id="bcCustomPhones" rows="2" placeholder="9820098200, 9833628782"></textarea>
+        </div>
+        <div class="form-group">
+          <label>Body Variables ({{1}}, {{2}} — Optional, comma-separated; use {{name}} for customer name)</label>
+          <input type="text" id="bcBodyParams" placeholder="e.g. {{name}}, Fresh Surmai Thali ₹420" />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-cancel" onclick="closeBroadcastTemplateModal()">Cancel</button>
+          <button type="submit" id="btnSubmitBroadcast" class="btn-action-primary" style="background:#7c3aed;">🚀 Send Broadcast</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/app.js?v=20261202cashfree1"></script>
+</body>
+</html>

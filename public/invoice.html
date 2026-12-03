@@ -1,0 +1,1461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/png" href="/gaavcurry-icon.png" />
+  <title>Tax Invoice • Gaav Curry</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700;800&family=Rozha+One&family=Yatra+One&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --primary: #064e3b;
+      --primary-dark: #022c22;
+      --primary-light: #059669;
+      --primary-surface: #ecfdf5;
+      --accent-gold: #d97706;
+      --accent-gold-light: #fef3c7;
+      --accent-amber: #b45309;
+      --bg: #f1f5f9;
+      --card-bg: #ffffff;
+      --border: #e2e8f0;
+      --border-dark: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --text-light: #94a3b8;
+      --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+      --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.07), 0 2px 4px -2px rgba(0, 0, 0, 0.07);
+      --shadow-lg: 0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
+      --radius: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      background-image: 
+        radial-gradient(circle at 10% 20%, rgba(6, 78, 59, 0.04) 0%, transparent 25%),
+        radial-gradient(circle at 90% 80%, rgba(217, 119, 6, 0.04) 0%, transparent 25%);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 24px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Top Floating Action Header */
+    .top-controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      max-width: 680px;
+      margin-bottom: 18px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .top-brand-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #ffffff;
+      padding: 6px 14px;
+      border-radius: 30px;
+      border: 1px solid var(--border);
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--primary);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      border: none;
+    }
+
+    .btn-print {
+      background: var(--primary);
+      color: #ffffff;
+      box-shadow: 0 2px 4px rgba(6, 78, 59, 0.2);
+    }
+
+    .btn-print:hover {
+      background: var(--primary-dark);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 8px rgba(6, 78, 59, 0.3);
+    }
+
+    .btn-share {
+      background: #ffffff;
+      color: #334155;
+      border: 1px solid var(--border);
+    }
+
+    .btn-share:hover {
+      background: #f8fafc;
+      border-color: #cbd5e1;
+    }
+
+    .btn-support {
+      background: #25d366;
+      color: #ffffff;
+    }
+
+    .btn-support:hover {
+      background: #1eb956;
+      transform: translateY(-1px);
+    }
+
+    /* Main Invoice Card Wrapper */
+    .invoice-card {
+      width: 100%;
+      max-width: 680px;
+      background: var(--card-bg);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-lg);
+      border: 1px solid var(--border);
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Premium Header */
+    .invoice-header {
+      background: linear-gradient(135deg, #022c22 0%, #064e3b 50%, #065f46 100%);
+      color: #ffffff;
+      padding: 30px 28px 24px;
+      position: relative;
+      border-bottom: 3px solid var(--accent-gold);
+    }
+
+    .header-top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 18px;
+      gap: 16px;
+    }
+
+    .brand-identity {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-logo-card {
+      background: #ffffff;
+      padding: 8px 14px;
+      border-radius: 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);
+      border: 2px solid rgba(253, 230, 138, 0.7);
+      flex-shrink: 0;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .brand-logo-card img {
+      height: 68px;
+      width: auto;
+      max-width: 180px;
+      object-fit: contain;
+      display: block;
+    }
+
+    .brand-text h1 {
+      font-size: 1.55rem;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      text-transform: uppercase;
+      color: #ffffff;
+    }
+
+    .brand-marathi {
+      font-family: 'Rozha One', 'Yatra One', serif;
+      font-size: 0.95rem;
+      color: #fde68a;
+      letter-spacing: 0.02em;
+      margin-top: 2px;
+    }
+
+    .brand-tagline {
+      font-size: 0.76rem;
+      color: #a7f3d0;
+      font-weight: 600;
+      margin-top: 2px;
+    }
+
+    .invoice-meta-badge {
+      text-align: right;
+    }
+
+    .type-pill {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.15);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #ffffff;
+      font-size: 0.7rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 4px 10px;
+      border-radius: 20px;
+      margin-bottom: 6px;
+      backdrop-filter: blur(4px);
+    }
+
+    .invoice-id {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: #fde68a;
+      letter-spacing: 0.03em;
+    }
+
+    .invoice-time {
+      font-size: 0.74rem;
+      color: #a7f3d0;
+      margin-top: 2px;
+    }
+
+    .header-info-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.15);
+      font-size: 0.74rem;
+      color: #d1fae5;
+    }
+
+    .strip-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Order Progress Stepper */
+    .stepper-container {
+      background: #ffffff;
+      padding: 22px 28px 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .stepper-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .stepper-title {
+      font-size: 0.85rem;
+      font-weight: 800;
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .live-pulse {
+      width: 8px;
+      height: 8px;
+      background: #10b981;
+      border-radius: 50%;
+      box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+      animation: pulse-ring 1.8s infinite;
+    }
+
+    @keyframes pulse-ring {
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+      70% { box-shadow: 0 0 0 7px rgba(16, 185, 129, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+
+    .order-status-pill {
+      font-size: 0.74rem;
+      font-weight: 800;
+      padding: 4px 12px;
+      border-radius: 20px;
+      background: #ecfdf5;
+      color: #047857;
+      border: 1px solid #a7f3d0;
+    }
+
+    /* 5-Step Visual Bar */
+    .step-track {
+      display: flex;
+      justify-content: space-between;
+      position: relative;
+      margin: 10px 0 6px;
+    }
+
+    .step-track::before {
+      content: "";
+      position: absolute;
+      top: 14px;
+      left: 20px;
+      right: 20px;
+      height: 3px;
+      background: #e2e8f0;
+      z-index: 1;
+    }
+
+    .step-progress-fill {
+      position: absolute;
+      top: 14px;
+      left: 20px;
+      height: 3px;
+      background: linear-gradient(90deg, #10b981, #047857);
+      z-index: 2;
+      transition: width 0.4s ease;
+      width: 25%;
+    }
+
+    .step-node {
+      position: relative;
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 60px;
+    }
+
+    .step-icon-circle {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2px solid #cbd5e1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.78rem;
+      color: #94a3b8;
+      transition: all 0.3s ease;
+    }
+
+    .step-node.completed .step-icon-circle {
+      background: #10b981;
+      border-color: #10b981;
+      color: #ffffff;
+    }
+
+    .step-node.active .step-icon-circle {
+      background: #ffffff;
+      border-color: #064e3b;
+      color: #064e3b;
+      box-shadow: 0 0 0 4px rgba(6, 78, 59, 0.15);
+      font-weight: 900;
+    }
+
+    .step-label {
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: #64748b;
+      margin-top: 6px;
+      text-align: center;
+    }
+
+    .step-node.active .step-label {
+      color: #064e3b;
+      font-weight: 800;
+    }
+
+    .step-node.completed .step-label {
+      color: #047857;
+    }
+
+    /* Logistics & OTP Two-Tone Grid */
+    .logistics-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      padding: 20px 28px;
+      background: #f8fafc;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .card-box {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .card-box-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .card-label {
+      font-size: 0.7rem;
+      font-weight: 800;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    /* OTP Safe Box */
+    .otp-display-box {
+      background: linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%);
+      border: 1.5px dashed #10b981;
+      border-radius: 10px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 6px;
+    }
+
+    .otp-digits {
+      display: flex;
+      gap: 6px;
+    }
+
+    .digit-cell {
+      width: 28px;
+      height: 36px;
+      background: #ffffff;
+      border: 1px solid #a7f3d0;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: #064e3b;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.05);
+    }
+
+    .otp-hint {
+      font-size: 0.68rem;
+      color: #047857;
+      font-weight: 600;
+      line-height: 1.25;
+      max-width: 130px;
+      text-align: right;
+    }
+
+    /* Live Tracking Pill */
+    .btn-live-map {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #0284c7;
+      color: #ffffff;
+      font-size: 0.75rem;
+      font-weight: 800;
+      padding: 6px 12px;
+      border-radius: 8px;
+      text-decoration: none;
+      margin-top: 8px;
+      transition: background 0.2s;
+    }
+
+    .btn-live-map:hover {
+      background: #0369a1;
+    }
+
+    /* Customer Info Block */
+    .customer-info-box {
+      padding: 20px 28px;
+      background: #ffffff;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .customer-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .cust-heading {
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 4px;
+    }
+
+    .cust-name {
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    .cust-phone {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--primary-light);
+      margin-top: 1px;
+    }
+
+    .cust-address {
+      font-size: 0.84rem;
+      color: #334155;
+      line-height: 1.4;
+      margin-top: 2px;
+    }
+
+    .cust-landmark {
+      font-size: 0.76rem;
+      color: #64748b;
+      margin-top: 2px;
+    }
+
+    /* Itemized Table Section */
+    .invoice-table-section {
+      padding: 24px 28px 12px;
+      background: #ffffff;
+    }
+
+    .section-title {
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .bill-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      margin-bottom: 16px;
+      font-size: 0.85rem;
+    }
+
+    .bill-table thead th {
+      background: #f8fafc;
+      color: #475569;
+      font-weight: 800;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 10px 14px;
+      border-top: 1px solid var(--border);
+      border-bottom: 2px solid var(--border);
+      text-align: left;
+    }
+
+    .bill-table thead th.text-right {
+      text-align: right;
+    }
+
+    .bill-table tbody td {
+      padding: 12px 14px;
+      border-bottom: 1px solid #f1f5f9;
+      vertical-align: middle;
+      color: #1e293b;
+    }
+
+    .bill-table tbody tr:hover {
+      background: #fafafa;
+    }
+
+    .col-qty-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 800;
+      font-size: 0.88rem;
+      color: #0f172a;
+      background: #f1f5f9;
+      padding: 3px 8px;
+      border-radius: 6px;
+      display: inline-block;
+    }
+
+    .item-desc-cell {
+      line-height: 1.35;
+    }
+
+    .item-title {
+      font-weight: 800;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .item-marathi-text {
+      font-family: 'Rozha One', 'Yatra One', serif;
+      font-size: 0.78rem;
+      color: #64748b;
+      margin-top: 2px;
+    }
+
+    .food-icon {
+      width: 14px;
+      height: 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 3px;
+      border: 1.5px solid;
+      font-size: 8px;
+      flex-shrink: 0;
+    }
+
+    .food-icon.veg {
+      border-color: #16a34a;
+      color: #16a34a;
+    }
+
+    .food-icon.veg::after {
+      content: "●";
+      font-size: 10px;
+    }
+
+    .food-icon.nonveg {
+      border-color: #b91c1c;
+      color: #b91c1c;
+    }
+
+    .food-icon.nonveg::after {
+      content: "▲";
+      font-size: 8px;
+    }
+
+    .free-addon-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.68rem;
+      font-weight: 800;
+      background: #fef3c7;
+      color: #b45309;
+      padding: 2px 7px;
+      border-radius: 4px;
+      margin-top: 4px;
+      border: 1px solid #fde68a;
+    }
+
+    .thali-sharing-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.68rem;
+      font-weight: 800;
+      background: #ecfdf5;
+      color: #047857;
+      padding: 2px 7px;
+      border-radius: 4px;
+      margin-top: 4px;
+      border: 1px solid #a7f3d0;
+    }
+
+    .col-price {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      color: #475569;
+      text-align: right;
+    }
+
+    .col-total {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: #0f172a;
+      text-align: right;
+    }
+
+    /* Billing Breakdown & Verified Stamp */
+    .financials-section {
+      padding: 0 28px 24px;
+      background: #ffffff;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    /* Official Rubber Stamp */
+    .stamp-container {
+      border: 2px dashed #a7f3d0;
+      border-radius: 14px;
+      padding: 16px;
+      background: linear-gradient(135deg, #f0fdf4 0%, #ffffff 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      position: relative;
+    }
+
+    .verified-badge-stamp {
+      width: 76px;
+      height: 76px;
+      border: 2.5px solid #059669;
+      border-radius: 50%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #059669;
+      transform: rotate(-8deg);
+      box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.15);
+      margin-bottom: 10px;
+    }
+
+    .stamp-inner-text {
+      font-size: 0.58rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      line-height: 1.1;
+    }
+
+    .stamp-check {
+      font-size: 1.1rem;
+      margin: 1px 0;
+    }
+
+    .stamp-status-title {
+      font-size: 0.88rem;
+      font-weight: 900;
+      color: #065f46;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .stamp-status-sub {
+      font-size: 0.72rem;
+      color: #047857;
+      font-family: 'JetBrains Mono', monospace;
+      margin-top: 3px;
+    }
+
+    /* QR Code & Verification info */
+    .qr-verify-box {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-top: 10px;
+      border-top: 1px solid #bbf7d0;
+      width: 100%;
+    }
+
+    .qr-img {
+      width: 44px;
+      height: 44px;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      padding: 2px;
+    }
+
+    .qr-text {
+      font-size: 0.65rem;
+      color: #047857;
+      text-align: left;
+      line-height: 1.25;
+    }
+
+    /* Totals Breakdown */
+    .totals-card {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+    }
+
+    .calc-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+      color: #475569;
+      margin-bottom: 7px;
+    }
+
+    .calc-row strong {
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    .pill-free {
+      background: #dcfce7;
+      color: #15803d;
+      font-weight: 800;
+      font-size: 0.68rem;
+      padding: 2px 7px;
+      border-radius: 4px;
+      border: 1px solid #bbf7d0;
+    }
+
+    .gst-highlight-row {
+      color: #0369a1;
+      font-weight: 600;
+      background: #f0f9ff;
+      padding: 4px 8px;
+      border-radius: 6px;
+      margin: 4px -8px;
+    }
+
+    .calc-row.grand-total-row {
+      border-top: 2px solid #cbd5e1;
+      margin-top: 10px;
+      padding-top: 10px;
+      font-size: 1.05rem;
+      color: #064e3b;
+    }
+
+    .calc-row.grand-total-row strong {
+      font-size: 1.4rem;
+      font-weight: 900;
+      color: #064e3b;
+    }
+
+    /* Bottom Trust & Footer */
+    .invoice-footer {
+      background: #f8fafc;
+      border-top: 1px dashed var(--border-dark);
+      padding: 20px 28px;
+      text-align: center;
+      position: relative;
+    }
+
+    .footer-guarantee {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.74rem;
+      font-weight: 800;
+      color: #065f46;
+      background: #ecfdf5;
+      padding: 4px 14px;
+      border-radius: 20px;
+      border: 1px solid #a7f3d0;
+      margin-bottom: 8px;
+    }
+
+    .footer-legal {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    .footer-disclaimer {
+      font-size: 0.64rem;
+      color: var(--text-light);
+      margin-top: 6px;
+    }
+
+    /* Print Formatting (Clean High-Resolution PDF) */
+    @media print {
+      body {
+        background: #ffffff;
+        padding: 0;
+      }
+      .top-controls,
+      .btn-live-map,
+      .qr-verify-box {
+        display: none !important;
+      }
+      .invoice-card {
+        box-shadow: none !important;
+        border: none !important;
+        max-width: 100% !important;
+        border-radius: 0 !important;
+      }
+      .invoice-header {
+        background: #064e3b !important;
+        color: #ffffff !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .brand-logo-card {
+        background: #ffffff !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .stepper-container {
+        display: none !important;
+      }
+    }
+
+    /* Responsive Mobile Polish */
+    @media (max-width: 600px) {
+      body {
+        padding: 12px 8px;
+      }
+      .invoice-header {
+        padding: 22px 18px;
+      }
+      .header-top-row {
+        flex-direction: column;
+        gap: 12px;
+      }
+      .invoice-meta-badge {
+        text-align: left;
+      }
+      .logistics-bar {
+        grid-template-columns: 1fr;
+        padding: 16px 18px;
+      }
+      .customer-grid {
+        grid-template-columns: 1fr;
+      }
+      .customer-info-box {
+        padding: 16px 18px;
+      }
+      .invoice-table-section {
+        padding: 18px 14px 8px;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+      }
+      .bill-table th,
+      .bill-table td {
+        padding: 8px 4px;
+        font-size: 0.74rem;
+      }
+      .top-controls .btn-group {
+        width: 100%;
+        flex-wrap: wrap;
+      }
+      .top-controls .btn-group .btn {
+        flex: 1 1 auto;
+        justify-content: center;
+      }
+      .financials-section {
+        grid-template-columns: 1fr;
+        padding: 0 18px 20px;
+      }
+      .stepper-container {
+        padding: 16px 18px;
+      }
+      .step-track {
+        overflow-x: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Floating Controls -->
+  <div class="top-controls">
+    <div class="top-brand-pill">
+      <img src="/gaavcurry-logo.png" alt="Gaav Curry" style="height:24px; width:auto; object-fit:contain;" />
+      <span>Official Tax Invoice • Gaav Curry Chandivali</span>
+    </div>
+    <div class="btn-group">
+      <button class="btn btn-print" onclick="window.print()">
+        <span>📥</span> Download PDF / Print
+      </button>
+      <button class="btn btn-share" onclick="copyInvoiceLink()">
+        <span>🔗</span> Copy Link
+      </button>
+      <a id="btnWhatsAppDesk" href="https://wa.me/919833628782" target="_blank" class="btn btn-support">
+        <span>💬</span> Kitchen Desk
+      </a>
+    </div>
+  </div>
+
+  <!-- Main Invoice Card -->
+  <div class="invoice-card" id="invoiceCard">
+    <!-- 1. Header -->
+    <div class="invoice-header">
+      <div class="header-top-row">
+        <div class="brand-identity">
+          <div class="brand-logo-card">
+            <img src="/gaavcurry-logo.png" alt="Gaav Curry • Chav Maharashtrachi" />
+          </div>
+          <div class="brand-text">
+            <h1>GAAV CURRY</h1>
+            <div class="brand-marathi">गाव करी • चव महाराष्ट्राची</div>
+            <div class="brand-tagline">Gavran chav, ghar sarkha! • Authentic Malvan &amp; Kolhapur Flavours</div>
+          </div>
+        </div>
+        <div class="invoice-meta-badge">
+          <div class="type-pill">Official Tax Invoice</div>
+          <div class="invoice-id" id="displayInvoiceId">#GC-1045</div>
+          <div class="invoice-time" id="displayInvoiceTime">Loading date &amp; slot...</div>
+        </div>
+      </div>
+
+      <div class="header-info-strip">
+        <div class="strip-item">📍 Shop 4, Nahar Amrit Shakti, Chandivali, Powai, Mumbai - 400072</div>
+        <div class="strip-item">🛡️ FSSAI Lic: <strong>21523068001243</strong></div>
+        <div class="strip-item" id="headerGstin">🏛️ GSTIN: <strong>27AABCG4821M1Z5</strong></div>
+      </div>
+    </div>
+
+    <!-- 2. Visual Order Progress Stepper -->
+    <div class="stepper-container">
+      <div class="stepper-header">
+        <div class="stepper-title">
+          <span class="live-pulse"></span>
+          <span>Live Order Tracking</span>
+        </div>
+        <div class="order-status-pill" id="displayStatusBadge">Order Received</div>
+      </div>
+
+      <div class="step-track">
+        <div class="step-progress-fill" id="stepperFill"></div>
+        <div class="step-node completed" id="step1">
+          <div class="step-icon-circle">✓</div>
+          <div class="step-label">Received</div>
+        </div>
+        <div class="step-node" id="step2">
+          <div class="step-icon-circle">👨‍🍳</div>
+          <div class="step-label">Cooking</div>
+        </div>
+        <div class="step-node" id="step3">
+          <div class="step-icon-circle">📦</div>
+          <div class="step-label">Packed</div>
+        </div>
+        <div class="step-node" id="step4">
+          <div class="step-icon-circle">🛵</div>
+          <div class="step-label">On Way</div>
+        </div>
+        <div class="step-node" id="step5">
+          <div class="step-icon-circle">🎉</div>
+          <div class="step-label">Delivered</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Logistics, Borzo Fleet & Doorstep OTP -->
+    <div class="logistics-bar">
+      <!-- Fleet Logistics -->
+      <div class="card-box">
+        <div class="card-box-header">
+          <span class="card-label">🛵 Hyperlocal Fleet Delivery</span>
+          <span style="font-size:0.7rem; font-weight:800; color:#0284c7; background:#e0f2fe; padding:2px 8px; border-radius:12px;">Borzo Express</span>
+        </div>
+        <p style="font-size:0.86rem; font-weight:800; color:#0f172a;" id="displayRiderName">Borzo Motorbike Courier Fleet</p>
+        <p style="font-size:0.78rem; color:#64748b;" id="displaySlotTime">Delivery Slot: Now (35–45 mins)</p>
+        <a id="btnLiveMapTracker" href="#" target="_blank" class="btn-live-map" style="display:none;">
+          📍 Open Live GPS Map Tracker ↗
+        </a>
+      </div>
+
+      <!-- Doorstep Safe OTP (Shown ONLY when Borzo officially provides an OTP) -->
+      <div class="card-box" id="doorstepOtpCard" style="display:none;">
+        <div class="card-box-header">
+          <span class="card-label">🔒 Borzo Delivery OTP</span>
+          <span style="font-size:0.65rem; color:#059669; font-weight:800;">BORZO VERIFIED</span>
+        </div>
+        <div class="otp-display-box">
+          <div class="otp-digits" id="otpBoxContainer">
+            <div class="digit-cell">-</div>
+            <div class="digit-cell">-</div>
+            <div class="digit-cell">-</div>
+            <div class="digit-cell">-</div>
+          </div>
+          <div class="otp-hint">Share with rider only after food is delivered.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. Customer & Billed Address -->
+    <div class="customer-info-box">
+      <div class="customer-grid">
+        <div>
+          <div class="cust-heading">Billed &amp; Delivered To</div>
+          <div class="cust-name" id="displayCustomerName">Customer Name</div>
+          <div class="cust-phone" id="displayCustomerPhone">📞 +91 98765 43210</div>
+        </div>
+        <div>
+          <div class="cust-heading">Dropoff Location &amp; Landmark</div>
+          <div class="cust-address" id="displayCustomerAddress">Flat 302, Nahar Amrit Shakti, Chandivali, Mumbai</div>
+          <div class="cust-landmark" id="displayCustomerLandmark">Near Chandivali Studio • 1.4 km from Kitchen</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5. Itemized Bill Table -->
+    <div class="invoice-table-section">
+      <div class="section-title">
+        <span>Dish Description &amp; Portions</span>
+        <span>SAC Code: 996331</span>
+      </div>
+
+      <table class="bill-table">
+        <thead>
+          <tr>
+            <th style="width:12%;">QTY</th>
+            <th style="width:56%;">ITEM DESCRIPTION</th>
+            <th style="width:16%; text-align:right;">RATE</th>
+            <th style="width:16%; text-align:right;">AMOUNT</th>
+          </tr>
+        </thead>
+        <tbody id="invoiceTableBody">
+          <tr>
+            <td colspan="4" style="text-align:center; padding:24px; color:#64748b;">Loading authentic gavran dishes...</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 6. Billing Calculations & Stamp -->
+    <div class="financials-section">
+      <!-- Rubber Stamp & Verification -->
+      <div class="stamp-container">
+        <div class="verified-badge-stamp" id="rubberStampBorder">
+          <div class="stamp-inner-text">GAAV CURRY</div>
+          <div class="stamp-check">★</div>
+          <div class="stamp-inner-text">VERIFIED</div>
+        </div>
+        <div class="stamp-status-title" id="displayPaymentTitle">✅ PAID ONLINE</div>
+        <div class="stamp-status-sub" id="displayPaymentSub">Razorpay UPI • Transaction ID Confirmed</div>
+
+        <div class="qr-verify-box">
+          <div class="qr-img" id="invoiceQrCode" style="display:flex;align-items:center;justify-content:center;overflow:hidden;"></div>
+          <div class="qr-text">
+            <strong>Scan to Verify</strong><br />
+            100% Authentic Computer-Generated GST Tax Bill.
+          </div>
+        </div>
+      </div>
+
+      <!-- Financial Totals -->
+      <div class="totals-card">
+        <div class="calc-row">
+          <span>Items Subtotal:</span>
+          <strong id="displaySubtotalVal">₹0</strong>
+        </div>
+        <div class="calc-row" id="rowThaliExtra" style="display:none; color:#047857;">
+          <span id="labelThaliExtra">Thali Sharing Extra:</span>
+          <strong id="valThaliExtra">+₹0</strong>
+        </div>
+        <div class="calc-row" id="rowPackaging">
+          <span>Tamper-proof Packaging:</span>
+          <strong id="displayPackagingVal">₹20</strong>
+        </div>
+        <div class="calc-row" id="rowDeliveryFee">
+          <span>Borzo Express Courier:</span>
+          <strong id="displayDeliveryVal">₹35</strong>
+        </div>
+        <div class="calc-row gst-highlight-row" id="rowGstTax" style="display:none;">
+          <span id="displayGstRateLabel">GST (5% Food Service):</span>
+          <strong id="displayGstVal">₹0</strong>
+        </div>
+        <div class="calc-row grand-total-row">
+          <span><strong>Grand Total:</strong></span>
+          <strong id="displayGrandTotalVal">₹0</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- 7. Footer -->
+    <div class="invoice-footer">
+      <div class="footer-guarantee">🌾 100% Traditional Gavran Recipe • Handcrafted Fresh</div>
+      <div class="footer-legal">
+        <strong>PARAMPARA FOODS</strong> (Gaav Curry • Chav Maharashtrachi)<br />
+        Authentic Malvan, Kolhapur &amp; Gavran Kitchen • Chandivali, Powai, Mumbai - 400072<br />
+        Support: <strong id="footerSupportPhone">+91 9833628782</strong> &bull; Email: <strong>gaavcurry2013@gmail.com</strong>
+      </div>
+      <div class="footer-disclaimer">
+        Computer-generated electronic tax invoice. Conforms to Section 31 of CGST/SGST Act. No physical signature required.
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Extract Order ID from path /invoice/:orderId
+    const pathSegments = window.location.pathname.split("/").filter(Boolean);
+    const orderId = pathSegments[pathSegments.length - 1] || "GC-1045";
+
+    async function loadInvoiceData() {
+      try {
+        const querySuffix = window.location.search || "";
+        const res = await fetch(`/api/invoices/${encodeURIComponent(orderId)}${querySuffix}`);
+        const data = await res.json();
+        const invoiceOrder = data.invoice || data.order;
+        if (!res.ok || !data.ok || !invoiceOrder) {
+          document.getElementById("invoiceTableBody").innerHTML = `
+            <tr><td colspan="4" style="text-align:center; padding:32px; color:#ef4444; font-weight:700;">Order #${escapeHtml(orderId)} not found in database.</td></tr>
+          `;
+          return;
+        }
+
+        renderInvoice(invoiceOrder);
+      } catch (err) {
+        console.error("Failed to fetch invoice:", err);
+      }
+    }
+
+    function renderInvoice(order) {
+      document.title = `Tax Invoice #${order.orderId} • Gaav Curry`;
+      document.getElementById("displayInvoiceId").textContent = `#${order.orderId}`;
+      document.getElementById("displayInvoiceTime").textContent = `${formatDateTime(order.createdAt)} • ${order.deliverySlot || "Now"}`;
+
+      // Set Local Server-Generated SVG QR Code (zero external API dependency)
+      const qrEl = document.getElementById("invoiceQrCode");
+      if (qrEl && order.qrSvg) {
+        qrEl.innerHTML = order.qrSvg;
+        const svg = qrEl.querySelector("svg");
+        if (svg) {
+          svg.style.width = "100%";
+          svg.style.height = "100%";
+          svg.style.display = "block";
+        }
+      }
+
+      // Dynamic Owner Phone from DB Config
+      const rawOwnerPhone = order.restaurant?.phone || "+91 98336 28782";
+      const cleanWaDigits = rawOwnerPhone.replace(/\D/g, "");
+      const waPhone = cleanWaDigits.length === 10 ? `91${cleanWaDigits}` : cleanWaDigits;
+      document.getElementById("btnWhatsAppDesk").href = `https://wa.me/${waPhone}?text=Hi%20Gaav%20Curry%2C%20I%20have%20a%20query%20about%20Order%20%23${order.orderId}`;
+      const footerPhoneEl = document.getElementById("footerSupportPhone");
+      if (footerPhoneEl) footerPhoneEl.textContent = rawOwnerPhone;
+
+      // GSTIN Header
+      const gstinEl = document.getElementById("headerGstin");
+      if (order.gstEnabled && order.gstNumber) {
+        gstinEl.innerHTML = `🏛️ GSTIN: <strong>${escapeHtml(order.gstNumber)}</strong>`;
+      } else {
+        gstinEl.innerHTML = `🏛️ GST: <strong>Exempt / Composite</strong>`;
+      }
+
+      // 1. Stepper and Status
+      updateStepper(order.status);
+
+      // 2. Official Borzo OTP (shown ONLY if Borzo API provided one)
+      const officialOtp = order.partner?.borzoOtp || "";
+      const otpCardEl = document.getElementById("doorstepOtpCard");
+      const logBarEl = document.querySelector(".logistics-bar");
+      if (officialOtp && otpCardEl) {
+        otpCardEl.style.display = "block";
+        renderOtp(officialOtp);
+      } else if (logBarEl) {
+        logBarEl.style.gridTemplateColumns = "1fr";
+      }
+
+      // 3. Logistics & Rider
+      const riderNameEl = document.getElementById("displayRiderName");
+      const slotTimeEl = document.getElementById("displaySlotTime");
+      const liveMapBtn = document.getElementById("btnLiveMapTracker");
+
+      riderNameEl.textContent = `${order.partner?.name || "Borzo Motorbike Express"} (${order.partner?.bike || "2-Wheeler"})`;
+      slotTimeEl.textContent = `Delivery Slot: ${order.deliverySlot || "Now (35–45 mins)"}`;
+
+      if (order.partner?.trackingUrl) {
+        liveMapBtn.href = order.partner.trackingUrl;
+        liveMapBtn.style.display = "inline-flex";
+      }
+
+      // 4. Customer Info
+      document.getElementById("displayCustomerName").textContent = order.customer?.name || "Guest Customer";
+      document.getElementById("displayCustomerPhone").textContent = `📞 ${order.customer?.phone || ""}`;
+      document.getElementById("displayCustomerAddress").textContent = order.customer?.address || "Chandivali, Mumbai";
+      document.getElementById("displayCustomerLandmark").textContent = `${order.customer?.landmark ? order.customer.landmark + " • " : ""}${order.customer?.areaName || "Chandivali Kitchen Base"}`;
+
+      // 5. Items Table
+      const tableBody = document.getElementById("invoiceTableBody");
+      const items = order.items || [];
+      if (items.length === 0) {
+        tableBody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:16px;">No items in order.</td></tr>`;
+      } else {
+        tableBody.innerHTML = items.map((item) => {
+          const isVeg = item.isVeg !== false;
+          const iconHtml = isVeg 
+            ? '<span class="food-icon veg" title="Vegetarian"></span>' 
+            : '<span class="food-icon nonveg" title="Non-Vegetarian"></span>';
+          const lineTotal = item.lineTotal || (item.price * item.qty);
+
+          return `
+            <tr>
+              <td><span class="col-qty-badge">${item.qty}x</span></td>
+              <td class="item-desc-cell">
+                <div class="item-title">${iconHtml} <span>${escapeHtml(item.name)}</span></div>
+                ${item.marathi ? `<div class="item-marathi-text">${escapeHtml(item.marathi)}</div>` : ""}
+                ${item.isFreeAddon ? `<div class="free-addon-pill">🎁 1st Month Thali Launch Gift • FREE</div>` : ""}
+              </td>
+              <td class="col-price">₹${item.price}</td>
+              <td class="col-total">₹${lineTotal}</td>
+            </tr>
+          `;
+        }).join("");
+      }
+
+      // 6. Totals Breakdown
+      document.getElementById("displaySubtotalVal").textContent = `₹${order.subtotal || 0}`;
+
+      // Thali Sharing Extra
+      if (order.thaliSharing && order.thaliSharing !== "NONE") {
+        const extraRow = document.getElementById("rowThaliExtra");
+        extraRow.style.display = "flex";
+        const extraAmt = order.thaliSharing === "VEG_SHARING" ? 100 : 150;
+        document.getElementById("labelThaliExtra").textContent = `${order.thaliSharing === "VEG_SHARING" ? "Veg" : "Non-Veg/Fish"} Thali Sharing Extra:`;
+        document.getElementById("valThaliExtra").textContent = `+₹${extraAmt}`;
+      }
+
+      // Packaging
+      const packEl = document.getElementById("displayPackagingVal");
+      if (order.packingCharge && order.packingCharge > 0) {
+        packEl.textContent = `₹${order.packingCharge}`;
+      } else {
+        packEl.innerHTML = `<span class="pill-free">FREE / WAIVED (₹0)</span>`;
+      }
+
+      // Delivery
+      const delEl = document.getElementById("displayDeliveryVal");
+      if (order.deliveryCharge === 0 || order.isFreeDelivery) {
+        delEl.innerHTML = `<span class="pill-free">FREE DELIVERY (₹0)</span>`;
+      } else {
+        delEl.textContent = `₹${order.deliveryCharge}`;
+      }
+
+      // GST Tax
+      const gstRow = document.getElementById("rowGstTax");
+      if (order.gstEnabled && order.gstAmount > 0) {
+        gstRow.style.display = "flex";
+        document.getElementById("displayGstRateLabel").textContent = `GST (${order.gstRate || 5}% ${order.gstType === "INCLUSIVE" ? "included" : "added"} • SAC 996331):`;
+        document.getElementById("displayGstVal").textContent = `₹${order.gstAmount}`;
+      } else {
+        gstRow.style.display = "none";
+      }
+
+      document.getElementById("displayGrandTotalVal").textContent = `₹${order.total || 0}`;
+
+      // 7. Payment Stamp
+      const stampBorder = document.getElementById("rubberStampBorder");
+      const paymentTitle = document.getElementById("displayPaymentTitle");
+      const paymentSub = document.getElementById("displayPaymentSub");
+
+      const isCOD = order.payment?.method === "COD";
+      if (isCOD) {
+        stampBorder.style.borderColor = "#d97706";
+        stampBorder.style.color = "#d97706";
+        paymentTitle.textContent = "💵 CASH ON DELIVERY";
+        paymentTitle.style.color = "#b45309";
+        paymentSub.textContent = `Pay ₹${order.total} in cash to delivery rider at doorstep`;
+        paymentSub.style.color = "#b45309";
+      } else {
+        stampBorder.style.borderColor = "#059669";
+        stampBorder.style.color = "#059669";
+        paymentTitle.textContent = "✅ PAID VIA RAZORPAY UPI";
+        paymentTitle.style.color = "#065f46";
+        paymentSub.textContent = `Ref: ${order.payment?.razorpayPaymentId || "pay_GaaV_verified"} • 100% Tax Settled`;
+        paymentSub.style.color = "#047857";
+      }
+    }
+
+    function updateStepper(status) {
+      const badge = document.getElementById("displayStatusBadge");
+      const fill = document.getElementById("stepperFill");
+      const s1 = document.getElementById("step1");
+      const s2 = document.getElementById("step2");
+      const s3 = document.getElementById("step3");
+      const s4 = document.getElementById("step4");
+      const s5 = document.getElementById("step5");
+
+      [s1, s2, s3, s4, s5].forEach(s => s.className = "step-node");
+
+      badge.textContent = status || "Order Received";
+
+      if (status === "Delivered") {
+        fill.style.width = "100%";
+        [s1, s2, s3, s4, s5].forEach(s => s.classList.add("completed"));
+        s5.classList.add("active");
+        badge.style.background = "#dcfce7";
+        badge.style.color = "#15803d";
+      } else if (status === "Partner Picked Up" || status === "Out for Delivery") {
+        fill.style.width = "75%";
+        [s1, s2, s3].forEach(s => s.classList.add("completed"));
+        s4.classList.add("active");
+        badge.style.background = "#e0f2fe";
+        badge.style.color = "#0369a1";
+      } else if (status === "Preparing") {
+        fill.style.width = "35%";
+        s1.classList.add("completed");
+        s2.classList.add("active");
+        badge.style.background = "#fef3c7";
+        badge.style.color = "#b45309";
+      } else {
+        // Order Received
+        fill.style.width = "10%";
+        s1.classList.add("active");
+        badge.style.background = "#ecfdf5";
+        badge.style.color = "#047857";
+      }
+    }
+
+    function renderOtp(otpStr) {
+      const container = document.getElementById("otpBoxContainer");
+      const digits = String(otpStr).split("");
+      container.innerHTML = digits.map(d => `<div class="digit-cell">${d}</div>`).join("");
+    }
+
+    function copyInvoiceLink() {
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(window.location.href);
+        alert("✅ Official Tax Invoice link copied to clipboard!");
+      } else {
+        prompt("Copy invoice link:", window.location.href);
+      }
+    }
+
+    function formatDateTime(iso) {
+      if (!iso) return "Today";
+      try {
+        const d = new Date(iso);
+        return d.toLocaleDateString("en-IN", {
+          day: "numeric",
+          month: "short",
+          year: "numeric"
+        }) + " at " + d.toLocaleTimeString("en-IN", {
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: true
+        });
+      } catch (e) {
+        return iso;
+      }
+    }
+
+    function escapeHtml(str) {
+      if (!str) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    // Auto load on open
+    loadInvoiceData();
+  </script>
+</body>
+</html>

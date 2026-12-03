@@ -1,0 +1,40 @@
+# Dependencies
+node_modules/
+package-lock.json
+
+# Environment variables & secrets
+.env
+
+# Binary tools & logs
+cloudflared.exe
+*.log
+scratch/
+.system_generated/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Local SQLite WAL & backup files
+data/*.sqlite
+data/*.sqlite-wal
+data/*.sqlite-shm
+data/*.pre_sqlite_backup
+data/backups/
+*.tar.gz
+
+# Hostinger SSH & local test scripts (contain server credentials)
+scripts/check*.js
+scripts/inspectDomains.js
+scripts/setup*.js
+scripts/test*.js
+scripts/uploadToHostinger.js
+scripts/verifyLiveHostinger.js
+
+# Android Gradle build artifacts
+android/.gradle/
+android/build/
+android/app/build/
+android/capacitor-cordova-android-plugins/build/
+android/local.properties
+android/gradle/wrapper/*.zip

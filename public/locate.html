@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Gaav Curry • Pin Your Delivery Location (40 km Map)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .app-shell {
+      width: 100%;
+      max-width: 540px;
+      background: #ffffff;
+      min-height: 100vh;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+      display: flex;
+      flex-direction: column;
+    }
+    .wa-header {
+      background: linear-gradient(135deg, #064e3b 0%, #047857 100%);
+      color: #ffffff;
+      padding: 16px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .wa-brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+    .wa-logo {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: #10b981;
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+    .wa-brand h1 {
+      font-size: 1.02rem;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+    .wa-brand p {
+      font-size: 0.74rem;
+      color: #a7f3d0;
+      margin-top: 2px;
+    }
+    .radius-pill {
+      background: rgba(255,255,255,0.16);
+      border: 1px solid rgba(255,255,255,0.3);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .cart-strip {
+      background: #ecfdf5;
+      border-bottom: 1px solid #a7f3d0;
+      padding: 9px 16px;
+      font-size: 0.78rem;
+      color: #065f46;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .controls-section {
+      padding: 14px 16px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .btn-gps {
+      width: 100%;
+      background: #059669;
+      color: #ffffff;
+      border: none;
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-size: 0.88rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 3px 10px rgba(5, 150, 105, 0.25);
+      transition: background 0.15s;
+    }
+    .btn-gps:hover { background: #047857; }
+    .search-row {
+      display: flex;
+      gap: 6px;
+    }
+    .search-row input {
+      flex: 1;
+      padding: 10px 12px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 9px;
+      font-size: 0.84rem;
+      font-family: inherit;
+      outline: none;
+    }
+    .search-row input:focus { border-color: #0284c7; }
+    .btn-search {
+      background: #0284c7;
+      color: #ffffff;
+      border: none;
+      border-radius: 9px;
+      padding: 0 14px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .map-wrapper {
+      position: relative;
+      width: 100%;
+      height: 300px;
+      border-top: 1px solid #cbd5e1;
+      border-bottom: 1px solid #cbd5e1;
+      background: #e2e8f0;
+    }
+    #customerMap {
+      width: 100%;
+      height: 100%;
+    }
+    .map-hint-bar {
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 0.73rem;
+      padding: 6px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .details-section {
+      padding: 14px 16px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      flex: 1;
+    }
+    .verdict-card {
+      border-radius: 12px;
+      padding: 13px 14px;
+      border: 2px solid #4ade80;
+      background: #f0fdf4;
+      transition: all 0.2s;
+    }
+    .verdict-card.ineligible {
+      border-color: #f87171;
+      background: #fef2f2;
+    }
+    .verdict-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .verdict-title {
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: #15803d;
+    }
+    .verdict-card.ineligible .verdict-title {
+      color: #b91c1c;
+    }
+    .distance-badge {
+      font-size: 0.74rem;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: #16a34a;
+      color: #ffffff;
+      white-space: nowrap;
+    }
+    .verdict-card.ineligible .distance-badge {
+      background: #dc2626;
+    }
+    .progress-track {
+      width: 100%;
+      height: 7px;
+      background: rgba(15, 23, 42, 0.1);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+    .progress-fill {
+      height: 100%;
+      background: #16a34a;
+      border-radius: 999px;
+      transition: width 0.25s;
+    }
+    .verdict-card.ineligible .progress-fill {
+      background: #dc2626;
+    }
+    .verdict-meta {
+      font-size: 0.8rem;
+      color: #1e293b;
+      line-height: 1.45;
+    }
+    .form-field label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #334155;
+      margin-bottom: 4px;
+    }
+    .form-field input, .form-field select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 9px;
+      font-size: 0.85rem;
+      font-family: inherit;
+      outline: none;
+    }
+    .form-field input:focus, .form-field select:focus {
+      border-color: #059669;
+    }
+    .btn-confirm-wa {
+      width: 100%;
+      background: #16a34a;
+      color: #ffffff;
+      border: none;
+      border-radius: 12px;
+      padding: 14px 16px;
+      font-size: 0.96rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 4px 14px rgba(22, 163, 74, 0.35);
+      transition: all 0.15s;
+      margin-top: 4px;
+    }
+    .btn-confirm-wa:hover:not(:disabled) {
+      background: #15803d;
+    }
+    .btn-confirm-wa:disabled {
+      background: #94a3b8;
+      box-shadow: none;
+      cursor: not-allowed;
+      opacity: 0.75;
+    }
+    .success-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.75);
+      z-index: 9999;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .success-modal {
+      background: #ffffff;
+      border-radius: 16px;
+      max-width: 420px;
+      width: 100%;
+      padding: 24px 20px;
+      text-align: center;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="wa-header">
+      <div class="wa-brand">
+        <div class="wa-logo">🍛</div>
+        <div>
+          <h1>Gaav Curry • Delivery Map</h1>
+          <p>Drop your pin • Eligible within 40 km of Chandivali</p>
+        </div>
+      </div>
+      <span class="radius-pill">🛵 Max 40 km</span>
+    </header>
+
+    <!-- Active WhatsApp Cart Info Strip -->
+    <div class="cart-strip" id="waCartStrip">
+      <span id="waCustomerBadge">📲 WhatsApp Order Location Picker</span>
+      <strong id="waCartSummaryBadge">Checking cart...</strong>
+    </div>
+
+    <!-- GPS & Search Controls -->
+    <div class="controls-section">
+      <button type="button" class="btn-gps" onclick="detectCustomerLiveGps()">
+        📍 Use My Current GPS Location
+      </button>
+      <div class="search-row">
+        <input
+          type="text"
+          id="mapSearchInput"
+          placeholder="Search area, building, pincode or paste Google Maps link..."
+          onkeydown="if(event.key==='Enter'){event.preventDefault();searchLocationOnMap();}"
+        />
+        <button type="button" class="btn-search" onclick="searchLocationOnMap()">🔍 Check</button>
+      </div>
+    </div>
+
+    <!-- Interactive Map with 40 km Circle -->
+    <div class="map-wrapper">
+      <div id="customerMap"></div>
+    </div>
+    <div class="map-hint-bar">
+      <span>👆 Tap anywhere on map or drag pin (Green circle = 40 km zone)</span>
+      <span id="liveCoordsText" style="color:#38bdf8; font-family:monospace;">19.1176, 72.9060</span>
+    </div>
+
+    <!-- Verdict & Address Confirmation Form -->
+    <div class="details-section">
+      <!-- 40 km Eligibility Verdict Box -->
+      <div id="verdictCard" class="verdict-card">
+        <div class="verdict-header">
+          <span class="verdict-title" id="verdictTitle">✅ ELIGIBLE FOR DELIVERY (Within 40 km)</span>
+          <span class="distance-badge" id="verdictDistanceBadge">2.5 km / 40 km</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="verdictProgressFill" style="width: 6%;"></div>
+        </div>
+        <div class="verdict-meta" id="verdictMeta">
+          📍 <strong>Detected Area:</strong> Powai (2.5 km from Chandivali Kitchen)<br/>
+          🛵 <strong>Borzo Delivery Fee:</strong> ₹35 (Free on orders ≥ ₹499 within 6 km)
+        </div>
+      </div>
+
+      <!-- Customer Phone (Auto-filled from WhatsApp link, editable if opened directly) -->
+      <div class="form-field" id="phoneFieldWrap">
+        <label>Your WhatsApp Mobile Number</label>
+        <input type="tel" id="customerPhoneInput" placeholder="e.g. 9820098200" />
+      </div>
+
+      <!-- Flat / Building / Landmark Input -->
+      <div class="form-field">
+        <label>Flat / House No., Building Name &amp; Landmark *</label>
+        <input
+          type="text"
+          id="customerFlatInput"
+          placeholder="e.g. Flat 402, B-Wing, Lake Homes, Near Powai Plaza"
+        />
+      </div>
+
+      <!-- Optional Promo / Coupon Selector (Includes Complimentary Dish Coupons) -->
+      <div class="form-field">
+        <label>🏷️ Apply Promo Coupon / Free Dish Offer (Optional)</label>
+        <select id="customerCouponSelect">
+          <option value="">-- No Coupon Selected --</option>
+        </select>
+      </div>
+
+      <!-- Confirm & Send to WhatsApp Button -->
+      <button type="button" id="btnConfirmWhatsAppLocation" class="btn-confirm-wa" onclick="confirmLocationForWhatsAppOrder()">
+        ✅ Confirm Location &amp; Continue on WhatsApp
+      </button>
+      <div style="margin-top:10px; text-align:center; font-size:0.74rem; color:#64748b;">
+        <strong style="color:#0f172a;">PARAMPARA FOODS</strong> &bull; +91 9833628782 &bull; gaavcurry2013@gmail.com
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirmation Overlay -->
+  <div class="success-overlay" id="successOverlay">
+    <div class="success-modal">
+      <div style="font-size:2.6rem; margin-bottom:8px;">✅</div>
+      <h2 style="font-size:1.15rem; font-weight:800; color:#064e3b; margin-bottom:6px;">Location Verified Within 40 km!</h2>
+      <p id="successModalText" style="font-size:0.85rem; color:#475569; line-height:1.45; margin-bottom:16px;">
+        We have updated your delivery location and sent your Order Summary &amp; Payment options on WhatsApp.
+      </p>
+      <a id="returnToWhatsAppLink" href="https://wa.me/" style="display:inline-block; width:100%; background:#16a34a; color:#ffffff; text-decoration:none; font-weight:800; font-size:0.92rem; padding:12px 16px; border-radius:10px;">
+        💬 Open WhatsApp Chat to Complete Order
+      </a>
+    </div>
+  </div>
+
+  <script>
+    const KITCHEN_COORDS = { lat: 19.1116, lng: 72.8963 };
+    const GEOFENCE_AERIAL_RADIUS_METERS = 30300; // 40 km road distance boundary
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const initialPhone = (urlParams.get("phone") || "").replace(/\D/g, "");
+
+    let map = null;
+    let pinMarker = null;
+    let routeLine = null;
+    let currentLocationState = {
+      eligible: true,
+      lat: 19.1176,
+      lng: 72.9060,
+      locality: "Powai",
+      distanceKm: 2.5,
+      deliveryCharge: 35,
+      maxRadiusKm: 40
+    };
+    let botWhatsappNumber = "";
+
+    function initCustomerMap() {
+      const phoneInput = document.getElementById("customerPhoneInput");
+      if (phoneInput && initialPhone) {
+        phoneInput.value = initialPhone;
+      }
+
+      map = L.map("customerMap", {
+        center: [KITCHEN_COORDS.lat, KITCHEN_COORDS.lng],
+        zoom: 11
+      });
+
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 18,
+        attribution: "© OpenStreetMap"
+      }).addTo(map);
+
+      // 40 km Eligible Geofence Circle
+      L.circle([KITCHEN_COORDS.lat, KITCHEN_COORDS.lng], {
+        radius: GEOFENCE_AERIAL_RADIUS_METERS,
+        color: "#16a34a",
+        weight: 2.5,
+        fillColor: "#22c55e",
+        fillOpacity: 0.13,
+        dashArray: "6, 6"
+      }).addTo(map);
+
+      // Kitchen Hub Marker
+      const kitchenIcon = L.divIcon({
+        className: "kitchen-hub-icon",
+        html: `<div style="background:#064e3b; color:#fff; border:2px solid #fff; border-radius:999px; width:32px; height:32px; display:flex; align-items:center; justify-content:center; font-size:16px; box-shadow:0 2px 8px rgba(0,0,0,0.35);">🍛</div>`,
+        iconSize: [32, 32],
+        iconAnchor: [16, 16]
+      });
+      L.marker([KITCHEN_COORDS.lat, KITCHEN_COORDS.lng], { icon: kitchenIcon })
+        .addTo(map)
+        .bindPopup("<strong>🍛 Gaav Curry Kitchen</strong><br/>Chandivali, Powai, Mumbai");
+
+      // Customer Draggable Pin
+      pinMarker = L.marker([19.1176, 72.9060], { draggable: true })
+        .addTo(map)
+        .bindPopup("📍 Your Delivery Location (Drag or tap map)");
+
+      routeLine = L.polyline(
+        [
+          [KITCHEN_COORDS.lat, KITCHEN_COORDS.lng],
+          [19.1176, 72.9060]
+        ],
+        { color: "#16a34a", weight: 3, dashArray: "5, 6" }
+      ).addTo(map);
+
+      map.on("click", (e) => {
+        checkEligibilityOnServer({ lat: e.latlng.lat, lng: e.latlng.lng });
+      });
+
+      pinMarker.on("dragend", () => {
+        const pos = pinMarker.getLatLng();
+        checkEligibilityOnServer({ lat: pos.lat, lng: pos.lng });
+      });
+
+      loadSessionAndCoupons();
+    }
+
+    async function loadSessionAndCoupons() {
+      try {
+        const res = await fetch(`/api/whatsapp/session-info?phone=${encodeURIComponent(initialPhone)}`);
+        const data = await res.json();
+        if (data.ok) {
+          if (data.botWhatsappNumber) {
+            botWhatsappNumber = String(data.botWhatsappNumber).replace(/\D/g, "") || botWhatsappNumber;
+          }
+          const badge = document.getElementById("waCartSummaryBadge");
+          if (badge) {
+            if (data.cartCount > 0) {
+              badge.textContent = `🛒 ${data.cartCount} item(s) • Subtotal ₹${data.subtotal}`;
+            } else {
+              badge.textContent = `🛵 40 km Delivery Check`;
+            }
+          }
+          // Populate active coupons
+          const couponSel = document.getElementById("customerCouponSelect");
+          if (couponSel && Array.isArray(data.coupons)) {
+            couponSel.innerHTML = `<option value="">-- No Coupon Selected --</option>` +
+              data.coupons.map((c) => {
+                const label = (c.discountType === "FREE_ITEM" || !c.discountValue || Number(c.discountValue) <= 0)
+                  ? `${c.code} — 🎁 FREE ${c.freeItem || "Complimentary Dish"} (Min ₹${c.minOrder || 0})`
+                  : (c.discountType === "PERCENT"
+                      ? `${c.code} — ${c.discountValue}% OFF (Min ₹${c.minOrder || 0})`
+                      : `${c.code} — Flat ₹${c.discountValue} OFF (Min ₹${c.minOrder || 0})`);
+                return `<option value="${c.code}" ${data.appliedCoupon === c.code ? "selected" : ""}>${label}</option>`;
+              }).join("");
+          }
+
+          if (data.locationInfo && data.locationInfo.latitude && data.locationInfo.longitude) {
+            checkEligibilityOnServer({ lat: data.locationInfo.latitude, lng: data.locationInfo.longitude });
+          } else {
+            checkEligibilityOnServer({ lat: 19.1176, lng: 72.9060 });
+          }
+        }
+      } catch (e) {
+        checkEligibilityOnServer({ lat: 19.1176, lng: 72.9060 });
+      }
+    }
+
+    function detectCustomerLiveGps() {
+      if (!navigator.geolocation) {
+        alert("GPS is not supported on this browser. Please tap your location on the map or search your area.");
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          checkEligibilityOnServer({
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude
+          });
+        },
+        (err) => {
+          alert("Could not access GPS (" + err.message + "). Please tap directly on the map or search your area/pincode above.");
+        },
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    }
+
+    function searchLocationOnMap() {
+      const q = document.getElementById("mapSearchInput")?.value.trim() || "";
+      if (!q) {
+        alert("Please type an area, building, pincode, or paste a Google Maps link.");
+        return;
+      }
+      checkEligibilityOnServer({ locationInput: q });
+    }
+
+    async function checkEligibilityOnServer({ lat, lng, locationInput } = {}) {
+      const verdictCard = document.getElementById("verdictCard");
+      const verdictTitle = document.getElementById("verdictTitle");
+      const verdictBadge = document.getElementById("verdictDistanceBadge");
+      const verdictFill = document.getElementById("verdictProgressFill");
+      const verdictMeta = document.getElementById("verdictMeta");
+      const confirmBtn = document.getElementById("btnConfirmWhatsAppLocation");
+      const coordsText = document.getElementById("liveCoordsText");
+
+      try {
+        const res = await fetch("/api/location/check-eligibility", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            lat,
+            lng,
+            locationInput,
+            subtotal: 400
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) return;
+
+        currentLocationState = {
+          eligible: data.eligible,
+          lat: data.latitude,
+          lng: data.longitude,
+          locality: data.locality,
+          distanceKm: data.distanceKm,
+          deliveryCharge: data.deliveryCharge,
+          isFreeDelivery: data.isFreeDelivery,
+          maxRadiusKm: data.maxRadiusKm,
+          exceededByKm: data.exceededByKm,
+          slab: data.slab
+        };
+
+        if (coordsText && data.latitude && data.longitude) {
+          coordsText.textContent = `${Number(data.latitude).toFixed(4)}, ${Number(data.longitude).toFixed(4)}`;
+        }
+
+        if (map && data.latitude && data.longitude) {
+          const target = [Number(data.latitude), Number(data.longitude)];
+          pinMarker.setLatLng(target);
+          pinMarker.bindPopup(
+            `<strong>${data.eligible ? "✅ Eligible" : "❌ Outside 40 km"}</strong><br/>${data.locality} (${data.distanceKm} km)`
+          ).openPopup();
+          routeLine.setLatLngs([[KITCHEN_COORDS.lat, KITCHEN_COORDS.lng], target]);
+          routeLine.setStyle({ color: data.eligible ? "#16a34a" : "#dc2626" });
+          map.panTo(target);
+        }
+
+        const pct = Math.min(100, Math.round((data.distanceKm / data.maxRadiusKm) * 100));
+        if (verdictFill) verdictFill.style.width = `${pct}%`;
+
+        if (data.eligible) {
+          verdictCard.classList.remove("ineligible");
+          verdictTitle.textContent = "✅ ELIGIBLE FOR DELIVERY (Within 40 km)";
+          verdictBadge.textContent = `${data.distanceKm} km / ${data.maxRadiusKm} km`;
+          verdictMeta.innerHTML = `
+            📍 <strong>Detected Area:</strong> ${data.locality} (<strong>${data.distanceKm} km</strong> from Chandivali Kitchen)<br/>
+            🛵 <strong>Borzo Delivery Fee:</strong> <strong style="color:#15803d;">${data.isFreeDelivery ? "FREE (₹0)" : "₹" + data.deliveryCharge}</strong> (${data.slab})
+          `;
+          confirmBtn.disabled = false;
+          confirmBtn.textContent = "✅ Confirm Location & Continue on WhatsApp";
+        } else {
+          verdictCard.classList.add("ineligible");
+          verdictTitle.textContent = "❌ NOT ELIGIBLE — OUTSIDE 40 KM RADIUS";
+          verdictBadge.textContent = `${data.distanceKm} km (> ${data.maxRadiusKm} km)`;
+          verdictMeta.innerHTML = `
+            📍 <strong>Detected Location:</strong> ${data.locality} (<strong>${data.distanceKm} km</strong> from Chandivali Kitchen)<br/>
+            🚫 <strong>Delivery Unavailable:</strong> Exceeds our 40 km delivery limit by <strong>${data.exceededByKm} km</strong>. Please move the pin inside the green 40 km boundary.
+          `;
+          confirmBtn.disabled = true;
+          confirmBtn.textContent = `🚫 Outside 40 km Radius (${data.distanceKm} km) — Not Eligible`;
+        }
+      } catch (err) {
+        console.error("Eligibility check error:", err);
+      }
+    }
+
+    async function confirmLocationForWhatsAppOrder() {
+      if (!currentLocationState.eligible) {
+        alert("❌ Sorry! Your selected location is outside our 40 km delivery radius.");
+        return;
+      }
+
+      const phone = (document.getElementById("customerPhoneInput")?.value || initialPhone || "").replace(/\D/g, "");
+      if (!phone || phone.length < 10) {
+        alert("Please enter your 10-digit WhatsApp mobile number so we can send your order summary to your WhatsApp.");
+        document.getElementById("customerPhoneInput")?.focus();
+        return;
+      }
+
+      const flatDetails = (document.getElementById("customerFlatInput")?.value || "").trim();
+      const couponCode = document.getElementById("customerCouponSelect")?.value || "";
+      const confirmBtn = document.getElementById("btnConfirmWhatsAppLocation");
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = "⏳ Updating Your WhatsApp Order...";
+
+      try {
+        const res = await fetch("/api/whatsapp/confirm-location", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            phone,
+            lat: currentLocationState.lat,
+            lng: currentLocationState.lng,
+            locality: currentLocationState.locality,
+            distanceKm: currentLocationState.distanceKm,
+            flatAddress: flatDetails,
+            couponCode
+          })
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          const overlay = document.getElementById("successOverlay");
+          const modalText = document.getElementById("successModalText");
+          const waLink = document.getElementById("returnToWhatsAppLink");
+
+          if (modalText) {
+            modalText.innerHTML = `
+              📍 <strong>${data.locality} (${data.distanceKm} km)</strong> verified within 40 km!<br/>
+              We have sent your updated bill &amp; payment options directly to your WhatsApp (<strong>+${data.phone}</strong>).
+            `;
+          }
+          if (waLink) {
+            const targetBot = (data.botWhatsappNumber || botWhatsappNumber).replace(/\D/g, "");
+            waLink.href = `https://wa.me/${targetBot}`;
+          }
+          if (overlay) overlay.style.display = "flex";
+        } else {
+          alert("⚠️ " + (data.error || "Could not confirm location."));
+          confirmBtn.disabled = false;
+          confirmBtn.textContent = "✅ Confirm Location & Continue on WhatsApp";
+        }
+      } catch (err) {
+        alert("Error: " + err.message);
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = "✅ Confirm Location & Continue on WhatsApp";
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", initCustomerMap);
+  </script>
+</body>
+</html>

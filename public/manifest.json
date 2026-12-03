@@ -1,0 +1,18 @@
+{
+  "name": "Gaav Curry • Kitchen & Admin Console",
+  "short_name": "Gaav Curry",
+  "description": "Unified Restaurant POS, Kitchen Display System, Borzo Dispatch & WhatsApp CRM",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#064e3b",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/gaavcurry-icon.png",
+      "sizes": "256x256",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

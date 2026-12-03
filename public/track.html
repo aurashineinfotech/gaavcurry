@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <link rel="icon" type="image/png" href="/gaavcurry-icon.png" />
+  <title>Live Order Tracker • Gaav Curry Chandivali</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
+    body {
+      min-height: 100dvh;
+      background: #f1f5f9;
+      color: #0f172a;
+      padding: 16px 14px 40px;
+    }
+    .track-wrap {
+      max-width: 480px;
+      margin: 0 auto;
+    }
+    .hero-card {
+      background: linear-gradient(135deg, #022c22 0%, #065f46 60%, #059669 100%);
+      color: #fff;
+      border-radius: 22px;
+      padding: 20px;
+      box-shadow: 0 18px 36px -12px rgba(6, 78, 59, 0.45);
+      margin-bottom: 14px;
+    }
+    .hero-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .ord-pill {
+      font-size: 0.74rem;
+      font-weight: 800;
+      background: rgba(255,255,255,0.18);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    .live-dot {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: #a7f3d0;
+    }
+    .pulse {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #34d399;
+      box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.7);
+      animation: pulseAnim 1.8s infinite;
+    }
+    @keyframes pulseAnim {
+      0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.7); }
+      70% { box-shadow: 0 0 0 8px rgba(52, 211, 153, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
+    }
+    .hero-status { font-size: 1.35rem; font-weight: 800; line-height: 1.25; }
+    .hero-sub { font-size: 0.8rem; color: #d1fae5; margin-top: 4px; }
+    .otp-banner {
+      margin-top: 14px;
+      background: rgba(255,255,255,0.14);
+      border: 1px solid rgba(255,255,255,0.28);
+      border-radius: 14px;
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .otp-code {
+      font-size: 1.35rem;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      background: #ffffff;
+      color: #064e3b;
+      padding: 4px 12px;
+      border-radius: 10px;
+    }
+    .card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    .card-title {
+      font-size: 0.82rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #64748b;
+      margin-bottom: 12px;
+    }
+    .stepper {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .step-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      opacity: 0.45;
+    }
+    .step-row.done, .step-row.active { opacity: 1; }
+    .step-circle {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #e2e8f0;
+      color: #475569;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.82rem;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .step-row.done .step-circle { background: #10b981; color: #fff; }
+    .step-row.active .step-circle {
+      background: #065f46;
+      color: #fff;
+      box-shadow: 0 0 0 4px #d1fae5;
+    }
+    .step-label { font-size: 0.9rem; font-weight: 800; color: #0f172a; }
+    .step-desc { font-size: 0.76rem; color: #64748b; margin-top: 2px; }
+    .btn-primary {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 13px;
+      border-radius: 12px;
+      border: none;
+      background: #059669;
+      color: #fff;
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 800;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+    .btn-outline {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex: 1;
+      padding: 11px;
+      border-radius: 11px;
+      border: 1.5px solid #cbd5e1;
+      background: #fff;
+      color: #0f172a;
+      text-decoration: none;
+      font-size: 0.82rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .item-line {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.84rem;
+      padding: 6px 0;
+      border-bottom: 1px dashed #f1f5f9;
+    }
+    .stars-row {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin: 10px 0;
+    }
+    .star-btn {
+      font-size: 1.7rem;
+      background: none;
+      border: none;
+      cursor: pointer;
+      filter: grayscale(1);
+      transition: transform 0.15s;
+    }
+    .star-btn.on { filter: grayscale(0); transform: scale(1.12); }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="track-wrap" id="trackRoot">
+    <div class="card" style="text-align:center; padding:32px;">
+      <p style="font-weight:700; color:#64748b;">Loading live order tracker...</p>
+    </div>
+  </div>
+
+  <script>
+    const parts = window.location.pathname.split("/").filter(Boolean);
+    const orderId = parts[parts.length - 1] || "";
+    const params = new URLSearchParams(window.location.search);
+    const key = params.get("k") || "";
+    const qs = key ? `?k=${encodeURIComponent(key)}` : "";
+    let selectedStars = 5;
+
+    function esc(s) {
+      return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function computeStageIndex(ord) {
+      if (ord.status === "Delivered") return 4;
+      if (ord.status === "Partner Picked Up" || ord.status === "Out for Delivery" || ord.status === "Ready") return 3;
+      if (ord.paymentStatus === "PAID" && (ord.status === "Preparing" || ord.status === "Scheduled" || ord.status === "Order Received")) return 2;
+      if (ord.paymentStatus === "AWAITING_OWNER_VERIFY") return 1;
+      return 0;
+    }
+
+    function getHeroHeadline(ord) {
+      if (ord.status === "Cancelled" || ord.status === "Rejected") return "❌ Order Cancelled";
+      if (ord.status === "Delivered") return "🎉 Order Delivered! Jevanacha Anand Ghya!";
+      if (ord.status === "Out for Delivery" || ord.status === "Partner Picked Up") return "🛵 Rider Is On The Way To You!";
+      if (ord.status === "Scheduled") return `📅 Scheduled for ${ord.deliverySlot}`;
+      if (ord.status === "Preparing") return "👨‍🍳 Freshly Cooking in Chandivali Kitchen!";
+      if (ord.paymentStatus === "AWAITING_OWNER_VERIFY") return "⏳ Verifying Your UPI Transfer...";
+      return "💳 Awaiting Payment to Start Cooking";
+    }
+
+    async function loadTracker() {
+      try {
+        const res = await fetch(`/api/track/${encodeURIComponent(orderId)}${qs}`);
+        const data = await res.json();
+        const root = document.getElementById("trackRoot");
+
+        if (!res.ok || !data.ok) {
+          root.innerHTML = `<div class="card" style="background:#fef2f2;color:#991b1b;font-weight:700;text-align:center;">⚠️ ${esc(data.error || "Invalid tracking link.")}</div>`;
+          return;
+        }
+
+        const o = data.order;
+        const botWa = String(data.botWhatsappNumber || "").replace(/\D/g, "");
+        const stageIdx = computeStageIndex(o);
+        const isTerminal = ["Delivered", "Cancelled", "Rejected"].includes(o.status);
+
+        const steps = [
+          { title: "Order Placed", desc: `${o.items.length} item(s) • Slot: ${o.deliverySlot}` },
+          { title: "Payment Verification", desc: o.paymentStatus === "PAID" ? "Verified ✅" : (o.paymentStatus === "AWAITING_OWNER_VERIFY" ? "Kitchen is checking your UPI transfer" : "Complete UPI payment below") },
+          { title: o.status === "Scheduled" ? "Scheduled Pre-Order" : "Cooking Fresh in Kitchen", desc: o.status === "Scheduled" ? `Chef starts cooking 1 hr before ${o.deliverySlot}` : "Hot Gavran spices & fresh bhakari on tawa" },
+          { title: "Packed & Out for Delivery", desc: o.partner?.assigned ? `${o.partner.name} (${o.partner.bike})` : "Borzo Express 2-Wheeler dispatches once packed" },
+          { title: "Delivered at Doorstep", desc: o.otp ? `Share Borzo OTP ${o.otp} with delivery partner` : "Delivered safely by Borzo Express partner" }
+        ];
+
+        const stepsHtml = steps.map((st, idx) => {
+          const cls = idx < stageIdx || o.status === "Delivered" ? "done" : idx === stageIdx ? "active" : "";
+          const icon = idx < stageIdx || o.status === "Delivered" ? "✓" : String(idx + 1);
+          return `
+            <div class="step-row ${cls}">
+              <div class="step-circle">${icon}</div>
+              <div>
+                <div class="step-label">${esc(st.title)}</div>
+                <div class="step-desc">${esc(st.desc)}</div>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        let riderCardHtml = "";
+        if (o.partner && o.partner.assigned && !["Cancelled", "Rejected"].includes(o.status)) {
+          riderCardHtml = `
+            <div class="card" style="background:#ecfdf5; border-color:#a7f3d0;">
+              <div class="card-title" style="color:#065f46; margin-bottom:6px;">🛵 Delivery Partner Details</div>
+              <div style="font-size:0.95rem; font-weight:800; color:#064e3b;">${esc(o.partner.name)}</div>
+              <div style="font-size:0.8rem; color:#047857; margin-top:2px;">${esc(o.partner.bike)}${o.partner.phone ? ` • 📞 ${esc(o.partner.phone)}` : ""}</div>
+              <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
+                ${o.partner.trackingUrl ? `<a href="${esc(o.partner.trackingUrl)}" target="_blank" class="btn-primary" style="margin-top:0; flex:2;">📍 Open Live GPS Map ↗</a>` : ""}
+                ${o.partner.phone ? `<a href="tel:${esc(o.partner.phone)}" class="btn-outline" style="border-color:#6ee7b7; color:#065f46;">📞 Call Rider</a>` : ""}
+              </div>
+            </div>
+          `;
+        }
+
+        let payCtaHtml = "";
+        if (o.paymentStatus !== "PAID" && o.paymentStatus !== "AWAITING_OWNER_VERIFY" && !isTerminal) {
+          payCtaHtml = `
+            <div class="card" style="background:#fffbeb; border-color:#fde68a;">
+              <div style="font-size:0.88rem; font-weight:800; color:#92400e;">⏳ Complete ₹${o.total} Payment to Start Cooking</div>
+              <a href="${esc(o.payUrl)}" class="btn-primary" style="background:#d97706;">💳 Pay ₹${o.total} Now →</a>
+            </div>
+          `;
+        }
+
+        let feedbackHtml = "";
+        if (o.status === "Delivered") {
+          if (o.feedback && o.feedback.rating) {
+            feedbackHtml = `
+              <div class="card" style="background:#f0fdf4; border-color:#bbf7d0; text-align:center;">
+                <div style="font-size:0.95rem; font-weight:800; color:#166534;">⭐ Thank you for your ${o.feedback.rating}/5 rating!</div>
+                <div style="font-size:0.8rem; color:#15803d; margin-top:4px;">"${esc(o.feedback.comment || "Khup Dhanyavad!")}"</div>
+              </div>
+            `;
+          } else {
+            feedbackHtml = `
+              <div class="card" style="text-align:center;">
+                <div class="card-title">⭐ Rate Today's Gavran Meal</div>
+                <div class="stars-row" id="starsRow">
+                  ${[1,2,3,4,5].map((n) => `<button type="button" class="star-btn ${n <= selectedStars ? "on" : ""}" onclick="pickStar(${n})">⭐</button>`).join("")}
+                </div>
+                <input type="text" id="reviewComment" placeholder="How was the taste & packaging?" style="width:100%;padding:10px 12px;border:1.5px solid #cbd5e1;border-radius:10px;font-size:0.84rem;margin-bottom:8px;" />
+                <button type="button" class="btn-primary" onclick="submitReview()">Submit Feedback 🙏</button>
+              </div>
+            `;
+          }
+        }
+
+        root.innerHTML = `
+          <div class="hero-card">
+            <div class="hero-top">
+              <div style="display:flex; align-items:center; gap:8px;">
+                <img src="/gaavcurry-logo.png" alt="Gaav Curry" style="height:34px; width:auto; background:#fff; padding:3px 7px; border-radius:8px;" />
+                <span class="ord-pill">ORDER #${esc(o.orderId)}</span>
+              </div>
+              ${!isTerminal ? `<span class="live-dot"><span class="pulse"></span> LIVE UPDATES</span>` : `<span class="ord-pill">${esc(o.status)}</span>`}
+            </div>
+            <div class="hero-status">${esc(getHeroHeadline(o))}</div>
+            <div class="hero-sub">Delivering to ${esc(o.customerName)} • ${esc(o.areaName)}</div>
+            ${o.otp ? `
+              <div class="otp-banner">
+                <div>
+                  <div style="font-size:0.7rem; font-weight:800; text-transform:uppercase; color:#a7f3d0;">Borzo Delivery OTP</div>
+                  <div style="font-size:0.75rem; color:#ecfdf5;">Share with rider on arrival</div>
+                </div>
+                <div class="otp-code">${esc(o.otp)}</div>
+              </div>
+            ` : ""}
+          </div>
+
+          ${payCtaHtml}
+          ${riderCardHtml}
+          ${feedbackHtml}
+
+          <div class="card">
+            <div class="card-title">Live Kitchen &amp; Delivery Timeline</div>
+            <div class="stepper">${stepsHtml}</div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">Order Summary (₹${o.total})</div>
+            ${o.items.map((it) => `
+              <div class="item-line">
+                <span><strong>${it.qty}x</strong> ${esc(it.name)}</span>
+                <strong>₹${it.lineTotal ?? it.price * it.qty}</strong>
+              </div>
+            `).join("")}
+            ${o.kitchenNotes ? `<div style="margin-top:8px;font-size:0.78rem;color:#b45309;font-weight:700;">🌶️ Chef Note: ${esc(o.kitchenNotes)}</div>` : ""}
+            <div style="display:flex; justify-content:space-between; margin-top:10px; padding-top:8px; border-top:1px solid #cbd5e1; font-size:0.95rem; font-weight:800;">
+              <span>Grand Total (${esc(o.paymentMethod)})</span>
+              <span style="color:#065f46;">₹${o.total}</span>
+            </div>
+            <div style="display:flex; gap:8px; margin-top:14px;">
+              <a href="${esc(o.invoiceUrl)}" target="_blank" class="btn-outline">🧾 Tax Invoice</a>
+              <a href="https://wa.me/${botWa}?text=${encodeURIComponent("Hi Gaav Curry! Query regarding Order #" + o.orderId)}" class="btn-outline" style="border-color:#86efac; color:#065f46;">💬 WhatsApp Help</a>
+            </div>
+          </div>
+          <div style="text-align:center; padding:12px 8px; font-size:0.75rem; color:#64748b;">
+            <strong style="color:#0f172a;">PARAMPARA FOODS</strong> &bull; +91 9833628782 &bull; gaavcurry2013@gmail.com
+          </div>
+        `;
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    window.pickStar = function (n) {
+      selectedStars = n;
+      document.querySelectorAll("#starsRow .star-btn").forEach((b, idx) => {
+        b.classList.toggle("on", idx < n);
+      });
+    };
+
+    window.submitReview = async function () {
+      const comment = document.getElementById("reviewComment")?.value.trim() || "";
+      try {
+        const res = await fetch(`/api/track/${encodeURIComponent(orderId)}/feedback${qs}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ rating: selectedStars, comment })
+        });
+        if (res.ok) loadTracker();
+      } catch (_) {}
+    };
+
+    loadTracker();
+    setInterval(() => {
+      if (!document.hidden) loadTracker();
+    }, 8000);
+  </script>
+</body>
+</html>

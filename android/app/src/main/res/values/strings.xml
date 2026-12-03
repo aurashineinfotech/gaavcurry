@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Gaav Curry</string>
+    <string name="title_activity_main">Gaav Curry</string>
+    <string name="package_name">in.aurafam.gaavcurry</string>
+    <string name="custom_url_scheme">in.aurafam.gaavcurry</string>
+</resources>

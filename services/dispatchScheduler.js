@@ -1,0 +1,1002 @@
+/**
+ * Smart Kitchen Prep, Borzo Auto-Dispatch & Restaurant Automation Scheduler (IST Asia/Kolkata)
+ * - Live Orders ("Deliver Now"): Starts cooking immediately on UPI payment, auto-books Borzo after 15 mins (configurable).
+ * - Scheduled Slot Orders (e.g. "7:30 PM – 8:00 PM"): Holds in "Scheduled" until 60 mins before slot start (6:30 PM),
+ *   fires Kitchen Prep Wakeup Alert at T-60m, and auto-books Borzo at T-45m (>6 km) or T-30m (<=6 km).
+ * - Background Automations:
+ *   • 15-min Abandoned Cart WhatsApp Recovery
+ *   • 10-min Unpaid Order Reminder & 45-min Unpaid Order Auto-Expiry
+ *   • Smart Kitchen Rush Auto-Pause (8+ active cooking orders)
+ *   • Daily 9:30 AM IST Morning Fish Rate Prompt to Owner
+ *   • Cached Borzo Wallet Balance Monitor & Low-Balance (< ₹300) Owner WhatsApp Alert
+ */
+
+const {
+  db,
+  saveDb,
+  getOperatingStatus,
+  addOwnerNotification,
+  saveWhatsAppSession,
+  createSqliteBackupSnapshot,
+  getKvMeta,
+  setKvMeta
+} = require("../data/store");
+const {
+  sendWhatsAppMessage,
+  bookDelivery,
+  testBorzoConnection,
+  getBorzoOrderInfo
+} = require("./integrations");
+
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000; // UTC+05:30 (India Standard Time, no DST)
+
+const STANDARD_DAILY_SLOTS = [
+  // Lunch 30-min windows (12:00 PM – 4:00 PM)
+  { startH: 12, startM: 0, label: "12:00 PM – 12:30 PM", shift: "Lunch" },
+  { startH: 12, startM: 30, label: "12:30 PM – 1:00 PM", shift: "Lunch" },
+  { startH: 13, startM: 0, label: "1:00 PM – 1:30 PM", shift: "Lunch" },
+  { startH: 13, startM: 30, label: "1:30 PM – 2:00 PM", shift: "Lunch" },
+  { startH: 14, startM: 0, label: "2:00 PM – 2:30 PM", shift: "Lunch" },
+  { startH: 14, startM: 30, label: "2:30 PM – 3:00 PM", shift: "Lunch" },
+  { startH: 15, startM: 0, label: "3:00 PM – 3:30 PM", shift: "Lunch" },
+  { startH: 15, startM: 30, label: "3:30 PM – 4:00 PM", shift: "Lunch" },
+  // Dinner 30-min windows (7:30 PM – 11:00 PM)
+  { startH: 19, startM: 30, label: "7:30 PM – 8:00 PM", shift: "Dinner" },
+  { startH: 20, startM: 0, label: "8:00 PM – 8:30 PM", shift: "Dinner" },
+  { startH: 20, startM: 30, label: "8:30 PM – 9:00 PM", shift: "Dinner" },
+  { startH: 21, startM: 0, label: "9:00 PM – 9:30 PM", shift: "Dinner" },
+  { startH: 21, startM: 30, label: "9:30 PM – 10:00 PM", shift: "Dinner" },
+  { startH: 22, startM: 0, label: "10:00 PM – 10:30 PM", shift: "Dinner" },
+  { startH: 22, startM: 30, label: "10:30 PM – 11:00 PM", shift: "Dinner" }
+];
+
+let _schedulerInterval = null;
+let _isTickRunning = false;
+let _lastKeepAliveMs = 0;
+let _lastWalletCheckMs = 0;
+let _lastBorzoActivePollMs = 0;
+let _cachedBorzoWallet = {
+  ok: false,
+  configured: false,
+  balance: null,
+  lowBalance: false,
+  threshold: 300,
+  clientName: "Gaav Curry",
+  checkedAt: null
+};
+const _bookingInFlightOrderIds = new Set();
+
+function getIstComponents(date = new Date()) {
+  const d = date instanceof Date ? date : new Date(date);
+  const shifted = new Date(d.getTime() + IST_OFFSET_MS);
+  return {
+    year: shifted.getUTCFullYear(),
+    month: shifted.getUTCMonth(),
+    day: shifted.getUTCDate(),
+    hour: shifted.getUTCHours(),
+    minute: shifted.getUTCMinutes()
+  };
+}
+
+function getIstDateKey(date = new Date()) {
+  const c = getIstComponents(date);
+  return `${c.year}-${String(c.month + 1).padStart(2, "0")}-${String(c.day).padStart(2, "0")}`;
+}
+
+function buildDateFromIst(year, month, day, hour, minute = 0) {
+  return new Date(Date.UTC(year, month, day, hour, minute, 0, 0) - IST_OFFSET_MS);
+}
+
+function formatTimeIST(dateInput) {
+  if (!dateInput) return "";
+  const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  if (isNaN(d.getTime())) return "";
+  return d.toLocaleTimeString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true
+  });
+}
+
+function formatDateTimeIST(dateInput) {
+  if (!dateInput) return "";
+  const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  if (isNaN(d.getTime())) return "";
+  return d.toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true
+  });
+}
+
+function isLiveSlotLabel(slotStr) {
+  if (!slotStr) return true;
+  const clean = String(slotStr).trim().toLowerCase();
+  return clean.startsWith("now") || clean.startsWith("⚡") || clean.includes("deliver now");
+}
+
+/**
+ * Cached Borzo Wallet Balance & Low-Balance (< ₹300) Owner Alert Monitor
+ */
+async function getBorzoWalletStatus(force = false) {
+  const nowMs = Date.now();
+  if (!force && _cachedBorzoWallet.checkedAt && nowMs - _lastWalletCheckMs < 5 * 60 * 1000) {
+    return _cachedBorzoWallet;
+  }
+
+  _lastWalletCheckMs = nowMs;
+  const threshold = Number(db.config?.automations?.lowWalletThreshold ?? 300);
+
+  try {
+    const conn = await testBorzoConnection();
+    const rawBal =
+      conn?.client?.balance_amount ??
+      conn?.client?.balance ??
+      conn?.client?.points ??
+      null;
+    const balance =
+      rawBal !== null && rawBal !== undefined && rawBal !== "" && !isNaN(Number(rawBal))
+        ? Math.round(Number(rawBal) * 100) / 100
+        : null;
+    const lowBalance = conn.ok && balance !== null && balance < threshold;
+
+    _cachedBorzoWallet = {
+      ok: !!conn.ok,
+      configured: !!conn.configured,
+      balance,
+      lowBalance,
+      threshold,
+      clientName: conn?.client?.name || conn?.client?.legal_name || "Gaav Curry",
+      checkedAt: new Date().toISOString(),
+      error: conn.ok ? null : (conn.error || conn.message || null)
+    };
+
+    if (lowBalance && db.config?.automations?.lowWalletAlert !== false) {
+      const todayKey = getIstDateKey();
+      if (getKvMeta("lastLowBorzoWalletAlertDate") !== todayKey) {
+        setKvMeta("lastLowBorzoWalletAlertDate", todayKey);
+        addOwnerNotification({
+          type: "LOW_BORZO_WALLET",
+          title: `⚠️ Low Borzo Courier Wallet: ₹${balance}`,
+          message: `Borzo wallet balance (₹${balance}) is below ₹${threshold}. Please top up Borzo Business wallet so auto-dispatch never fails!`
+        });
+      }
+    }
+  } catch (err) {
+    _cachedBorzoWallet = {
+      ..._cachedBorzoWallet,
+      ok: false,
+      checkedAt: new Date().toISOString(),
+      error: err.message
+    };
+  }
+
+  return _cachedBorzoWallet;
+}
+
+function getCachedBorzoWalletSnapshot() {
+  return _cachedBorzoWallet;
+}
+
+/**
+ * Generates upcoming 30-min Lunch & Dinner slots in IST for WhatsApp interactive list (max 9 scheduled + 1 Live = 10 rows)
+ */
+function getAvailableTimeSlots(now = new Date()) {
+  const op = getOperatingStatus(db.config);
+  const istNow = getIstComponents(now);
+  const minFutureMs = now.getTime() + 40 * 60 * 1000; // Slot must start >= 40 mins from now
+
+  const options = [];
+
+  if (op.isOpenForLive) {
+    options.push({
+      id: "SLOT_NOW",
+      label: "Now (35–50 mins)",
+      shortTitle: "⚡ Deliver Now (35–50m)",
+      description: "Freshly cooked immediately • Borzo Express delivery",
+      isPreOrder: false,
+      slotStartIso: null
+    });
+  }
+
+  // 1. Today's upcoming slots
+  for (const s of STANDARD_DAILY_SLOTS) {
+    const startDt = buildDateFromIst(istNow.year, istNow.month, istNow.day, s.startH, s.startM);
+    if (startDt.getTime() >= minFutureMs) {
+      options.push({
+        id: `SLOT_TODAY_${s.startH}_${s.startM}`,
+        label: `Today ${s.label}`,
+        shortTitle: `🕒 ${s.label}`.slice(0, 24),
+        description: `Today ${s.shift} Slot • Kitchen starts 1 hr prior`,
+        isPreOrder: true,
+        slotStartIso: startDt.toISOString()
+      });
+    }
+  }
+
+  // 2. Tomorrow's slots (fill up to 10 total rows for WhatsApp list limit)
+  if (options.length < 10) {
+    for (const s of STANDARD_DAILY_SLOTS) {
+      if (options.length >= 10) break;
+      const startDt = buildDateFromIst(istNow.year, istNow.month, istNow.day + 1, s.startH, s.startM);
+      options.push({
+        id: `SLOT_TOM_${s.startH}_${s.startM}`,
+        label: `Tomorrow ${s.label}`,
+        shortTitle: `📅 Tom ${s.label}`.slice(0, 24),
+        description: `Tomorrow ${s.shift} Pre-Order • Fresh on-time delivery`,
+        isPreOrder: true,
+        slotStartIso: startDt.toISOString()
+      });
+    }
+  }
+
+  return options.slice(0, 10);
+}
+
+/**
+ * Parses a slot string like "Today 7:30 PM – 8:00 PM", "7:30 PM – 8:00 PM", "7:30 - 8 PM", "Tomorrow 12:30 PM"
+ * into an exact Date object anchored in IST (Asia/Kolkata). Returns null for "Now (35-50 mins)".
+ */
+function parseSlotStartTimeIST(deliverySlot, refDate = new Date()) {
+  if (isLiveSlotLabel(deliverySlot)) return null;
+
+  const raw = String(deliverySlot).trim();
+  const lower = raw.toLowerCase();
+  const isTomorrow = lower.includes("tomorrow") || lower.startsWith("tom ");
+
+  let hour = null;
+  let minute = 0;
+  let meridiem = null;
+
+  const directMatch = raw.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i);
+  if (directMatch) {
+    hour = parseInt(directMatch[1], 10);
+    minute = directMatch[2] ? parseInt(directMatch[2], 10) : 0;
+    meridiem = directMatch[3].toLowerCase();
+  } else {
+    const rangeMatch = raw.match(/(\d{1,2})(?::(\d{2}))?\s*[-–to]+\s*(\d{1,2})(?::\d{2})?\s*(am|pm)/i);
+    if (rangeMatch) {
+      hour = parseInt(rangeMatch[1], 10);
+      minute = rangeMatch[2] ? parseInt(rangeMatch[2], 10) : 0;
+      meridiem = rangeMatch[4].toLowerCase();
+    } else {
+      const bareMatch = raw.match(/(\d{1,2}):(\d{2})/);
+      if (bareMatch) {
+        hour = parseInt(bareMatch[1], 10);
+        minute = parseInt(bareMatch[2], 10);
+        if (hour >= 1 && hour <= 10 && (lower.includes("dinner") || lower.includes("evening") || hour >= 7)) {
+          meridiem = "pm";
+        }
+      }
+    }
+  }
+
+  if (hour === null || isNaN(hour)) return null;
+
+  if (meridiem === "pm" && hour < 12) hour += 12;
+  if (meridiem === "am" && hour === 12) hour = 0;
+
+  const istRef = getIstComponents(refDate);
+  let targetDay = istRef.day + (isTomorrow ? 1 : 0);
+  let slotDate = buildDateFromIst(istRef.year, istRef.month, targetDay, hour, minute);
+
+  if (!isTomorrow && !lower.includes("today") && slotDate.getTime() < refDate.getTime() - 2 * 60 * 60 * 1000) {
+    slotDate = buildDateFromIst(istRef.year, istRef.month, istRef.day + 1, hour, minute);
+  }
+
+  return slotDate;
+}
+
+/**
+ * Computes and attaches preparation & Borzo dispatch schedule to a PAID order.
+ */
+function scheduleOrderAfterPayment(order, now = new Date()) {
+  if (!order) return order;
+
+  const prepDelayMins = Math.max(1, Number(db.config?.borzoPrepDelayMins ?? 15));
+  const wakeupLeadMins = Math.max(15, Number(db.config?.preOrderWakeupLeadMins ?? 60));
+  const autoDispatchEnabled =
+    db.config?.autoAssignPorter !== false &&
+    db.config?.automations?.autoBorzoDispatch !== false;
+
+  const slotStart = parseSlotStartTimeIST(order.deliverySlot, now);
+
+  if (!slotStart) {
+    // ================= FLOW 1: LIVE ORDER ("Deliver Now") — 15-Min Auto-Borzo Delay =================
+    order.orderType = "LIVE";
+    order.status = "Preparing";
+    order.slotStartIso = null;
+    order.prepStartAt = now.toISOString();
+    order.prepAlertSent = true;
+
+    if (autoDispatchEnabled) {
+      const borzoAt = new Date(now.getTime() + prepDelayMins * 60 * 1000);
+      order.borzoScheduledAt = borzoAt.toISOString();
+      order.partner = {
+        provider: "Borzo Express (Auto-Scheduled)",
+        bookingStatus: "SCHEDULED",
+        scheduledAt: order.borzoScheduledAt,
+        name: `Auto-books at ${formatTimeIST(borzoAt)} (${prepDelayMins}m)`,
+        bike: "2-Wheeler • Cooking First",
+        phone: "",
+        trackingUrl: ""
+      };
+    } else {
+      order.borzoScheduledAt = null;
+      order.partner = {
+        provider: "Borzo (Manual Mode)",
+        bookingStatus: "MANUAL_MODE",
+        name: "Manual Borzo Dispatch",
+        bike: "2-Wheeler",
+        phone: "",
+        trackingUrl: ""
+      };
+    }
+    return order;
+  }
+
+  // ================= FLOW 2: SCHEDULED TIME-SLOT ORDER (e.g. "7:30 PM – 8:00 PM") =================
+  order.orderType = "PRE_ORDER";
+  order.slotStartIso = slotStart.toISOString();
+
+  const prepStart = new Date(slotStart.getTime() - wakeupLeadMins * 60 * 1000);
+  order.prepStartAt = prepStart.toISOString();
+
+  const distKm = Number(order.customer?.distanceKm) || 3;
+  const borzoLeadBeforeSlotMins = distKm > 6 ? 45 : 30;
+  let borzoAt = new Date(slotStart.getTime() - borzoLeadBeforeSlotMins * 60 * 1000);
+
+  const minBorzoFromNow = new Date(now.getTime() + prepDelayMins * 60 * 1000);
+  if (borzoAt.getTime() < minBorzoFromNow.getTime()) {
+    borzoAt = minBorzoFromNow;
+  }
+
+  if (now.getTime() >= prepStart.getTime()) {
+    order.status = "Preparing";
+    order.prepAlertSent = true;
+  } else {
+    order.status = "Scheduled";
+    order.prepAlertSent = false;
+  }
+
+  if (autoDispatchEnabled) {
+    order.borzoScheduledAt = borzoAt.toISOString();
+    order.partner = {
+      provider: "Borzo Express (Slot Scheduled)",
+      bookingStatus: "SCHEDULED",
+      scheduledAt: order.borzoScheduledAt,
+      name: `Auto-books at ${formatTimeIST(borzoAt)}`,
+      bike: `Slot: ${order.deliverySlot}`,
+      phone: "",
+      trackingUrl: ""
+    };
+  } else {
+    order.borzoScheduledAt = null;
+    order.partner = {
+      provider: "Borzo (Manual Mode)",
+      bookingStatus: "MANUAL_MODE",
+      name: "Manual Borzo Dispatch",
+      bike: `Slot: ${order.deliverySlot}`,
+      phone: "",
+      trackingUrl: ""
+    };
+  }
+
+  return order;
+}
+
+/**
+ * Executes actual Borzo courier booking for an order (called by Scheduler Tick or Owner "Book Now" button)
+ */
+async function executeBorzoBookingForOrder(order, triggerSource = "AUTO_SCHEDULER") {
+  if (!order || !order.orderId) return null;
+  if (_bookingInFlightOrderIds.has(order.orderId)) return null;
+
+  _bookingInFlightOrderIds.add(order.orderId);
+  try {
+    const partner = await bookDelivery({
+      orderId: order.orderId,
+      customer: order.customer,
+      items: order.items,
+      otp: order.otp,
+      totalAmount: order.total
+    });
+
+    order.partner = partner;
+    const bookingFailed =
+      !partner ||
+      partner.ok === false ||
+      ["PENDING_WALLET_TOPUP", "FAILED_MANUAL_NEEDED", "PENDING_DISPATCH"].includes(partner.bookingStatus);
+
+    if (bookingFailed) {
+      // Never send fake "Rider Assigned" messages to Customer when Borzo API failed (e.g. insufficient_balance)!
+      order.borzoScheduledAt = null;
+      saveDb(db);
+      return partner;
+    }
+
+    order.borzoBookedAt = new Date().toISOString();
+    order.otp = partner?.borzoOtp ? String(partner.borzoOtp).trim() : "";
+    if (order.status === "Scheduled" || order.status === "Order Received") {
+      order.status = "Preparing";
+    }
+    saveDb(db);
+
+    const trackingUrl = partner?.trackingUrl || "";
+    const hasAssignedRider = Boolean(partner?.bookingStatus === "AUTO_ASSIGNED" && partner?.name && !partner.name.includes("Finding Rider"));
+    const otpSuffix = order.otp ? ` • Borzo OTP: ${order.otp}` : "";
+    const otpWaLine = order.otp ? `• Borzo Delivery OTP: *${order.otp}*\n` : "";
+
+    addOwnerNotification({
+      type: "BORZO_AUTO_DISPATCHED",
+      orderId: order.orderId,
+      title: `🛵 Borzo Booked (${triggerSource === "MANUAL_NOW" ? "Manual Now" : "Auto-Timer"}) • #${order.orderId}`,
+      message: `${hasAssignedRider ? `Rider: ${partner.name} (${partner.phone || "Borzo"})` : "Borzo order created — assigning nearest rider"} • Deliver to ${order.customer.name} (${order.customer.areaName})${otpSuffix}`
+    });
+
+    if (db.config?.automations?.autoTrackingWhatsApp !== false) {
+      const custMsgBody = hasAssignedRider
+        ? `🛵 *Delivery Partner Assigned (#${order.orderId})*\n` +
+          `────────────────────────\n` +
+          `• Rider: *${partner.name}* (${partner.bike || "2-Wheeler"})\n` +
+          `${partner.phone ? `• Rider Phone: ${partner.phone}\n` : ""}` +
+          `• Delivery Slot: *${order.deliverySlot}*\n` +
+          otpWaLine +
+          `────────────────────────\n` +
+          `${trackingUrl ? `📍 *Live GPS Tracking:* ${trackingUrl}\n\n` : ""}` +
+          `Your fresh Gavran meal from Gaav Curry is ready for pickup! 🙏`
+        : `📦 *Order Packed & Borzo Express Booked (#${order.orderId})*\n` +
+          `────────────────────────\n` +
+          `• Status: *Finding Nearest 2-Wheeler Rider*\n` +
+          `• Delivery Slot: *${order.deliverySlot}*\n` +
+          otpWaLine +
+          `────────────────────────\n` +
+          `${trackingUrl ? `📍 *Live Order Tracking:* ${trackingUrl}\n\n` : ""}` +
+          `Rider name & mobile number will be sent here automatically as soon as assigned! 🙏`;
+
+      await sendWhatsAppMessage(order.customer.phone, {
+        type: "text",
+        text: { body: custMsgBody }
+      });
+    }
+
+    return partner;
+  } finally {
+    _bookingInFlightOrderIds.delete(order.orderId);
+  }
+}
+
+/**
+ * Periodic Scheduler Tick (runs every 30s + via /api/scheduler/tick)
+ */
+async function processScheduledOrdersTick(now = new Date()) {
+  if (_isTickRunning) {
+    return { skipped: true, reason: "TICK_IN_PROGRESS" };
+  }
+
+  _isTickRunning = true;
+  const actions = {
+    checkedAt: now.toISOString(),
+    prepWakeupsSent: [],
+    borzoBookingsTriggered: [],
+    borzoStatusSynced: [],
+    paymentRemindersSent: [],
+    expiredUnpaidOrders: [],
+    abandonedCartRemindersSent: [],
+    rushAutoPausedUntil: null,
+    morningFishPromptSent: false,
+    nightlyClosingReportSent: false
+  };
+
+  try {
+    const nowMs = now.getTime();
+    const candidates = (db.orders || []).filter((o) => {
+      if (!o || !o.orderId) return false;
+      if (["Cancelled", "Rejected", "Delivered", "Payment Pending", "Payment Verification Pending"].includes(o.status)) return false;
+      if (!o.payment || o.payment.status !== "PAID") return false;
+      return true;
+    });
+
+    // Unconditional 3.5-min anti-sleep keepalive on live domain so Hostinger LiteSpeed/Passenger never cold-sleeps timers!
+    const publicBase =
+      global.LIVE_PUBLIC_BASE_URL ||
+      process.env.PUBLIC_INVOICE_BASE_URL ||
+      "";
+    if (
+      publicBase &&
+      !publicBase.includes("localhost") &&
+      !publicBase.includes("127.0.0.1") &&
+      nowMs - _lastKeepAliveMs > 3.5 * 60 * 1000
+    ) {
+      _lastKeepAliveMs = nowMs;
+      fetch(`${publicBase.replace(/\/$/, "")}/api/health`).catch(() => {});
+    }
+
+    // ================= 1 & 2. PAID ORDER WAKEUPS & BORZO AUTO-DISPATCH =================
+    for (const order of candidates) {
+      if (!order.prepAlertSent && order.prepStartAt) {
+        const prepMs = new Date(order.prepStartAt).getTime();
+        if (!isNaN(prepMs) && nowMs >= prepMs) {
+          order.prepAlertSent = true;
+          if (order.status === "Scheduled" || order.status === "Order Received") {
+            order.status = "Preparing";
+          }
+          saveDb(db);
+          actions.prepWakeupsSent.push(order.orderId);
+
+          const itemSummary = (order.items || []).map((i) => `${i.name} x${i.qty}`).join(", ");
+          const borzoTimeStr = order.borzoScheduledAt ? formatTimeIST(order.borzoScheduledAt) : "shortly";
+
+          addOwnerNotification({
+            type: "PREORDER_WAKEUP",
+            orderId: order.orderId,
+            title: `⏰ START COOKING: Slot Order #${order.orderId} (${order.deliverySlot})`,
+            message: `1 Hour to slot! Items: ${itemSummary} • Customer: ${order.customer.name} (${order.customer.areaName}) • Borzo auto-books at ${borzoTimeStr}`
+          });
+
+          await sendWhatsAppMessage(order.customer.phone, {
+            type: "text",
+            text: {
+              body:
+                `👨‍🍳 *Kitchen Prep Started (#${order.orderId})*\n` +
+                `Namaskar ${order.customer.name}! Gaav Curry Kitchen has started freshly cooking your meal for your *${order.deliverySlot}* delivery slot. 🍛\n\n` +
+                `We will send your live Borzo rider GPS tracking link & OTP as soon as your food is packed!`
+            }
+          });
+        }
+      }
+
+      if (
+        order.partner &&
+        order.partner.bookingStatus === "SCHEDULED" &&
+        order.borzoScheduledAt &&
+        !_bookingInFlightOrderIds.has(order.orderId)
+      ) {
+        const borzoMs = new Date(order.borzoScheduledAt).getTime();
+        if (!isNaN(borzoMs) && nowMs >= borzoMs) {
+          await executeBorzoBookingForOrder(order, "AUTO_SCHEDULER");
+          actions.borzoBookingsTriggered.push(order.orderId);
+        }
+      }
+    }
+
+    // ================= 3. UNPAID ORDER 10M REMINDER & 45M AUTO-EXPIRY =================
+    for (const order of db.orders || []) {
+      if (!order || order.status !== "Payment Pending") continue;
+      if (order.payment?.status === "AWAITING_OWNER_VERIFY" || order.payment?.status === "PAID") continue;
+
+      const createdMs = new Date(order.createdAt || 0).getTime();
+      if (isNaN(createdMs)) continue;
+      const ageMins = (nowMs - createdMs) / 60000;
+
+      if (ageMins >= 45 && ageMins <= 24 * 60) {
+        order.status = "Cancelled";
+        if (order.payment) order.payment.status = "EXPIRED";
+        order.kitchenNotes = (order.kitchenNotes ? order.kitchenNotes + " • " : "") + "Auto-expired (Unpaid > 45m)";
+        saveDb(db);
+        actions.expiredUnpaidOrders.push(order.orderId);
+      } else if (ageMins >= 10 && ageMins < 45 && !order.paymentReminderSent) {
+        order.paymentReminderSent = true;
+        saveDb(db);
+        actions.paymentRemindersSent.push(order.orderId);
+
+        const payUrl = order.payment?.shortUrl || "";
+        await sendWhatsAppMessage(order.customer.phone, {
+          type: "interactive",
+          interactive: {
+            type: "button",
+            header: { type: "text", text: `⏳ Complete Order #${order.orderId}` },
+            body: {
+              text:
+                `Namaskar ${order.customer.name}! Your Gaav Curry order *#${order.orderId}* (*₹${order.total}*) is awaiting UPI payment so our kitchen can start cooking fresh! 🍛\n\n` +
+                (payUrl ? `👉 *Pay via UPI Link / QR:*\n${payUrl}\n\n` : "") +
+                `Already paid? Tap *I Have Paid* below:`
+            },
+            action: {
+              buttons: [
+                { type: "reply", reply: { id: `CUST_PAID_${order.orderId}`, title: `✅ I Paid ₹${order.total}` } },
+                { type: "reply", reply: { id: "BTN_VIEW_MENU", title: "🍽️ View Menu" } }
+              ]
+            }
+          }
+        });
+      }
+    }
+
+    // ================= 4. 15-MINUTE ABANDONED CART WHATSAPP RECOVERY =================
+    if (db.config?.automations?.autoAbandonedCartReminder !== false) {
+      let botMod = null;
+      try {
+        botMod = require("./whatsappBotEngine");
+      } catch (_) {}
+
+      const sessMap = botMod?.sessions || {};
+      const delayMins = Math.max(5, Number(db.config?.automations?.abandonedCartDelayMins ?? 15));
+
+      for (const sess of Object.values(sessMap)) {
+        if (!sess || !Array.isArray(sess.cart) || sess.cart.length === 0) continue;
+        if (!sess.cartUpdatedAt || sess.abandonedReminderSent) continue;
+
+        const updatedMs = new Date(sess.cartUpdatedAt).getTime();
+        if (isNaN(updatedMs)) continue;
+        const idleMins = (nowMs - updatedMs) / 60000;
+
+        if (idleMins >= delayMins && idleMins <= 12 * 60) {
+          sess.abandonedReminderSent = true;
+          saveWhatsAppSession(sess);
+          actions.abandonedCartRemindersSent.push(sess.phone);
+
+          const itemNames = sess.cart
+            .map((c) => {
+              const m = (db.menu || []).find((d) => d.id === c.id);
+              return m ? `${c.qty}x ${m.name}` : null;
+            })
+            .filter(Boolean)
+            .join(", ");
+
+          await sendWhatsAppMessage(sess.phone, {
+            type: "interactive",
+            interactive: {
+              type: "button",
+              header: { type: "text", text: "🛒 Items Waiting in Your Cart!" },
+              body: {
+                text:
+                  `Namaskar! Your fresh Gavran selection (*${itemNames || "Thali & Specials"}*) is still saved in your Gaav Curry cart. 😋\n\n` +
+                  `💡 *Tip:* Use coupon *GAAV50* on orders ≥ ₹350 or *FIRSTFREE* for Free Solkadhi!\n\n` +
+                  `Ready to complete your order?`
+              },
+              action: {
+                buttons: [
+                  { type: "reply", reply: { id: "BTN_CHECKOUT", title: "✅ Checkout & Pay" } },
+                  { type: "reply", reply: { id: "BTN_EDIT_CART", title: "✏️ Edit Cart / Qty" } },
+                  { type: "reply", reply: { id: "BTN_VIEW_MENU", title: "🍽️ View Menu" } }
+                ]
+              }
+            }
+          });
+        }
+      }
+    }
+
+    // ================= 5. SMART KITCHEN RUSH AUTO-PAUSE (FRESH PAID ORDERS ONLY + COOLDOWN + NO WHATSAPP SPAM) =================
+    const opNow = getOperatingStatus(db.config);
+    const lastRushPauseMs = Number(getKvMeta("lastRushAutoPauseMs") || 0);
+    const rushCooldownPassed = nowMs - lastRushPauseMs >= 60 * 60 * 1000; // Minimum 60-min cooldown between auto-pauses
+
+    if (
+      db.config?.automations?.autoKitchenRushPause !== false &&
+      db.config?.shopOpen &&
+      opNow.isOpenForLive &&
+      !db.config?.pausedUntil &&
+      rushCooldownPassed
+    ) {
+      const rushThreshold = Math.max(3, Number(db.config?.automations?.rushOrderThreshold ?? 8));
+      const pauseMins = Math.max(15, Number(db.config?.automations?.rushPauseDurationMins ?? 30));
+
+      // Count ONLY genuine recent PAID orders from the last 3 hours (never count old unclosed demo/historical orders!)
+      const activeCookingCount = (db.orders || []).filter((o) => {
+        if (!o || (o.status !== "Order Received" && o.status !== "Preparing")) return false;
+        if (o.payment?.status !== "PAID") return false;
+        const createdMs = new Date(o.createdAt || 0).getTime();
+        if (isNaN(createdMs)) return false;
+        return nowMs - createdMs <= 3 * 60 * 60 * 1000;
+      }).length;
+
+      if (activeCookingCount >= rushThreshold) {
+        const untilIso = new Date(nowMs + pauseMins * 60 * 1000).toISOString();
+        db.config.pausedUntil = untilIso;
+        db.config.pauseReason = `Auto Kitchen Rush Guard (${activeCookingCount} live cooking orders)`;
+        setKvMeta("lastRushAutoPauseMs", String(nowMs));
+        saveDb(db);
+        actions.rushAutoPausedUntil = untilIso;
+
+        addOwnerNotification({
+          type: "RUSH_AUTO_PAUSE",
+          title: `⏳ Smart Rush Guard Triggered (${activeCookingCount} Live Cooking Orders)`,
+          message: `Live ordering auto-paused for ${pauseMins} mins (until ${formatTimeIST(untilIso)}). WhatsApp customers are offered upcoming Pre-Order slots.`
+        });
+      }
+    }
+
+    // ================= 6. DAILY 9:30 AM IST MORNING FISH PRICE REMINDER (DASHBOARD NOTIFICATION ONLY) =================
+    const istNow = getIstComponents(now);
+    const todayKey = getIstDateKey(now);
+    if (
+      db.config?.automations?.autoFishPriceMorningAlert !== false &&
+      istNow.hour === 9 &&
+      istNow.minute >= 30 &&
+      getKvMeta("lastFishAlertDate") !== todayKey
+    ) {
+      setKvMeta("lastFishAlertDate", todayKey);
+      actions.morningFishPromptSent = true;
+
+      const fishLines = (db.menu || [])
+        .filter((m) => m.isAPS || /surmai|pomfret|bangda|bombil/i.test(m.name))
+        .map((m) => `${m.name}: ₹${m.price} (${m.inStock ? "In Stock" : "Out"})`)
+        .join(" • ");
+
+      addOwnerNotification({
+        type: "MORNING_FISH_SYNC",
+        title: `🐟 9:30 AM Daily Coastal Fish Rate Reminder`,
+        message: `Current APS Rates: ${fishLines}. Open Menu tab to update today's Sassoon Dock / market catch prices.`
+      });
+    }
+
+    // ================= 7. LIVE BORZO RIDER & DELIVERY STATUS POLLING FALLBACK (EVERY 2 MINS) =================
+    if (nowMs - _lastBorzoActivePollMs >= 2 * 60 * 1000) {
+      _lastBorzoActivePollMs = nowMs;
+      const activeBorzoOrders = (db.orders || []).filter((o) => {
+        if (!o || ["Delivered", "Cancelled", "Rejected"].includes(o.status)) return false;
+        const bId = o.partner?.borzoOrderId;
+        if (!bId || String(bId).startsWith("BORZO_SIM_")) return false;
+        const ageHours = (nowMs - new Date(o.createdAt || 0).getTime()) / (3600 * 1000);
+        return ageHours <= 12;
+      });
+
+      for (const ord of activeBorzoOrders) {
+        try {
+          const infoRes = await getBorzoOrderInfo(ord.partner.borzoOrderId);
+          const bOrd = infoRes?.data?.orders?.[0] || infoRes?.data?.order || null;
+          if (!infoRes?.ok || !bOrd) continue;
+
+          let changed = false;
+          const courier = bOrd.courier || null;
+          const dropPt = bOrd.points?.[1] || {};
+          const trackUrl = dropPt.tracking_url || bOrd.tracking_url || ord.partner.trackingUrl || "";
+          const polledFee = Number(bOrd.payment_amount || bOrd.delivery_fee_amount || 0);
+          if (polledFee > 0 && ord.partner.borzoActualFee !== polledFee) {
+            ord.partner.borzoActualFee = polledFee;
+            changed = true;
+          }
+
+          if (trackUrl && trackUrl !== ord.partner.trackingUrl) {
+            ord.partner.trackingUrl = trackUrl;
+            changed = true;
+          }
+
+          if (courier && courier.name) {
+            if (ord.partner.name !== courier.name || ord.partner.phone !== (courier.phone || "")) {
+              ord.partner.name = courier.name;
+              ord.partner.phone = courier.phone || "";
+              ord.partner.bookingStatus = "AUTO_ASSIGNED";
+              changed = true;
+            }
+            if (!ord.partner.riderAssignedNotified) {
+              ord.partner.riderAssignedNotified = true;
+              changed = true;
+              await sendWhatsAppMessage(ord.customer.phone, {
+                type: "text",
+                text: {
+                  body:
+                    `🛵 *Live Rider Details Updated (#${ord.orderId})*\n` +
+                    `• Rider: *${courier.name}*\n` +
+                    `${courier.phone ? `• Rider Phone: ${courier.phone}\n` : ""}` +
+                    `${ord.otp ? `• Borzo OTP: *${ord.otp}*\n` : ""}` +
+                    `${trackUrl ? `📍 *Live GPS Map:* ${trackUrl}` : ""}`
+                }
+              });
+            }
+          }
+
+          const rawSt = String(bOrd.status || "").toLowerCase();
+          if (["active", "in_transit", "courier_arrived_to_destination"].includes(rawSt) && ord.status === "Preparing") {
+            ord.status = "Out for Delivery";
+            changed = true;
+          } else if (["finished", "delivered", "completed"].includes(rawSt) && ord.status !== "Delivered") {
+            ord.status = "Delivered";
+            changed = true;
+            let botMod = null;
+            try { botMod = require("./whatsappBotEngine"); } catch (_) {}
+            if (botMod?.getSession) {
+              const sess = botMod.getSession(ord.customer.phone);
+              sess.lastOrderId = ord.orderId;
+              sess.step = "AWAITING_FEEDBACK";
+              saveWhatsAppSession(sess);
+            }
+            if (db.config?.automations?.autoPostDeliveryReview !== false) {
+              await sendWhatsAppMessage(ord.customer.phone, {
+                type: "interactive",
+                interactive: {
+                  type: "button",
+                  header: { type: "text", text: `Order ${ord.orderId} Delivered! 🎉` },
+                  body: {
+                    text: `Hope you enjoy your fresh Gavran meal from Gaav Curry Chandivali! 🙏\nHow would you rate today's food & delivery?`
+                  },
+                  action: {
+                    buttons: [
+                      { type: "reply", reply: { id: "RATE_5", title: "⭐⭐⭐⭐⭐ (5/5)" } },
+                      { type: "reply", reply: { id: "RATE_4", title: "⭐⭐⭐⭐ (4/5)" } },
+                      { type: "reply", reply: { id: "RATE_3", title: "⭐⭐⭐ (3/5)" } }
+                    ]
+                  }
+                }
+              });
+            }
+          }
+
+          if (changed) {
+            saveDb(db);
+            actions.borzoStatusSynced.push(ord.orderId);
+          }
+        } catch (_) {}
+      }
+    }
+
+    // ================= 7B. DAILY 12:00 PM IST CUSTOMER LOYALTY RE-ORDER ENGINE =================
+    if (
+      db.config?.automations?.autoLoyaltyNudge !== false &&
+      istNow.hour >= 12 &&
+      istNow.hour <= 20 &&
+      getKvMeta("lastLoyaltyCheckDate") !== todayKey
+    ) {
+      setKvMeta("lastLoyaltyCheckDate", todayKey);
+      const targetDays = Math.max(3, Number(db.config?.automations?.loyaltyNudgeDays ?? 7));
+      const lastOrderByPhone = new Map();
+      for (const o of db.orders || []) {
+        if (!o || o.status !== "Delivered" || !o.customer?.phone) continue;
+        const ph = String(o.customer.phone).replace(/\D/g, "");
+        if (ph.length < 10) continue;
+        const ts = new Date(o.createdAt || 0).getTime();
+        if (isNaN(ts)) continue;
+        const prev = lastOrderByPhone.get(ph);
+        if (!prev || ts > prev.ts) {
+          lastOrderByPhone.set(ph, { ts, name: o.customer.name || "Customer", phone: ph });
+        }
+      }
+
+      const dueCustomers = [];
+      for (const rec of lastOrderByPhone.values()) {
+        const daysSince = Math.floor((nowMs - rec.ts) / (24 * 3600 * 1000));
+        if (daysSince >= targetDays && daysSince <= targetDays + 2) {
+          dueCustomers.push(rec);
+        }
+      }
+
+      if (dueCustomers.length > 0) {
+        const tplName = String(db.config?.automations?.loyaltyTemplateName || "").trim();
+        let sentTplCount = 0;
+        if (tplName) {
+          for (const c of dueCustomers.slice(0, 25)) {
+            const res = await sendWhatsAppMessage(c.phone, {
+              type: "template",
+              template: {
+                name: tplName,
+                language: { code: db.config?.automations?.loyaltyTemplateLang || "en" },
+                components: [
+                  {
+                    type: "body",
+                    parameters: [{ type: "text", text: c.name }]
+                  }
+                ]
+              }
+            });
+            if (res.ok) sentTplCount++;
+          }
+        }
+
+        addOwnerNotification({
+          type: "LOYALTY_REMINDER",
+          title: `🎂 ${dueCustomers.length} Customer(s) Due for ${targetDays}-Day Re-Order`,
+          message:
+            `Past patrons (${dueCustomers.slice(0, 5).map((c) => c.name).join(", ")}) ordered ${targetDays} days ago.` +
+            (sentTplCount > 0
+              ? ` Auto-sent '${tplName}' template to ${sentTplCount} customer(s)!`
+              : ` Open Customers & CRM -> Broadcast Template to invite them back!`)
+        });
+      }
+    }
+
+    // ================= 8. NIGHTLY 11:30 PM IST DAILY CLOSING SUMMARY (DASHBOARD NOTIFICATION + ROLLING SQLITE BACKUP) =================
+    if (istNow.hour === 23 && istNow.minute >= 30 && getKvMeta("lastNightlyReportDate") !== todayKey) {
+      setKvMeta("lastNightlyReportDate", todayKey);
+      actions.nightlyClosingReportSent = true;
+
+      let backupNote = "";
+      try {
+        const bk = createSqliteBackupSnapshot(`gaavcurry-${todayKey}.sqlite`);
+        backupNote = ` • Auto DB Backup saved (${bk.fileName}, ${bk.sizeKB} KB)`;
+      } catch (_) {}
+
+      const todaysOrders = (db.orders || []).filter((o) => getIstDateKey(new Date(o.createdAt || 0)) === todayKey);
+      const paidValid = todaysOrders.filter(
+        (o) =>
+          !["Cancelled", "Rejected", "Payment Pending", "Payment Verification Pending"].includes(o.status) &&
+          o.payment?.status === "PAID"
+      );
+      const cancelledToday = todaysOrders.filter((o) => o.status === "Cancelled" || o.status === "Rejected").length;
+      const totalRevenue = paidValid.reduce((s, o) => s + (Number(o.total) || 0), 0);
+
+      const dishCountMap = {};
+      paidValid.forEach((o) => {
+        (o.items || []).forEach((it) => {
+          if (!it.name || it.isFreeAddon || it.isAddon) return;
+          dishCountMap[it.name] = (dishCountMap[it.name] || 0) + (Number(it.qty) || 1);
+        });
+      });
+      const topEntry = Object.entries(dishCountMap).sort((a, b) => b[1] - a[1])[0];
+      const topDishStr = topEntry ? `${topEntry[0]} (${topEntry[1]}x)` : "—";
+      const upcomingPreOrders = (db.orders || []).filter((o) => o.status === "Scheduled").length;
+
+      addOwnerNotification({
+        type: "DAILY_CLOSING_REPORT",
+        title: `📊 Daily Closing Summary (${todayKey}) • ₹${totalRevenue.toLocaleString("en-IN")}`,
+        message: `Paid Orders: ${paidValid.length} • Verified Sales: ₹${totalRevenue.toLocaleString("en-IN")} • Top Dish: ${topDishStr} • Cancelled: ${cancelledToday} • Scheduled Pre-Orders: ${upcomingPreOrders}${backupNote}`
+      });
+    }
+
+    // ================= 9. BACKGROUND BORZO WALLET BALANCE CHECK (EVERY 10 MINS) =================
+    if (nowMs - _lastWalletCheckMs >= 10 * 60 * 1000) {
+      getBorzoWalletStatus(false).catch(() => {});
+    }
+  } catch (err) {
+    console.error("Error in processScheduledOrdersTick:", err);
+  } finally {
+    _isTickRunning = false;
+  }
+
+  return actions;
+}
+
+/**
+ * Manual instant override from Owner Dashboard ("🚀 Book Borzo Now")
+ */
+async function triggerImmediateBorzoBooking(orderId) {
+  const order = (db.orders || []).find((o) => o.orderId === orderId);
+  if (!order) {
+    return { ok: false, error: "Order not found." };
+  }
+  if (order.status === "Cancelled" || order.status === "Rejected") {
+    return { ok: false, error: "Cannot book Borzo for a cancelled/rejected order." };
+  }
+
+  order.prepAlertSent = true;
+  const partner = await executeBorzoBookingForOrder(order, "MANUAL_NOW");
+  if (!partner || partner.ok === false || ["PENDING_WALLET_TOPUP", "FAILED_MANUAL_NEEDED"].includes(partner.bookingStatus)) {
+    return {
+      ok: false,
+      needsWalletTopup: !!partner?.needsWalletTopup || partner?.bookingStatus === "PENDING_WALLET_TOPUP",
+      error:
+        partner?.needsWalletTopup || partner?.bookingStatus === "PENDING_WALLET_TOPUP"
+          ? "Borzo Wallet Insufficient Balance! Please recharge your Borzo Business wallet and click Retry Borzo."
+          : `Borzo Booking Failed: ${partner?.error || "Check Borzo API / Addresses"}`,
+      order,
+      partner
+    };
+  }
+  return { ok: true, order, partner };
+}
+
+function startDispatchScheduler() {
+  if (_schedulerInterval) return;
+  setTimeout(() => {
+    getBorzoWalletStatus(true).catch(() => {});
+    processScheduledOrdersTick().catch((err) => console.error("Initial scheduler tick error:", err));
+  }, 3000);
+
+  _schedulerInterval = setInterval(() => {
+    processScheduledOrdersTick().catch((err) => console.error("Scheduler interval tick error:", err));
+  }, 30 * 1000);
+
+  if (typeof _schedulerInterval.unref === "function") {
+    _schedulerInterval.unref();
+  }
+}
+
+module.exports = {
+  formatTimeIST,
+  formatDateTimeIST,
+  isLiveSlotLabel,
+  getAvailableTimeSlots,
+  parseSlotStartTimeIST,
+  scheduleOrderAfterPayment,
+  executeBorzoBookingForOrder,
+  processScheduledOrdersTick,
+  triggerImmediateBorzoBooking,
+  getBorzoWalletStatus,
+  getCachedBorzoWalletSnapshot,
+  startDispatchScheduler
+};

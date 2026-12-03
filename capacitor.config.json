@@ -1,0 +1,20 @@
+{
+  "appId": "in.aurafam.gaavcurry",
+  "appName": "Gaav Curry",
+  "webDir": "public",
+  "server": {
+    "url": "https://gaavcurry.aurafam.in",
+    "cleartext": false,
+    "allowNavigation": [
+      "gaavcurry.aurafam.in",
+      "*.razorpay.com",
+      "*.cashfree.com"
+    ]
+  },
+  "plugins": {
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#064e3b"
+    }
+  }
+}

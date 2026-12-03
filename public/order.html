@@ -1,0 +1,1133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <link rel="icon" type="image/png" href="/gaavcurry-icon.png" />
+  <title>Gaav Curry • Fast Direct Online Menu (0% Commission)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --primary: #065f46;
+      --primary-light: #059669;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 100px;
+    }
+    .hero {
+      background: linear-gradient(135deg, #064e3b 0%, #047857 100%);
+      color: #fff;
+      padding: 18px 16px 14px;
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+    }
+    .hero-top {
+      max-width: 760px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .hero h1 { font-size: 1.15rem; font-weight: 800; letter-spacing: -0.01em; }
+    .hero p { font-size: 0.76rem; color: #a7f3d0; margin-top: 2px; }
+    .status-pill {
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.16);
+      border: 1px solid rgba(255,255,255,0.28);
+      white-space: nowrap;
+    }
+    .search-row {
+      max-width: 760px;
+      margin: 10px auto 0;
+      display: flex;
+      gap: 8px;
+    }
+    .search-input {
+      flex: 1;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: none;
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      outline: none;
+    }
+    .veg-btn {
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1.5px solid rgba(255,255,255,0.4);
+      background: rgba(255,255,255,0.12);
+      color: #fff;
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .veg-btn.active {
+      background: #dcfce7;
+      color: #166534;
+      border-color: #86efac;
+    }
+    .cats-strip {
+      max-width: 760px;
+      margin: 0 auto;
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 12px 16px 8px;
+      scrollbar-width: none;
+    }
+    .cats-strip::-webkit-scrollbar { display: none; }
+    .cat-chip {
+      padding: 7px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: #334155;
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .cat-chip.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .container {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 4px 16px 24px;
+    }
+    .promo-strip {
+      background: #ecfdf5;
+      border: 1px dashed #34d399;
+      color: #065f46;
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+    .menu-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .dish-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    }
+    .dish-card.soldout { opacity: 0.55; }
+    .dish-left { flex: 1; min-width: 0; }
+    .dish-badges { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; flex-wrap: wrap; }
+    .dish-title { font-size: 0.94rem; font-weight: 800; color: var(--text); }
+    .dish-marathi { font-size: 0.74rem; color: var(--muted); }
+    .dish-desc { font-size: 0.75rem; color: #475569; margin-top: 4px; line-height: 1.35; }
+    .dish-price-row { margin-top: 6px; display: flex; align-items: center; gap: 8px; }
+    .dish-price { font-size: 0.96rem; font-weight: 800; color: var(--primary); }
+    .dish-qty-meta { font-size: 0.7rem; background: #f1f5f9; color: #475569; padding: 2px 7px; border-radius: 5px; font-weight: 700; }
+    .badge-tag { font-size: 0.66rem; background: #fef3c7; color: #92400e; padding: 2px 6px; border-radius: 4px; font-weight: 800; }
+    .dish-right {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+    .dish-thumb {
+      width: 78px;
+      height: 78px;
+      border-radius: 11px;
+      object-fit: cover;
+      border: 1px solid var(--border);
+      background: #f1f5f9;
+      display: block;
+    }
+    .upsell-strip {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 4px 0 8px;
+      margin-bottom: 10px;
+      scrollbar-width: none;
+    }
+    .upsell-strip::-webkit-scrollbar { display: none; }
+    .upsell-chip {
+      flex-shrink: 0;
+      background: #f0fdf4;
+      border: 1px solid #86efac;
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: #065f46;
+      cursor: pointer;
+    }
+    .btn-add {
+      background: #ecfdf5;
+      color: var(--primary);
+      border: 1.5px solid #6ee7b7;
+      font-family: inherit;
+      font-weight: 800;
+      font-size: 0.84rem;
+      padding: 8px 18px;
+      border-radius: 9px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .qty-stepper {
+      display: inline-flex;
+      align-items: center;
+      background: var(--primary);
+      color: #fff;
+      border-radius: 9px;
+      overflow: hidden;
+    }
+    .qty-stepper button {
+      background: none;
+      border: none;
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 800;
+      padding: 7px 12px;
+      cursor: pointer;
+    }
+    .qty-stepper span {
+      min-width: 22px;
+      text-align: center;
+      font-size: 0.86rem;
+      font-weight: 800;
+    }
+    .sticky-cart-bar {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: calc(100% - 24px);
+      max-width: 720px;
+      background: #064e3b;
+      color: #fff;
+      padding: 13px 16px;
+      border-radius: 14px;
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 10px 25px rgba(6, 78, 59, 0.38);
+      z-index: 50;
+      cursor: pointer;
+    }
+    .sticky-cart-bar.visible { display: flex; }
+    .checkout-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(15,23,42,0.6);
+      z-index: 90;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .checkout-modal.open { display: flex; }
+    .checkout-sheet {
+      background: #fff;
+      width: 100%;
+      max-width: 640px;
+      max-height: 92vh;
+      overflow-y: auto;
+      border-radius: 20px 20px 0 0;
+      padding: 18px 18px 26px;
+    }
+    .form-group { margin-bottom: 11px; }
+    .form-group label { display: block; font-size: 0.76rem; font-weight: 800; color: #334155; margin-bottom: 4px; }
+    .form-group input, .form-group select, .form-group textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .bill-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 13px;
+      font-size: 0.82rem;
+      margin: 12px 0;
+    }
+    .bill-line { display: flex; justify-content: space-between; margin-bottom: 4px; }
+    .bill-total { display: flex; justify-content: space-between; border-top: 1px solid #cbd5e1; padding-top: 6px; margin-top: 4px; font-size: 1rem; font-weight: 800; color: var(--primary); }
+    .btn-place-order {
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 11px;
+      background: #16a34a;
+      color: #fff;
+      font-family: inherit;
+      font-size: 0.96rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .btn-place-order:disabled { opacity: 0.5; cursor: not-allowed; }
+    .sort-bar {
+      max-width: 760px;
+      margin: 0 auto 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .sort-pills {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .sort-pills::-webkit-scrollbar { display: none; }
+    .sort-pill {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: #475569;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .sort-pill.active {
+      background: #ecfdf5;
+      color: var(--primary);
+      border-color: #6ee7b7;
+    }
+    .cat-section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 2px 4px;
+      margin-top: 8px;
+      border-bottom: 1.5px solid #e2e8f0;
+    }
+    .cat-section-header:first-child { margin-top: 0; }
+    .cat-section-title {
+      font-size: 1rem;
+      font-weight: 800;
+      color: #0f172a;
+    }
+    .cat-section-count {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #64748b;
+      background: #f1f5f9;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .floating-menu-btn {
+      position: fixed;
+      right: 16px;
+      bottom: 20px;
+      z-index: 75;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: rgba(24, 24, 27, 0.92);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+      padding: 11px 18px;
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 800;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+      cursor: pointer;
+      transition: bottom 0.2s ease, transform 0.15s ease;
+    }
+    .floating-menu-btn:active { transform: scale(0.96); }
+    .floating-menu-btn.has-cart { bottom: 84px; }
+    .menu-popover-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.22);
+      z-index: 72;
+      display: none;
+    }
+    .menu-popover-backdrop.open { display: block; }
+    .menu-popover {
+      position: fixed;
+      right: 16px;
+      bottom: 74px;
+      width: min(300px, calc(100vw - 32px));
+      max-height: 58vh;
+      overflow-y: auto;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(226, 232, 240, 0.95);
+      border-radius: 18px;
+      padding: 8px 6px;
+      box-shadow: 0 20px 45px rgba(15, 23, 42, 0.24);
+      z-index: 74;
+      display: none;
+    }
+    .menu-popover.open { display: block; }
+    .menu-popover.has-cart { bottom: 138px; }
+    .menu-popover-item {
+      width: 100%;
+      background: none;
+      border: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 11px 14px;
+      border-radius: 11px;
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #1e293b;
+      cursor: pointer;
+      text-align: left;
+    }
+    .menu-popover-item:hover { background: #f1f5f9; }
+    .menu-popover-item.active {
+      color: var(--primary);
+      font-weight: 800;
+      background: #ecfdf5;
+    }
+    .menu-popover-count {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: #475569;
+      font-variant-numeric: tabular-nums;
+    }
+    .menu-popover-item.active .menu-popover-count { color: var(--primary); }
+    @media (max-width: 480px) {
+      .hero-top { flex-wrap: wrap; }
+      #checkoutModal form div[style*="grid-template-columns:1fr 1fr"] {
+        grid-template-columns: 1fr !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-top">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <img src="/gaavcurry-logo.png" alt="Gaav Curry" style="height:44px; width:auto; background:#fff; padding:4px 8px; border-radius:10px; box-shadow:0 2px 8px rgba(0,0,0,0.18);" />
+        <div>
+          <h1>Gaav Curry • Chav Maharashtrachi</h1>
+          <p>Chandivali Kitchen, Powai • Direct 40 km Mumbai Delivery (0% App Fee)</p>
+        </div>
+      </div>
+      <span id="storeStatusPill" class="status-pill">🟢 Open</span>
+    </div>
+    <div class="search-row">
+      <input type="text" id="searchDish" class="search-input" placeholder="🔍 Search Chicken Thali, Surmai, Bhakari..." oninput="renderMenu()" />
+      <button type="button" id="btnPureVeg" class="veg-btn" onclick="toggleVegOnly()">🟢 Veg Only</button>
+    </div>
+  </header>
+
+  <div class="cats-strip" id="categoryStrip"></div>
+
+  <main class="container">
+    <div class="promo-strip" id="promoBanner">
+      🎁 Free Konkani Solkadhi with Thali • Free Delivery within 6 km on ₹499+ • Use <strong>GAAV50</strong> or <strong>FIRSTFREE</strong>!
+    </div>
+    <div class="sort-bar">
+      <div class="sort-pills" id="sortPillsBar">
+        <button type="button" class="sort-pill active" data-sort="RECOMMENDED" onclick="setSortMode('RECOMMENDED')">✨ Recommended</button>
+        <button type="button" class="sort-pill" data-sort="PRICE_ASC" onclick="setSortMode('PRICE_ASC')">₹ Low → High</button>
+        <button type="button" class="sort-pill" data-sort="PRICE_DESC" onclick="setSortMode('PRICE_DESC')">₹ High → Low</button>
+        <button type="button" class="sort-pill" data-sort="VEG_FIRST" onclick="setSortMode('VEG_FIRST')">🟢 Veg First</button>
+      </div>
+      <span id="menuCountSummary" style="font-size:0.74rem; font-weight:700; color:#64748b;"></span>
+    </div>
+    <div class="menu-grid" id="menuContainer">
+      <div style="text-align:center; padding:36px; color:#64748b;">Loading fresh menu...</div>
+    </div>
+
+    <footer style="margin-top:28px; margin-bottom:90px; padding:18px 16px; border-top:1px solid #e2e8f0; text-align:center; font-size:0.8rem; color:#475569; background:#f8fafc; border-radius:12px;">
+      <div style="font-weight:800; color:#0f172a; font-size:0.9rem; margin-bottom:4px;">PARAMPARA FOODS</div>
+      <div>Gaav Curry • Chav Maharashtrachi • Chandivali, Powai, Mumbai - 400072</div>
+      <div style="margin-top:6px; display:flex; justify-content:center; gap:14px; flex-wrap:wrap;">
+        <a href="tel:+919833628782" style="color:#065f46; font-weight:700; text-decoration:none;">📞 +91 9833628782</a>
+        <a href="mailto:gaavcurry2013@gmail.com" style="color:#065f46; font-weight:700; text-decoration:none;">✉️ gaavcurry2013@gmail.com</a>
+      </div>
+    </footer>
+  </main>
+
+  <!-- Zomato-style Floating Menu Button & Category Popover -->
+  <div id="menuPopoverBackdrop" class="menu-popover-backdrop" onclick="closeMenuPopover()"></div>
+  <div id="menuPopover" class="menu-popover" role="dialog" aria-label="Menu Categories"></div>
+  <button type="button" id="floatingMenuBtn" class="floating-menu-btn" onclick="toggleMenuPopover()">
+    <span id="floatingMenuIcon">🍴</span>
+    <span id="floatingMenuLabel">Menu</span>
+  </button>
+
+  <div id="stickyCartBar" class="sticky-cart-bar" onclick="openCheckoutSheet()">
+    <div>
+      <strong id="stickyCountText" style="font-size:0.92rem; display:block;">0 Items</strong>
+      <span id="stickySubtotalText" style="font-size:0.76rem; color:#a7f3d0;">Tap to confirm address &amp; pay via UPI</span>
+    </div>
+    <div style="font-weight:800; font-size:0.92rem; background:#10b981; padding:7px 14px; border-radius:9px;">
+      Checkout →
+    </div>
+  </div>
+
+  <div id="checkoutModal" class="checkout-modal" onclick="if(event.target===this)closeCheckoutSheet()">
+    <div class="checkout-sheet">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 style="font-size:1.05rem; font-weight:800;">🧾 Complete Your Order</h3>
+        <button type="button" onclick="closeCheckoutSheet()" style="background:#f1f5f9; border:none; border-radius:999px; width:30px; height:30px; font-weight:800; cursor:pointer;">✕</button>
+      </div>
+
+      <div id="freeOfferProgress" style="background:#ecfdf5; border:1px solid #a7f3d0; color:#065f46; padding:8px 11px; border-radius:9px; font-size:0.76rem; font-weight:800; margin-bottom:10px;"></div>
+
+      <div id="sheetItemsList" style="margin-bottom:10px; display:flex; flex-direction:column; gap:6px;"></div>
+
+      <div id="thaliSharingBox" class="form-group" style="display:none; background:#fffbeb; border:1px solid #fde68a; padding:9px 11px; border-radius:9px;">
+        <label style="color:#92400e;">🍱 Thali Sharing Option (Extra Bhakari + Rice + Rassa)</label>
+        <select id="thaliSharingSelect" onchange="recalculateBill()">
+          <option value="">1 Person (Standard Full Thali)</option>
+        </select>
+      </div>
+
+      <div id="quickAddonsWrap" style="display:none;">
+        <div style="font-size:0.74rem; font-weight:800; color:#475569; margin-bottom:4px;">⚡ Complete Your Gavran Meal (1-Tap Add):</div>
+        <div id="quickAddonsStrip" class="upsell-strip"></div>
+      </div>
+
+      <form onsubmit="submitDirectWebOrder(event)">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <div class="form-group">
+            <label>Your Name *</label>
+            <input type="text" id="custName" required placeholder="e.g. Rohit Patil" />
+          </div>
+          <div class="form-group">
+            <label>WhatsApp Number (10 digits) *</label>
+            <input type="tel" id="custPhone" required placeholder="e.g. 9820098200" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+            <label style="margin:0;">Full Delivery Address (Flat/Bldg, Area &amp; Pincode) *</label>
+            <button type="button" onclick="detectLiveGps()" style="background:#dcfce7; color:#166534; border:1px solid #86efac; border-radius:6px; padding:2px 8px; font-size:0.72rem; font-weight:800; cursor:pointer;">📍 Use Live GPS</button>
+          </div>
+          <textarea id="custAddress" rows="2" required placeholder="e.g. Flat 502, Nahar Amrit Shakti, Chandivali, Powai 400072" oninput="debouncedCheckAddress()"></textarea>
+          <input type="hidden" id="custLat" value="" />
+          <input type="hidden" id="custLng" value="" />
+          <div id="addrVerdict" style="margin-top:5px; font-size:0.75rem; font-weight:700; color:#475569;">
+            🚚 Enter your Mumbai / Thane / Navi Mumbai address (eligible within 40 km).
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <div class="form-group">
+            <label>🕒 Delivery Time Slot</label>
+            <select id="deliverySlotSelect"></select>
+          </div>
+          <div class="form-group">
+            <label>🏷️ Promo Coupon</label>
+            <select id="couponSelect" onchange="recalculateBill()">
+              <option value="">-- No Coupon --</option>
+            </select>
+            <div id="couponFeedbackMsg" style="font-size:0.72rem; font-weight:700; margin-top:4px; display:none;"></div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>🌶️ Chef / Spice Instructions (Printed on KOT)</label>
+          <input type="text" id="kitchenNotes" maxlength="140" placeholder="e.g. Less spicy, roast Jowar bhakari kadak..." />
+        </div>
+
+        <div class="bill-box">
+          <div class="bill-line"><span>Items Subtotal</span><strong id="billSubtotal">₹0</strong></div>
+          <div class="bill-line" id="billSharingRow" style="display:none; color:#92400e;"><span>Thali Sharing Extra</span><strong id="billSharing">+₹0</strong></div>
+          <div class="bill-line" id="billDiscountRow" style="display:none; color:#16a34a;"><span>Coupon Benefit</span><strong id="billDiscount">-₹0</strong></div>
+          <div class="bill-line"><span>Hygiene Packing</span><strong id="billPacking">₹0</strong></div>
+          <div class="bill-line"><span id="billDeliveryLabel">Borzo Delivery Fee</span><strong id="billDelivery">₹35</strong></div>
+          <div class="bill-line" id="billGstRow" style="display:none;"><span>GST</span><strong id="billGst">₹0</strong></div>
+          <div class="bill-total"><span>Total Payable</span><span id="billGrandTotal">₹0</span></div>
+        </div>
+
+        <button type="submit" id="btnSubmitWebOrder" class="btn-place-order">💳 Proceed to UPI QR Payment</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const webState = {
+      menu: [],
+      categories: [],
+      coupons: [],
+      slots: [],
+      activeCategory: "ALL",
+      vegOnly: false,
+      sortBy: "RECOMMENDED",
+      menuPopoverOpen: false,
+      cart: {}, // id -> qty
+      locCheck: null,
+      pricing: null
+    };
+
+    function esc(s) {
+      return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    }
+
+    async function initWebMenu() {
+      const params = new URLSearchParams(window.location.search);
+      const qPhone = params.get("phone") || "";
+      if (qPhone) {
+        document.getElementById("custPhone").value = qPhone.replace(/^91(\d{10})$/, "$1");
+      }
+
+      const res = await fetch(`/api/public/menu${qPhone ? "?phone=" + encodeURIComponent(qPhone) : ""}`);
+      const data = await res.json();
+      if (!data.ok) return;
+
+      webState.menu = data.menu || [];
+      webState.categories = ["ALL", ...(data.categories || []).filter((c) => c && c !== "All")];
+      webState.coupons = data.coupons || [];
+      webState.slots = data.slots || [];
+      webState.vegShareExtra = data.thaliSharingVegExtra || 100;
+      webState.nonVegShareExtra = data.thaliSharingNonVegExtra || 150;
+      webState.freeDelivMin = data.freeDeliveryThreshold ?? 499;
+
+      const pill = document.getElementById("storeStatusPill");
+      if (data.operatingStatus) {
+        pill.textContent = data.operatingStatus.isOpenForLive ? "🟢 Open Now" : "📅 Pre-Orders Open";
+      }
+
+      if (data.savedCustomer) {
+        if (data.savedCustomer.name && data.savedCustomer.name !== "WhatsApp Customer") {
+          document.getElementById("custName").value = data.savedCustomer.name;
+        }
+        if (data.savedCustomer.address) {
+          document.getElementById("custAddress").value = data.savedCustomer.address;
+          if (data.savedCustomer.latitude && data.savedCustomer.longitude) {
+            document.getElementById("custLat").value = data.savedCustomer.latitude;
+            document.getElementById("custLng").value = data.savedCustomer.longitude;
+          }
+          setTimeout(checkAddressEligibility, 150);
+        }
+      }
+
+      const slotSel = document.getElementById("deliverySlotSelect");
+      slotSel.innerHTML = webState.slots.map((s) => `<option value="${esc(s.label)}">${esc(s.shortTitle || s.label)}</option>`).join("");
+
+      const cpSel = document.getElementById("couponSelect");
+      cpSel.innerHTML = `<option value="">-- Select Offer / Coupon --</option>` +
+        webState.coupons.map((c) => `<option value="${esc(c.code)}">🏷️ ${esc(c.code)} — ${esc(c.description || "")} (Min ₹${c.minOrder || 0})</option>`).join("");
+
+      renderCategories();
+      renderMenu();
+    }
+
+    function renderCategories() {
+      const strip = document.getElementById("categoryStrip");
+      strip.innerHTML = webState.categories.map((cat) => `
+        <button type="button" class="cat-chip ${webState.activeCategory === cat ? "active" : ""}" onclick="selectCat('${esc(cat)}')">
+          ${cat === "ALL" ? "🍽️ All Dishes" : esc(cat)}
+        </button>
+      `).join("");
+      renderMenuPopover();
+    }
+
+    function catSlug(cat) {
+      return "cat-sec-" + String(cat || "other").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    }
+
+    function renderMenuPopover() {
+      const pop = document.getElementById("menuPopover");
+      if (!pop) return;
+      const baseList = webState.menu.filter((d) => !webState.vegOnly || d.isVeg);
+      const rows = webState.categories.map((cat) => {
+        const count = cat === "ALL"
+          ? baseList.length
+          : baseList.filter((d) => d.category === cat).length;
+        if (cat !== "ALL" && count === 0) return "";
+        const active = webState.activeCategory === cat ? "active" : "";
+        const label = cat === "ALL" ? "All Dishes" : esc(cat);
+        return `
+          <button type="button" class="menu-popover-item ${active}" onclick="jumpToCategory('${esc(cat)}')">
+            <span>${label}</span>
+            <span class="menu-popover-count">${count}</span>
+          </button>
+        `;
+      }).join("");
+      pop.innerHTML = rows;
+    }
+
+    window.toggleMenuPopover = function () {
+      webState.menuPopoverOpen = !webState.menuPopoverOpen;
+      if (webState.menuPopoverOpen) renderMenuPopover();
+      document.getElementById("menuPopover")?.classList.toggle("open", webState.menuPopoverOpen);
+      document.getElementById("menuPopoverBackdrop")?.classList.toggle("open", webState.menuPopoverOpen);
+      const icon = document.getElementById("floatingMenuIcon");
+      const label = document.getElementById("floatingMenuLabel");
+      if (icon) icon.textContent = webState.menuPopoverOpen ? "✕" : "🍴";
+      if (label) label.textContent = webState.menuPopoverOpen ? "Close" : "Menu";
+    };
+
+    window.closeMenuPopover = function () {
+      if (!webState.menuPopoverOpen) return;
+      webState.menuPopoverOpen = false;
+      document.getElementById("menuPopover")?.classList.remove("open");
+      document.getElementById("menuPopoverBackdrop")?.classList.remove("open");
+      const icon = document.getElementById("floatingMenuIcon");
+      const label = document.getElementById("floatingMenuLabel");
+      if (icon) icon.textContent = "🍴";
+      if (label) label.textContent = "Menu";
+    };
+
+    window.jumpToCategory = function (cat) {
+      closeMenuPopover();
+      if (cat === "ALL") {
+        webState.activeCategory = "ALL";
+        renderCategories();
+        renderMenu();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+      // Keep ALL view grouped and jump directly to that category section, just like Zomato
+      webState.activeCategory = "ALL";
+      renderCategories();
+      renderMenu();
+      const target = document.getElementById(catSlug(cat));
+      if (target) {
+        target.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    };
+
+    window.selectCat = function (cat) {
+      webState.activeCategory = cat;
+      renderCategories();
+      renderMenu();
+    };
+
+    window.setSortMode = function (mode) {
+      webState.sortBy = mode;
+      document.querySelectorAll(".sort-pill").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.sort === mode);
+      });
+      renderMenu();
+    };
+
+    window.toggleVegOnly = function () {
+      webState.vegOnly = !webState.vegOnly;
+      document.getElementById("btnPureVeg").classList.toggle("active", webState.vegOnly);
+      renderCategories();
+      renderMenu();
+    };
+
+    function sortDishes(arr) {
+      const copy = [...arr];
+      if (webState.sortBy === "PRICE_ASC") {
+        copy.sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0));
+      } else if (webState.sortBy === "PRICE_DESC") {
+        copy.sort((a, b) => (Number(b.price) || 0) - (Number(a.price) || 0));
+      } else if (webState.sortBy === "VEG_FIRST") {
+        copy.sort((a, b) => (b.isVeg ? 1 : 0) - (a.isVeg ? 1 : 0));
+      }
+      return copy;
+    }
+
+    function renderDishCardHtml(d) {
+      const qty = webState.cart[d.id] || 0;
+      const photoHtml = d.imageUrl
+        ? `<img src="${esc(d.imageUrl)}" alt="${esc(d.name)}" class="dish-thumb" loading="lazy" onerror="this.style.display='none'" />`
+        : "";
+      return `
+        <div class="dish-card ${d.inStock ? "" : "soldout"}">
+          <div class="dish-left">
+            <div class="dish-badges">
+              <span>${d.isVeg ? "🟢" : "🔴"}</span>
+              <span class="dish-title">${esc(d.name)}</span>
+              ${d.badge ? `<span class="badge-tag">${esc(d.badge)}</span>` : ""}
+            </div>
+            ${d.marathi ? `<div class="dish-marathi">${esc(d.marathi)}</div>` : ""}
+            ${d.description ? `<div class="dish-desc">${esc(d.description)}</div>` : ""}
+            <div class="dish-price-row">
+              <span class="dish-price">₹${d.price}</span>
+              ${d.quantity ? `<span class="dish-qty-meta">${esc(d.quantity)}</span>` : ""}
+            </div>
+          </div>
+          <div class="dish-right">
+            ${photoHtml}
+            ${!d.inStock
+              ? `<span style="font-size:0.75rem; font-weight:800; color:#dc2626; background:#fee2e2; padding:6px 10px; border-radius:8px;">Sold Out</span>`
+              : qty === 0
+                ? `<button type="button" class="btn-add" onclick="changeQty('${esc(d.id)}', 1)">ADD +</button>`
+                : `<div class="qty-stepper">
+                    <button type="button" onclick="changeQty('${esc(d.id)}', -1)">−</button>
+                    <span>${qty}</span>
+                    <button type="button" onclick="changeQty('${esc(d.id)}', 1)">+</button>
+                  </div>`
+            }
+          </div>
+        </div>
+      `;
+    }
+
+    window.changeQty = function (id, delta) {
+      const next = (webState.cart[id] || 0) + delta;
+      if (next <= 0) delete webState.cart[id];
+      else webState.cart[id] = Math.min(20, next);
+      renderMenu();
+      updateStickyBar();
+      if (document.getElementById("checkoutModal").classList.contains("open")) {
+        renderSheetItems();
+        recalculateBill();
+      }
+    };
+
+    window.renderMenu = function () {
+      const q = (document.getElementById("searchDish").value || "").trim().toLowerCase();
+      const list = webState.menu.filter((d) => {
+        if (webState.vegOnly && !d.isVeg) return false;
+        if (webState.activeCategory !== "ALL" && d.category !== webState.activeCategory) return false;
+        if (q && !d.name.toLowerCase().includes(q) && !(d.description || "").toLowerCase().includes(q) && !(d.marathi || "").includes(q)) {
+          return false;
+        }
+        return true;
+      });
+
+      const box = document.getElementById("menuContainer");
+      const countEl = document.getElementById("menuCountSummary");
+      if (countEl) countEl.textContent = `${list.length} dish${list.length === 1 ? "" : "es"}`;
+
+      if (list.length === 0) {
+        box.innerHTML = `<div style="text-align:center; padding:32px; color:#64748b;">No dishes match your filter.</div>`;
+        return;
+      }
+
+      if (webState.activeCategory === "ALL" && !q) {
+        const orderedCats = webState.categories.filter((c) => c !== "ALL");
+        const sections = orderedCats.map((cat) => {
+          const catItems = sortDishes(list.filter((d) => d.category === cat));
+          if (catItems.length === 0) return "";
+          return `
+            <div id="${catSlug(cat)}" class="cat-section-header">
+              <span class="cat-section-title">${esc(cat)}</span>
+              <span class="cat-section-count">${catItems.length}</span>
+            </div>
+            ${catItems.map(renderDishCardHtml).join("")}
+          `;
+        }).join("");
+        box.innerHTML = sections;
+        return;
+      }
+
+      box.innerHTML = sortDishes(list).map(renderDishCardHtml).join("");
+    };
+
+    function getCartItemsArray() {
+      return Object.entries(webState.cart).map(([id, qty]) => ({ id, qty }));
+    }
+
+    function updateStickyBar() {
+      const entries = getCartItemsArray();
+      const totalQty = entries.reduce((s, e) => s + e.qty, 0);
+      const sub = entries.reduce((s, e) => {
+        const m = webState.menu.find((d) => d.id === e.id);
+        return s + (m ? m.price * e.qty : 0);
+      }, 0);
+      const bar = document.getElementById("stickyCartBar");
+      bar.classList.toggle("visible", totalQty > 0);
+      document.getElementById("floatingMenuBtn")?.classList.toggle("has-cart", totalQty > 0);
+      document.getElementById("menuPopover")?.classList.toggle("has-cart", totalQty > 0);
+      document.getElementById("stickyCountText").textContent = `${totalQty} Item${totalQty > 1 ? "s" : ""} • ₹${sub}`;
+    }
+
+    function renderSheetItems() {
+      const entries = getCartItemsArray();
+      if (entries.length === 0) {
+        closeCheckoutSheet();
+        return;
+      }
+      let hasThali = false;
+      let hasNonVegThali = false;
+      let rawSub = 0;
+
+      document.getElementById("sheetItemsList").innerHTML = entries.map((e) => {
+        const m = webState.menu.find((d) => d.id === e.id);
+        if (!m) return "";
+        rawSub += m.price * e.qty;
+        if (m.isThali) {
+          hasThali = true;
+          if (!m.isVeg) hasNonVegThali = true;
+        }
+        return `
+          <div style="display:flex; justify-content:space-between; align-items:center; background:#f8fafc; padding:8px 10px; border-radius:8px; border:1px solid #e2e8f0;">
+            <div style="font-size:0.83rem; font-weight:700;">${m.isVeg ? "🟢" : "🔴"} ${esc(m.name)} <span style="color:#64748b;">(₹${m.price * e.qty})</span></div>
+            <div class="qty-stepper" style="transform:scale(0.9);">
+              <button type="button" onclick="changeQty('${esc(m.id)}', -1)">−</button>
+              <span>${e.qty}</span>
+              <button type="button" onclick="changeQty('${esc(m.id)}', 1)">+</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      // Smart Free Delivery / Thali Welcome Solkadhi Progress Banner
+      const prog = document.getElementById("freeOfferProgress");
+      const freeMin = webState.freeDelivMin || 499;
+      if (rawSub < freeMin) {
+        prog.innerHTML = `🛵 Add <strong>₹${freeMin - rawSub}</strong> more for <strong>FREE Delivery</strong> (within 6 km)!`;
+      } else {
+        prog.innerHTML = `🎉 <strong>FREE Delivery Unlocked</strong> (within 6 km)!${hasThali ? " + 🎁 Free Solkadhi!" : ""}`;
+      }
+
+      // Thali Sharing Selector
+      const shareBox = document.getElementById("thaliSharingBox");
+      const shareSel = document.getElementById("thaliSharingSelect");
+      if (hasThali) {
+        shareBox.style.display = "block";
+        const curVal = shareSel.value;
+        const shareOptVal = hasNonVegThali ? "NONVEG_SHARING" : "VEG_SHARING";
+        const shareExtra = hasNonVegThali ? (webState.nonVegShareExtra || 150) : (webState.vegShareExtra || 100);
+        shareSel.innerHTML = `
+          <option value="">1 Person (Standard Full Thali)</option>
+          <option value="${shareOptVal}">2-Person Sharing (+₹${shareExtra} Extra Bhakari, Rice &amp; Rassa)</option>
+        `;
+        if (curVal === shareOptVal) shareSel.value = curVal;
+      } else {
+        shareBox.style.display = "none";
+        shareSel.value = "";
+      }
+
+      // 1-Tap Gavran Upsells (Solkadhi, Bhakari, Vade, Starters not yet in cart)
+      const upsellCandidates = webState.menu.filter((m) => {
+        if (!m.inStock || webState.cart[m.id]) return false;
+        if (webState.vegOnly && !m.isVeg) return false;
+        return /solkadhi|bhakari|chapati|vade|papad|kothimbir|gulab/i.test(m.name);
+      }).slice(0, 6);
+      const addonsWrap = document.getElementById("quickAddonsWrap");
+      const addonsStrip = document.getElementById("quickAddonsStrip");
+      if (upsellCandidates.length > 0) {
+        addonsWrap.style.display = "block";
+        addonsStrip.innerHTML = upsellCandidates.map((u) => `
+          <button type="button" class="upsell-chip" onclick="changeQty('${esc(u.id)}', 1)">
+            + ${esc(u.name)} (₹${u.price})
+          </button>
+        `).join("");
+      } else {
+        addonsWrap.style.display = "none";
+      }
+    }
+
+    window.openCheckoutSheet = function () {
+      renderSheetItems();
+      document.getElementById("checkoutModal").classList.add("open");
+      recalculateBill();
+    };
+
+    window.closeCheckoutSheet = function () {
+      document.getElementById("checkoutModal").classList.remove("open");
+    };
+
+    let _addrTimer = null;
+    window.debouncedCheckAddress = function () {
+      document.getElementById("custLat").value = "";
+      document.getElementById("custLng").value = "";
+      clearTimeout(_addrTimer);
+      _addrTimer = setTimeout(checkAddressEligibility, 450);
+    };
+
+    window.detectLiveGps = function () {
+      if (!navigator.geolocation) {
+        alert("GPS not supported on this browser. Please type your area & pincode.");
+        return;
+      }
+      navigator.geolocation.getCurrentPosition((pos) => {
+        document.getElementById("custLat").value = pos.coords.latitude;
+        document.getElementById("custLng").value = pos.coords.longitude;
+        const addrEl = document.getElementById("custAddress");
+        if (!addrEl.value.trim()) {
+          addrEl.value = `GPS Pin (${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)}) — Add Flat/Building Name`;
+        }
+        checkAddressEligibility();
+      }, (err) => alert("Could not fetch GPS: " + err.message));
+    };
+
+    async function checkAddressEligibility() {
+      const addr = document.getElementById("custAddress").value.trim();
+      const lat = document.getElementById("custLat").value;
+      const lng = document.getElementById("custLng").value;
+      if (!addr && !lat) return;
+      try {
+        const res = await fetch("/api/location/check-eligibility", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            locationInput: addr,
+            lat: lat ? Number(lat) : undefined,
+            lng: lng ? Number(lng) : undefined,
+            subtotal: webState.pricing?.subtotal || 400
+          })
+        });
+        const data = await res.json();
+        webState.locCheck = data;
+        const v = document.getElementById("addrVerdict");
+        const btn = document.getElementById("btnSubmitWebOrder");
+        if (data.eligible) {
+          v.style.color = "#15803d";
+          v.textContent = `✅ Delivery Eligible: ${data.locality} (${data.distanceKm} km from Chandivali Kitchen)`;
+          btn.disabled = false;
+        } else {
+          v.style.color = "#dc2626";
+          v.textContent = `❌ Outside 40 km Delivery Radius (${data.locality} • ${data.distanceKm} km)`;
+          btn.disabled = true;
+        }
+        recalculateBill();
+      } catch (_) {}
+    }
+
+    window.recalculateBill = async function () {
+      const items = getCartItemsArray();
+      if (items.length === 0) return;
+      const addr = document.getElementById("custAddress").value.trim();
+      const lat = document.getElementById("custLat").value;
+      const lng = document.getElementById("custLng").value;
+      const couponCode = document.getElementById("couponSelect").value;
+      const thaliSharing = document.getElementById("thaliSharingSelect")?.value || "";
+      const phone = document.getElementById("custPhone")?.value.trim() || "";
+
+      try {
+        const res = await fetch("/api/public/calculate-bill", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            items,
+            address: addr,
+            lat: lat ? Number(lat) : undefined,
+            lng: lng ? Number(lng) : undefined,
+            thaliSharing: thaliSharing || null,
+            couponCode,
+            phone
+          })
+        });
+        const data = await res.json();
+        if (!data.ok || !data.pricing) return;
+        const p = data.pricing;
+        webState.pricing = p;
+
+        document.getElementById("billSubtotal").textContent = `₹${p.itemsSubtotal ?? p.subtotal}`;
+        const shareRow = document.getElementById("billSharingRow");
+        if (p.sharingExtra > 0) {
+          shareRow.style.display = "flex";
+          document.getElementById("billSharing").textContent = `+₹${p.sharingExtra}`;
+        } else {
+          shareRow.style.display = "none";
+        }
+
+        const cpMsg = document.getElementById("couponFeedbackMsg");
+        if (couponCode && p.couponError) {
+          cpMsg.style.display = "block";
+          cpMsg.style.color = "#dc2626";
+          cpMsg.textContent = `⚠️ ${p.couponError}`;
+        } else if (p.couponApplied) {
+          cpMsg.style.display = "block";
+          cpMsg.style.color = "#15803d";
+          cpMsg.textContent = `✅ ${p.couponApplied} applied!`;
+        } else {
+          cpMsg.style.display = "none";
+        }
+        const discRow = document.getElementById("billDiscountRow");
+        if (p.couponDiscount > 0 || p.couponFreeItem) {
+          discRow.style.display = "flex";
+          document.getElementById("billDiscount").textContent = p.couponFreeItem
+            ? `FREE ${p.couponFreeItem}`
+            : `-₹${p.couponDiscount}`;
+        } else {
+          discRow.style.display = "none";
+        }
+        document.getElementById("billPacking").textContent = p.packingCharge > 0 ? `₹${p.packingCharge}` : "FREE";
+        document.getElementById("billDelivery").textContent = p.isFreeDelivery ? "FREE (₹0)" : `₹${p.deliveryCharge}`;
+        const gstRow = document.getElementById("billGstRow");
+        if (p.gstEnabled && p.gstAmount > 0) {
+          gstRow.style.display = "flex";
+          document.getElementById("billGst").textContent = `₹${p.gstAmount}`;
+        } else {
+          gstRow.style.display = "none";
+        }
+        document.getElementById("billGrandTotal").textContent = `₹${p.total}`;
+      } catch (_) {}
+    };
+
+    window.submitDirectWebOrder = async function (e) {
+      e.preventDefault();
+      const items = getCartItemsArray();
+      if (items.length === 0) return;
+      const btn = document.getElementById("btnSubmitWebOrder");
+      btn.disabled = true;
+      btn.textContent = "⏳ Creating Order & UPI QR...";
+
+      try {
+        const res = await fetch("/api/public/web-order", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: document.getElementById("custName").value.trim(),
+            phone: document.getElementById("custPhone").value.trim(),
+            address: document.getElementById("custAddress").value.trim(),
+            lat: document.getElementById("custLat").value ? Number(document.getElementById("custLat").value) : undefined,
+            lng: document.getElementById("custLng").value ? Number(document.getElementById("custLng").value) : undefined,
+            deliverySlot: document.getElementById("deliverySlotSelect").value,
+            couponCode: document.getElementById("couponSelect").value,
+            thaliSharing: document.getElementById("thaliSharingSelect")?.value || null,
+            kitchenNotes: document.getElementById("kitchenNotes").value.trim(),
+            items
+          })
+        });
+        const data = await res.json();
+        if (res.ok && data.ok && data.payUrl) {
+          window.location.href = data.payUrl;
+        } else {
+          alert("⚠️ " + (data.error || "Could not place order. Please check your address."));
+          btn.disabled = false;
+          btn.textContent = "💳 Proceed to UPI QR Payment";
+        }
+      } catch (err) {
+        alert("Network error: " + err.message);
+        btn.disabled = false;
+        btn.textContent = "💳 Proceed to UPI QR Payment";
+      }
+    };
+
+    initWebMenu();
+  </script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+{
+  "name": "gaavcurry-whatsapp-automation",
+  "version": "1.0.0",
+  "description": "GaavCurry - Chav Maharashtrachi (Chandivali, Powai) Complete WhatsApp Ordering Bot, Owner Dashboard, KOT Print, Excel Menu Importer & Razorpay/Porter API Automation",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "cap:sync": "npx cap sync android",
+    "android:build": "npx cap sync android && cd android && gradlew.bat assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/cli": "^9.0.0",
+    "@capacitor/core": "^9.0.0",
+    "@capacitor/status-bar": "^9.0.2",
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "multer": "^1.4.5-lts.1",
+    "qrcode": "^1.5.4",
+    "ssh2": "^1.17.0",
+    "xlsx": "^0.18.5"
+  }
+}
