@@ -2087,6 +2087,7 @@ function renderActiveChat(thread) {
       <div style="display:flex; align-items:center; gap:6px;">
         ${winPill}
         <button type="button" class="btn-tbl-action" style="padding:4px 7px; font-size:0.75rem; line-height:1;" onclick="manualSyncActiveChat()" title="Sync latest WhatsApp messages">🔄</button>
+        ${state.authRole === "ADMIN" ? `<button type="button" class="btn-tbl-action" style="padding:4px 7px; font-size:0.75rem; line-height:1; background:#fef2f2; color:#dc2626; border:1px solid #fecaca;" onclick="deleteActiveChat()" title="Delete this WhatsApp chat">🗑️</button>` : ""}
       </div>
     `;
   }
@@ -5083,3 +5084,40 @@ window.clearWhatsappConfig = async function () {
     }
   }, { passive: true });
 })();
+
+window.deleteActiveChat = async function () {
+  const phone = state.activeChatPhone;
+  if (!phone) return;
+  const label = state.activeChatThread?.name || state.activeChatThread?.customerName || `+${phone}`;
+  if (!confirm(`Delete WhatsApp chat with ${label}? (Orders aur customer record safe rahenge.)`)) return;
+  try {
+    const res = await fetch(`/api/chats/${encodeURIComponent(phone)}`, { method: "DELETE" });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      alert("⚠️ " + (data.error || "Failed to delete chat."));
+      return;
+    }
+    state.activeChatPhone = null;
+    state.activeChatThread = null;
+    const nameEl = document.getElementById("activeChatName");
+    if (nameEl) nameEl.textContent = "Select a Customer to Chat";
+    const phoneEl = document.getElementById("activeChatPhone");
+    if (phoneEl) phoneEl.textContent = "Direct two-way Meta WhatsApp Cloud API messaging";
+    const actionsEl = document.getElementById("activeChatActions");
+    if (actionsEl) actionsEl.innerHTML = "";
+    const msgArea = document.getElementById("chatMessagesArea");
+    if (msgArea) {
+      msgArea.innerHTML = `
+        <div class="chat-placeholder">
+          <span class="placeholder-icon">💬</span>
+          <strong>Select a customer thread from the left</strong>
+          <p>You can read incoming WhatsApp messages, reply in real-time, and send live Borzo tracking links directly to their WhatsApp!</p>
+        </div>
+      `;
+    }
+    if (typeof window.closeMobileChat === "function") window.closeMobileChat();
+    if (typeof loadChatThreads === "function") await loadChatThreads();
+  } catch (err) {
+    alert("⚠️ Error deleting chat: " + err.message);
+  }
+};

@@ -2668,6 +2668,25 @@ app.post("/api/chats/new", async (req, res) => {
   res.json({ ok: true, message: msgObj, thread: db.chatThreads[cleanPhone] });
 });
 
+app.delete("/api/chats/:phone", requireAdmin, (req, res) => {
+  const cleanPhone = normalizePhone(req.params.phone);
+  if (!cleanPhone || !db.chatThreads?.[cleanPhone]) {
+    return res.status(404).json({ ok: false, error: "Chat thread not found." });
+  }
+  const custName = db.chatThreads[cleanPhone].customerName || cleanPhone;
+  delete db.chatThreads[cleanPhone];
+  saveDb(db);
+
+  addAuditLog({
+    action: "CHAT_THREAD_DELETED",
+    status: "INFO",
+    details: `Deleted WhatsApp chat thread for ${custName} (${cleanPhone})`,
+    req
+  });
+
+  res.json({ ok: true, deletedPhone: cleanPhone });
+});
+
 app.post("/api/notifications/clear", (req, res) => {
   db.ownerNotifications = [];
   saveDb(db);
