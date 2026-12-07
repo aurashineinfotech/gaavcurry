@@ -619,6 +619,10 @@ app.get("/order", (req, res) => {
   res.sendFile(path.join(__dirname, "public", "order.html"));
 });
 
+app.get(["/contact", "/contact-us"], (req, res) => {
+  res.sendFile(path.join(__dirname, "public", "contact.html"));
+});
+
 app.get("/api/public/menu", (req, res) => {
   const info = getClientInfo(req);
   if (!checkRateLimit("pub_menu", info.ip, 120, 60 * 1000).allowed) {
