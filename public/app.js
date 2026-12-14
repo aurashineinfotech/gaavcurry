@@ -4709,6 +4709,9 @@ function escapeHtml(str) {
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
 }
+function esc(str) {
+  return escapeHtml(str);
+}
 
 // ================= 17. KITCHEN DISPLAY SYSTEM (KDS) PREP BOARD & META BROADCASTS =================
 
