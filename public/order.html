@@ -447,10 +447,13 @@
         <img src="/gaavcurry-logo.png" alt="Gaav Curry" style="height:44px; width:auto; background:#fff; padding:4px 8px; border-radius:10px; box-shadow:0 2px 8px rgba(0,0,0,0.18);" />
         <div>
           <h1>Gaav Curry • Chav Maharashtrachi</h1>
-          <p>Chandivali Kitchen, Powai • Direct 40 km Mumbai Delivery (0% App Fee)</p>
+          <p id="heroSubText">Chandivali Kitchen, Powai • Direct 40 km Mumbai Delivery (0% App Fee)</p>
         </div>
       </div>
-      <span id="storeStatusPill" class="status-pill">🟢 Open</span>
+      <div style="display:flex; gap:6px; align-items:center;">
+        <span id="dineInHeroBadge" style="display:none; background:#fef3c7; color:#92400e; padding:4px 10px; border-radius:999px; font-size:0.74rem; font-weight:800;">🍽️ Dine-In</span>
+        <span id="storeStatusPill" class="status-pill">🟢 Open</span>
+      </div>
     </div>
     <div class="search-row">
       <input type="text" id="searchDish" class="search-input" placeholder="🔍 Search Chicken Thali, Surmai, Bhakari..." oninput="renderMenu()" />
@@ -459,6 +462,16 @@
   </header>
 
   <div class="cats-strip" id="categoryStrip"></div>
+
+  <div id="topDeliverToBar" style="max-width:980px; margin:8px auto 0; padding:0 14px;">
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:8px 12px; font-size:0.78rem;">
+      <div style="flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+        <span style="font-weight:800; color:#065f46;">📍 Delivering to:</span>
+        <span id="topDeliverToText" style="color:#334155; font-weight:600;">Set your delivery address</span>
+      </div>
+      <button type="button" onclick="openCartAndChangeAddress()" style="background:#fff; border:1px solid #065f46; color:#065f46; border-radius:7px; padding:4px 10px; font-size:0.74rem; font-weight:800; cursor:pointer; white-space:nowrap;">Change / Add</button>
+    </div>
+  </div>
 
   <main class="container">
     <div class="promo-strip" id="promoBanner">
@@ -533,29 +546,87 @@
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
           <div class="form-group">
             <label>Your Name *</label>
-            <input type="text" id="custName" required placeholder="e.g. Rohit Patil" />
+            <input type="text" id="custName" required placeholder="e.g. Rohit Patil" oninput="persistLocalProfile()" />
           </div>
           <div class="form-group">
             <label>WhatsApp Number (10 digits) *</label>
-            <input type="tel" id="custPhone" required placeholder="e.g. 9820098200" />
+            <input type="tel" id="custPhone" required placeholder="e.g. 9820098200" oninput="onCustomerPhoneInput()" />
           </div>
         </div>
 
-        <div class="form-group">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-            <label style="margin:0;">Full Delivery Address (Flat/Bldg, Area &amp; Pincode) *</label>
-            <button type="button" onclick="detectLiveGps()" style="background:#dcfce7; color:#166534; border:1px solid #86efac; border-radius:6px; padding:2px 8px; font-size:0.72rem; font-weight:800; cursor:pointer;">📍 Use Live GPS</button>
+        <!-- Saved Address Summary & Picker -->
+        <div id="savedAddressSummaryBox" style="display:none; background:#f0fdf4; border:1.5px solid #86efac; border-radius:10px; padding:10px 12px; margin-bottom:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+            <div style="flex:1; min-width:0;">
+              <div style="display:flex; align-items:center; gap:6px; margin-bottom:3px;">
+                <span id="activeAddrLabelBadge" style="background:#166534; color:#fff; font-size:0.68rem; font-weight:800; padding:2px 7px; border-radius:999px;">🏠 Home</span>
+                <span style="font-size:0.72rem; font-weight:800; color:#166534;">Saved Delivery Address</span>
+              </div>
+              <div id="activeAddrTextPreview" style="font-size:0.8rem; color:#0f172a; font-weight:600; line-height:1.35; word-break:break-word;"></div>
+            </div>
+            <button type="button" onclick="toggleChangeAddressPanel()" style="background:#fff; border:1px solid #16a34a; color:#166534; border-radius:8px; padding:6px 10px; font-size:0.74rem; font-weight:800; cursor:pointer; white-space:nowrap;">🔄 Change Address</button>
           </div>
-          <textarea id="custAddress" rows="2" required placeholder="e.g. Flat 502, Nahar Amrit Shakti, Chandivali, Powai 400072" oninput="debouncedCheckAddress()"></textarea>
+        </div>
+
+        <div id="savedAddressPickerBox" style="display:none; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:10px 12px; margin-bottom:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <strong style="font-size:0.8rem; color:#0f172a;">📍 Choose a Saved Address</strong>
+            <button type="button" onclick="openNewAddressEditor()" style="background:#0f172a; color:#fff; border:none; border-radius:6px; padding:4px 9px; font-size:0.72rem; font-weight:700; cursor:pointer;">+ Add New Address</button>
+          </div>
+          <div id="savedAddressesList" style="display:flex; flex-direction:column; gap:6px;"></div>
+        </div>
+
+        <div id="addressEditorBox" class="form-group" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:10px 12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:6px; flex-wrap:wrap;">
+            <strong style="font-size:0.8rem; color:#0f172a;">📍 Enter Delivery Address</strong>
+            <button type="button" onclick="detectLiveGps()" style="background:#dcfce7; color:#166534; border:1px solid #86efac; border-radius:6px; padding:3px 9px; font-size:0.72rem; font-weight:800; cursor:pointer;">📍 Auto-Fill GPS</button>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+            <div>
+              <label style="font-size:0.72rem; margin-bottom:2px; display:block;">Flat / House / Floor *</label>
+              <input type="text" id="addrFlat" placeholder="e.g. Flat 502, 5th Floor" oninput="syncStructuredAddress()" />
+            </div>
+            <div>
+              <label style="font-size:0.72rem; margin-bottom:2px; display:block;">Building / Society / Road *</label>
+              <input type="text" id="addrBuilding" placeholder="e.g. Nahar Amrit Shakti" oninput="syncStructuredAddress()" />
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+            <div>
+              <label style="font-size:0.72rem; margin-bottom:2px; display:block;">Landmark (Optional)</label>
+              <input type="text" id="addrLandmark" placeholder="e.g. Near D-Mart" oninput="syncStructuredAddress()" />
+            </div>
+            <div>
+              <label style="font-size:0.72rem; margin-bottom:2px; display:block;">Area &amp; Pincode *</label>
+              <input type="text" id="addrAreaPin" placeholder="e.g. Chandivali, Powai 400072" oninput="syncStructuredAddress()" />
+            </div>
+          </div>
+          <input type="hidden" id="custAddress" value="" />
           <input type="hidden" id="custLat" value="" />
           <input type="hidden" id="custLng" value="" />
-          <div id="addrVerdict" style="margin-top:5px; font-size:0.75rem; font-weight:700; color:#475569;">
-            🚚 Enter your Mumbai / Thane / Navi Mumbai address (eligible within 40 km).
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:4px;">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span style="font-size:0.72rem; font-weight:700; color:#475569;">Save as:</span>
+              <select id="addrLabelSelect" style="padding:4px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.74rem; font-weight:700; background:#fff;">
+                <option value="Home">🏠 Home</option>
+                <option value="Work">🏢 Work</option>
+                <option value="Other">📍 Other</option>
+              </select>
+            </div>
+            <button type="button" onclick="saveCurrentAddressToList()" style="background:#065f46; color:#fff; border:none; border-radius:7px; padding:6px 12px; font-size:0.75rem; font-weight:800; cursor:pointer;">💾 Save &amp; Deliver Here</button>
           </div>
+          <div id="addrVerdict" style="margin-top:6px; font-size:0.75rem; font-weight:700; color:#475569;">
+            🚚 Eligible within 40 km across Mumbai, Thane &amp; Navi Mumbai.
+          </div>
+        </div>
+
+        <!-- Dine-In Table Banner -->
+        <div id="dineInCheckoutBanner" style="display:none; background:#fffbeb; border:1.5px solid #fcd34d; color:#92400e; border-radius:10px; padding:10px 12px; margin-bottom:10px; font-size:0.82rem; font-weight:800;">
+          🍽️ Dine-In Order — <span id="dineInCheckoutTableLabel">Table 1</span> &bull; ₹0 Delivery &amp; Packing
         </div>
 
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-          <div class="form-group">
+          <div class="form-group" id="deliverySlotGroup">
             <label>🕒 Delivery Time Slot</label>
             <select id="deliverySlotSelect"></select>
           </div>
@@ -565,6 +636,20 @@
               <option value="">-- No Coupon --</option>
             </select>
             <div id="couponFeedbackMsg" style="font-size:0.72rem; font-weight:700; margin-top:4px; display:none;"></div>
+          </div>
+        </div>
+
+        <div id="dineInPaymentBox" class="form-group" style="display:none; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:10px 12px;">
+          <label style="margin-bottom:6px; display:block;">💳 How would you like to pay?</label>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <label style="display:flex; align-items:center; gap:6px; background:#fff; border:1.5px solid #16a34a; border-radius:8px; padding:8px 10px; cursor:pointer; font-size:0.78rem; font-weight:800;">
+              <input type="radio" name="dineInPayMode" value="UPI_NOW" checked onchange="updateDineInSubmitLabel()" />
+              <span>📱 Pay UPI Now</span>
+            </label>
+            <label style="display:flex; align-items:center; gap:6px; background:#fff; border:1.5px solid #cbd5e1; border-radius:8px; padding:8px 10px; cursor:pointer; font-size:0.78rem; font-weight:800;">
+              <input type="radio" name="dineInPayMode" value="PAY_AT_COUNTER" onchange="updateDineInSubmitLabel()" />
+              <span>💵 Pay at Counter</span>
+            </label>
           </div>
         </div>
 
@@ -600,7 +685,269 @@
       menuPopoverOpen: false,
       cart: {}, // id -> qty
       locCheck: null,
-      pricing: null
+      pricing: null,
+      savedAddresses: [],
+      selectedAddressId: null,
+      isDineIn: false,
+      tableNo: ""
+    };
+
+    window.updateDineInSubmitLabel = function () {
+      const btn = document.getElementById("btnSubmitWebOrder");
+      if (!btn || !webState.isDineIn) return;
+      const mode = document.querySelector('input[name="dineInPayMode"]:checked')?.value || "UPI_NOW";
+      btn.textContent = mode === "PAY_AT_COUNTER"
+        ? `✅ Place Dine-In Order (${webState.tableNo}) — Pay at Counter`
+        : `💳 Place Dine-In Order (${webState.tableNo}) & Pay UPI`;
+    };
+
+    const LOCAL_PROFILE_KEY = "gaavcurry_web_profile_v1";
+
+    function loadLocalProfile() {
+      try {
+        const raw = localStorage.getItem(LOCAL_PROFILE_KEY);
+        return raw ? JSON.parse(raw) : {};
+      } catch {
+        return {};
+      }
+    }
+
+    window.persistLocalProfile = function () {
+      try {
+        const prof = {
+          name: document.getElementById("custName")?.value.trim() || "",
+          phone: document.getElementById("custPhone")?.value.trim() || "",
+          savedAddresses: webState.savedAddresses || [],
+          selectedAddressId: webState.selectedAddressId || null
+        };
+        localStorage.setItem(LOCAL_PROFILE_KEY, JSON.stringify(prof));
+      } catch (_) {}
+    };
+
+    function mergeSavedAddresses(incoming = []) {
+      const merged = [...(webState.savedAddresses || [])];
+      for (const a of incoming) {
+        if (!a || !a.address) continue;
+        const norm = String(a.address).toLowerCase().replace(/\s+/g, " ").trim();
+        const idx = merged.findIndex((x) => String(x.address || "").toLowerCase().replace(/\s+/g, " ").trim() === norm);
+        if (idx >= 0) {
+          merged[idx] = { ...merged[idx], ...a };
+        } else {
+          merged.push(a);
+        }
+      }
+      webState.savedAddresses = merged.slice(0, 5);
+    }
+
+    function renderSavedAddressesUI() {
+      const list = webState.savedAddresses || [];
+      const sumBox = document.getElementById("savedAddressSummaryBox");
+      const editorBox = document.getElementById("addressEditorBox");
+      const listEl = document.getElementById("savedAddressesList");
+
+      if (list.length === 0) {
+        if (sumBox) sumBox.style.display = "none";
+        if (editorBox) editorBox.style.display = "block";
+        return;
+      }
+
+      const active = list.find((a) => a.id === webState.selectedAddressId) || list[0];
+      webState.selectedAddressId = active.id;
+
+      if (sumBox) {
+        sumBox.style.display = "block";
+        const icon = active.label === "Work" ? "🏢" : active.label === "Other" ? "📍" : "🏠";
+        document.getElementById("activeAddrLabelBadge").textContent = `${icon} ${active.label || "Home"}`;
+        document.getElementById("activeAddrTextPreview").textContent = active.address + (active.distanceKm ? ` (${active.distanceKm} km)` : "");
+      }
+
+      const topTxt = document.getElementById("topDeliverToText");
+      if (topTxt && !webState.isDineIn) {
+        topTxt.textContent = `[${active.label || "Home"}] ${active.address}`;
+      }
+
+      if (listEl) {
+        listEl.innerHTML = list.map((a) => {
+          const isSel = a.id === active.id;
+          const icon = a.label === "Work" ? "🏢" : a.label === "Other" ? "📍" : "🏠";
+          return `
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border-radius:8px; border:1.5px solid ${isSel ? "#16a34a" : "#e2e8f0"}; background:${isSel ? "#f0fdf4" : "#fff"};">
+              <div style="flex:1; min-width:0; cursor:pointer;" onclick="selectSavedAddress('${esc(a.id)}')">
+                <div style="font-size:0.75rem; font-weight:800; color:#0f172a;">${icon} ${esc(a.label || "Home")} ${isSel ? '<span style="color:#16a34a;">✓ Deliver Here</span>' : ""}</div>
+                <div style="font-size:0.76rem; color:#475569; word-break:break-word;">${esc(a.address)}</div>
+              </div>
+              <button type="button" onclick="editSavedAddress('${esc(a.id)}')" style="border:1px solid #cbd5e1; background:#fff; color:#0f172a; border-radius:6px; cursor:pointer; font-size:0.72rem; font-weight:700; padding:3px 7px;" title="Edit address">✏️ Edit</button>
+              <button type="button" onclick="deleteSavedAddress('${esc(a.id)}')" style="border:none; background:transparent; color:#dc2626; cursor:pointer; font-size:0.85rem; padding:4px;" title="Delete address">🗑️</button>
+            </div>
+          `;
+        }).join("");
+      }
+    }
+
+    window.syncStructuredAddress = function () {
+      const flat = (document.getElementById("addrFlat")?.value || "").trim();
+      const bldg = (document.getElementById("addrBuilding")?.value || "").trim();
+      const land = (document.getElementById("addrLandmark")?.value || "").trim();
+      const area = (document.getElementById("addrAreaPin")?.value || "").trim();
+      const parts = [flat, bldg, land ? `Near ${land}` : "", area].filter(Boolean);
+      const combined = parts.join(", ");
+      document.getElementById("custAddress").value = combined;
+      const topTxt = document.getElementById("topDeliverToText");
+      if (topTxt && combined && !webState.isDineIn) topTxt.textContent = combined;
+      debouncedCheckAddress();
+    };
+
+    window.openCartAndChangeAddress = function () {
+      if (typeof openCartSheet === "function") openCartSheet();
+      setTimeout(() => {
+        if ((webState.savedAddresses || []).length > 0) {
+          document.getElementById("savedAddressPickerBox").style.display = "block";
+        } else {
+          document.getElementById("addressEditorBox").style.display = "block";
+          document.getElementById("addrFlat")?.focus();
+        }
+      }, 120);
+    };
+
+    window.editSavedAddress = function (addrId) {
+      const found = (webState.savedAddresses || []).find((a) => a.id === addrId);
+      if (!found) return;
+      const parts = String(found.address || "").split(",").map((s) => s.trim());
+      document.getElementById("addrFlat").value = parts[0] || "";
+      document.getElementById("addrBuilding").value = parts[1] || "";
+      document.getElementById("addrLandmark").value = parts.length >= 4 ? parts[2].replace(/^Near\s+/i, "") : "";
+      document.getElementById("addrAreaPin").value = parts.length >= 4 ? parts.slice(3).join(", ") : (parts.slice(2).join(", ") || "");
+      document.getElementById("addrLabelSelect").value = found.label || "Home";
+      document.getElementById("custAddress").value = found.address;
+      document.getElementById("custLat").value = found.lat || "";
+      document.getElementById("custLng").value = found.lng || "";
+      document.getElementById("addressEditorBox").style.display = "block";
+      document.getElementById("addrFlat")?.focus();
+    };
+
+    window.selectSavedAddress = function (addrId) {
+      const found = (webState.savedAddresses || []).find((a) => a.id === addrId);
+      if (!found) return;
+      webState.selectedAddressId = found.id;
+      document.getElementById("custAddress").value = found.address;
+      document.getElementById("custLat").value = found.lat || "";
+      document.getElementById("custLng").value = found.lng || "";
+      document.getElementById("savedAddressPickerBox").style.display = "none";
+      document.getElementById("addressEditorBox").style.display = "none";
+      renderSavedAddressesUI();
+      persistLocalProfile();
+      checkAddressEligibility();
+    };
+
+    window.toggleChangeAddressPanel = function () {
+      const picker = document.getElementById("savedAddressPickerBox");
+      const editor = document.getElementById("addressEditorBox");
+      const isOpen = picker.style.display === "block";
+      picker.style.display = isOpen ? "none" : "block";
+      if (isOpen) editor.style.display = "none";
+    };
+
+    window.openNewAddressEditor = function () {
+      document.getElementById("addressEditorBox").style.display = "block";
+      document.getElementById("addrFlat").value = "";
+      document.getElementById("addrBuilding").value = "";
+      document.getElementById("addrLandmark").value = "";
+      document.getElementById("addrAreaPin").value = "";
+      document.getElementById("custAddress").value = "";
+      document.getElementById("custLat").value = "";
+      document.getElementById("custLng").value = "";
+      document.getElementById("addrFlat").focus();
+    };
+
+    window.saveCurrentAddressToList = async function () {
+      const addr = document.getElementById("custAddress").value.trim();
+      if (!addr) return alert("Please enter your delivery address first.");
+      const label = document.getElementById("addrLabelSelect").value || "Home";
+      const phone = document.getElementById("custPhone").value.trim();
+      const name = document.getElementById("custName").value.trim();
+      const lat = document.getElementById("custLat").value ? Number(document.getElementById("custLat").value) : null;
+      const lng = document.getElementById("custLng").value ? Number(document.getElementById("custLng").value) : null;
+
+      await checkAddressEligibility();
+      const entry = {
+        id: `ADDR-${Date.now()}`,
+        label,
+        address: addr,
+        areaName: webState.locCheck?.locality || "",
+        distanceKm: webState.locCheck?.distanceKm || null,
+        lat,
+        lng
+      };
+      mergeSavedAddresses([entry]);
+      webState.selectedAddressId = webState.savedAddresses.find((a) => a.address === addr)?.id || entry.id;
+
+      if (phone && phone.replace(/\D/g, "").length >= 10) {
+        try {
+          const res = await fetch("/api/public/saved-addresses", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ phone, name, ...entry })
+          });
+          const data = await res.json();
+          if (res.ok && data.ok && Array.isArray(data.savedAddresses)) {
+            webState.savedAddresses = data.savedAddresses;
+            webState.selectedAddressId = data.savedAddresses[0]?.id || webState.selectedAddressId;
+          }
+        } catch (_) {}
+      }
+
+      document.getElementById("savedAddressPickerBox").style.display = "none";
+      document.getElementById("addressEditorBox").style.display = "none";
+      renderSavedAddressesUI();
+      persistLocalProfile();
+    };
+
+    window.deleteSavedAddress = async function (addrId) {
+      webState.savedAddresses = (webState.savedAddresses || []).filter((a) => a.id !== addrId);
+      if (webState.selectedAddressId === addrId) {
+        webState.selectedAddressId = webState.savedAddresses[0]?.id || null;
+      }
+      const phone = document.getElementById("custPhone").value.trim();
+      if (phone && phone.replace(/\D/g, "").length >= 10) {
+        fetch(`/api/public/saved-addresses/${encodeURIComponent(addrId)}?phone=${encodeURIComponent(phone)}`, {
+          method: "DELETE"
+        }).catch(() => {});
+      }
+      persistLocalProfile();
+      if (webState.savedAddresses.length > 0) {
+        selectSavedAddress(webState.selectedAddressId);
+      } else {
+        document.getElementById("savedAddressPickerBox").style.display = "none";
+        document.getElementById("custAddress").value = "";
+        renderSavedAddressesUI();
+      }
+    };
+
+    let _phoneLookupTimer = null;
+    window.onCustomerPhoneInput = function () {
+      persistLocalProfile();
+      clearTimeout(_phoneLookupTimer);
+      const raw = document.getElementById("custPhone").value.replace(/\D/g, "");
+      if (raw.length < 10) return;
+      _phoneLookupTimer = setTimeout(async () => {
+        try {
+          const res = await fetch(`/api/public/saved-addresses?phone=${encodeURIComponent(raw)}`);
+          const data = await res.json();
+          if (res.ok && data.ok) {
+            if (data.name && !document.getElementById("custName").value.trim()) {
+              document.getElementById("custName").value = data.name;
+            }
+            if (Array.isArray(data.savedAddresses) && data.savedAddresses.length > 0) {
+              mergeSavedAddresses(data.savedAddresses);
+              renderSavedAddressesUI();
+              if (!document.getElementById("custAddress").value.trim() && webState.savedAddresses[0]) {
+                selectSavedAddress(webState.savedAddresses[0].id);
+              }
+              persistLocalProfile();
+            }
+          }
+        } catch (_) {}
+      }, 350);
     };
 
     function esc(s) {
@@ -609,9 +956,46 @@
 
     async function initWebMenu() {
       const params = new URLSearchParams(window.location.search);
-      const qPhone = params.get("phone") || "";
-      if (qPhone) {
-        document.getElementById("custPhone").value = qPhone.replace(/^91(\d{10})$/, "$1");
+      const qTable = ""; // Dine-In hidden per owner request
+      if (qTable) {
+        webState.isDineIn = true;
+        webState.tableNo = /^\d+$/.test(qTable) ? `Table ${qTable}` : qTable;
+        const heroSub = document.getElementById("heroSubText");
+        if (heroSub) heroSub.textContent = `Dine-In Ordering • ${webState.tableNo} • Instant Kitchen KOT`;
+        const heroBadge = document.getElementById("dineInHeroBadge");
+        if (heroBadge) {
+          heroBadge.style.display = "inline-block";
+          heroBadge.textContent = `🍽️ ${webState.tableNo}`;
+        }
+        const diBanner = document.getElementById("dineInCheckoutBanner");
+        if (diBanner) diBanner.style.display = "block";
+        const diLbl = document.getElementById("dineInCheckoutTableLabel");
+        if (diLbl) diLbl.textContent = webState.tableNo;
+        const diPay = document.getElementById("dineInPaymentBox");
+        if (diPay) diPay.style.display = "block";
+        const slotGrp = document.getElementById("deliverySlotGroup");
+        if (slotGrp) slotGrp.style.display = "none";
+        const addrEl = document.getElementById("custAddress");
+        if (addrEl) addrEl.removeAttribute("required");
+        const topBar = document.getElementById("topDeliverToBar");
+        if (topBar) topBar.style.display = "none";
+        const addrEd = document.getElementById("addressEditorBox");
+        if (addrEd) addrEd.style.display = "none";
+        const sumBox = document.getElementById("savedAddressSummaryBox");
+        if (sumBox) sumBox.style.display = "none";
+        updateDineInSubmitLabel();
+      }
+      const localProf = loadLocalProfile();
+      if (localProf.name) document.getElementById("custName").value = localProf.name;
+      if (localProf.phone) document.getElementById("custPhone").value = localProf.phone;
+      if (Array.isArray(localProf.savedAddresses)) {
+        mergeSavedAddresses(localProf.savedAddresses);
+        webState.selectedAddressId = localProf.selectedAddressId || localProf.savedAddresses[0]?.id || null;
+      }
+
+      const qPhone = params.get("phone") || localProf.phone || "";
+      if (params.get("phone")) {
+        document.getElementById("custPhone").value = params.get("phone").replace(/^91(\d{10})$/, "$1");
       }
 
       const res = await fetch(`/api/public/menu${qPhone ? "?phone=" + encodeURIComponent(qPhone) : ""}`);
@@ -635,14 +1019,27 @@
         if (data.savedCustomer.name && data.savedCustomer.name !== "WhatsApp Customer") {
           document.getElementById("custName").value = data.savedCustomer.name;
         }
-        if (data.savedCustomer.address) {
-          document.getElementById("custAddress").value = data.savedCustomer.address;
-          if (data.savedCustomer.latitude && data.savedCustomer.longitude) {
-            document.getElementById("custLat").value = data.savedCustomer.latitude;
-            document.getElementById("custLng").value = data.savedCustomer.longitude;
-          }
-          setTimeout(checkAddressEligibility, 150);
+        if (Array.isArray(data.savedCustomer.savedAddresses) && data.savedCustomer.savedAddresses.length > 0) {
+          mergeSavedAddresses(data.savedCustomer.savedAddresses);
+        } else if (data.savedCustomer.address) {
+          mergeSavedAddresses([{
+            id: "ADDR-SERVER",
+            label: "Home",
+            address: data.savedCustomer.address,
+            lat: data.savedCustomer.latitude || null,
+            lng: data.savedCustomer.longitude || null
+          }]);
         }
+      }
+
+      if (webState.isDineIn) {
+        document.getElementById("addressEditorBox").style.display = "none";
+        document.getElementById("savedAddressSummaryBox").style.display = "none";
+      } else if (webState.savedAddresses.length > 0) {
+        const chosen = webState.savedAddresses.find((a) => a.id === webState.selectedAddressId) || webState.savedAddresses[0];
+        selectSavedAddress(chosen.id);
+      } else {
+        renderSavedAddressesUI();
       }
 
       const slotSel = document.getElementById("deliverySlotSelect");
@@ -975,10 +1372,11 @@
       navigator.geolocation.getCurrentPosition((pos) => {
         document.getElementById("custLat").value = pos.coords.latitude;
         document.getElementById("custLng").value = pos.coords.longitude;
-        const addrEl = document.getElementById("custAddress");
-        if (!addrEl.value.trim()) {
-          addrEl.value = `GPS Pin (${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)}) — Add Flat/Building Name`;
+        const areaEl = document.getElementById("addrAreaPin");
+        if (areaEl && !areaEl.value.trim()) {
+          areaEl.value = `GPS (${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)})`;
         }
+        syncStructuredAddress();
         checkAddressEligibility();
       }, (err) => alert("Could not fetch GPS: " + err.message));
     };
@@ -1037,7 +1435,9 @@
             lng: lng ? Number(lng) : undefined,
             thaliSharing: thaliSharing || null,
             couponCode,
-            phone
+            phone,
+            orderType: webState.isDineIn ? "DINE_IN" : "DELIVERY",
+            tableNo: webState.tableNo
           })
         });
         const data = await res.json();
@@ -1075,8 +1475,8 @@
         } else {
           discRow.style.display = "none";
         }
-        document.getElementById("billPacking").textContent = p.packingCharge > 0 ? `₹${p.packingCharge}` : "FREE";
-        document.getElementById("billDelivery").textContent = p.isFreeDelivery ? "FREE (₹0)" : `₹${p.deliveryCharge}`;
+        document.getElementById("billPacking").textContent = webState.isDineIn ? "FREE (Dine-In)" : (p.packingCharge > 0 ? `₹${p.packingCharge}` : "FREE");
+        document.getElementById("billDelivery").textContent = webState.isDineIn ? "₹0 (Dine-In)" : (p.isFreeDelivery ? "FREE (₹0)" : `₹${p.deliveryCharge}`);
         const gstRow = document.getElementById("billGstRow");
         if (p.gstEnabled && p.gstAmount > 0) {
           gstRow.style.display = "flex";
@@ -1092,39 +1492,80 @@
       e.preventDefault();
       const items = getCartItemsArray();
       if (items.length === 0) return;
+      if (!webState.isDineIn) {
+        if (!document.getElementById("custAddress").value.trim()) syncStructuredAddress();
+        if (!document.getElementById("custAddress").value.trim()) {
+          alert("⚠️ Please enter your Flat/Building and Area & Pincode.");
+          document.getElementById("addressEditorBox").style.display = "block";
+          document.getElementById("addrFlat")?.focus();
+          return;
+        }
+      }
       const btn = document.getElementById("btnSubmitWebOrder");
       btn.disabled = true;
       btn.textContent = "⏳ Creating Order & UPI QR...";
 
       try {
+        const paymentMode = webState.isDineIn
+          ? (document.querySelector('input[name="dineInPayMode"]:checked')?.value || "UPI_NOW")
+          : "UPI_NOW";
         const res = await fetch("/api/public/web-order", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             name: document.getElementById("custName").value.trim(),
             phone: document.getElementById("custPhone").value.trim(),
-            address: document.getElementById("custAddress").value.trim(),
+            address: webState.isDineIn ? `Dine-In • ${webState.tableNo}` : document.getElementById("custAddress").value.trim(),
             lat: document.getElementById("custLat").value ? Number(document.getElementById("custLat").value) : undefined,
             lng: document.getElementById("custLng").value ? Number(document.getElementById("custLng").value) : undefined,
             deliverySlot: document.getElementById("deliverySlotSelect").value,
             couponCode: document.getElementById("couponSelect").value,
             thaliSharing: document.getElementById("thaliSharingSelect")?.value || null,
             kitchenNotes: document.getElementById("kitchenNotes").value.trim(),
+            addressLabel: document.getElementById("addrLabelSelect")?.value || "Home",
+            orderType: webState.isDineIn ? "DINE_IN" : "DELIVERY",
+            tableNo: webState.tableNo,
+            paymentMode,
             items
           })
         });
         const data = await res.json();
-        if (res.ok && data.ok && data.payUrl) {
-          window.location.href = data.payUrl;
+        if (res.ok && data.ok) {
+          persistLocalProfile();
+          if (data.paymentMode === "PAY_AT_COUNTER") {
+            webState.cart = {};
+            renderMenu();
+            updateCartBar();
+            closeCartSheet();
+            alert(`✅ Dine-In Order #${data.orderId} Placed for ${data.tableNo}!\nTotal: ₹${data.total} (Pay at Counter)\nKitchen has received your order!`);
+            if (data.trackUrl) window.location.href = data.trackUrl;
+            return;
+          }
+          if (!webState.isDineIn) {
+            const addr = document.getElementById("custAddress").value.trim();
+            const label = document.getElementById("addrLabelSelect")?.value || "Home";
+            mergeSavedAddresses([{
+              id: `ADDR-${Date.now()}`,
+              label,
+              address: addr,
+              distanceKm: webState.locCheck?.distanceKm || null,
+              lat: document.getElementById("custLat").value ? Number(document.getElementById("custLat").value) : null,
+              lng: document.getElementById("custLng").value ? Number(document.getElementById("custLng").value) : null
+            }]);
+            persistLocalProfile();
+          }
+          if (data.payUrl) window.location.href = data.payUrl;
         } else {
-          alert("⚠️ " + (data.error || "Could not place order. Please check your address."));
+          alert("⚠️ " + (data.error || "Could not place order. Please check your details."));
           btn.disabled = false;
-          btn.textContent = "💳 Proceed to UPI QR Payment";
+          if (webState.isDineIn) updateDineInSubmitLabel();
+          else btn.textContent = "💳 Proceed to UPI QR Payment";
         }
       } catch (err) {
         alert("Network error: " + err.message);
         btn.disabled = false;
-        btn.textContent = "💳 Proceed to UPI QR Payment";
+        if (webState.isDineIn) updateDineInSubmitLabel();
+        else btn.textContent = "💳 Proceed to UPI QR Payment";
       }
     };
 

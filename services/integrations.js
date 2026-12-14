@@ -5,6 +5,7 @@ try {
 const crypto = require("crypto");
 const { db, addWebhookLog, addOwnerNotification, logChatMessage, formatWhatsAppPayloadForChat } = require("../data/store");
 const borzoService = require("./borzoService");
+const shiprocketService = require("./shiprocketService");
 
 function normalizePhone(phone) {
   const digits = String(phone || "").replace(/\D/g, "");
@@ -33,10 +34,22 @@ function getIntegrationReadiness() {
     !process.env.PORTER_API_KEY.includes("your_api_key")
   );
   const hasBorzo = borzoService.isBorzoConfigured();
+  const hasShiprocket = shiprocketService.getShiprocketCreds().configured;
+  const activeDeliveryProvider = String(db?.config?.deliveryApi?.provider || process.env.DELIVERY_PROVIDER || "SIMULATED").toUpperCase();
   const borzoEnv = (process.env.BORZO_ENV || "live").toLowerCase();
   const borzoUrl = borzoService.getBorzoApiBaseUrl();
 
   return {
+    delivery: {
+      activeProvider: activeDeliveryProvider,
+      hasBorzo,
+      hasPorter,
+      hasShiprocket,
+      isLiveConfigured:
+        (activeDeliveryProvider === "SHIPROCKET_QUICK" && hasShiprocket) ||
+        (activeDeliveryProvider === "BORZO" && hasBorzo) ||
+        (activeDeliveryProvider === "PORTER" && hasPorter)
+    },
     whatsapp: {
       codeWired: true,
       stateMachineSteps: 9,
@@ -408,13 +421,70 @@ async function bookPorterDelivery({ orderId, customer, otp }) {
 }
 
 /**
- * 5. Unified Delivery Dispatcher (Borzo API Primary, Porter Alternative)
+ * 5. Unified Delivery Dispatcher (Hybrid Own Rider + Shiprocket Quick / Borzo / Porter / Simulated)
  */
 async function bookDelivery({ orderId, customer, items = [], otp, totalAmount }) {
-  const provider = (process.env.DELIVERY_PROVIDER || "BORZO").toUpperCase();
+  const dCfg = db?.config?.deliveryApi || {};
+  const distKm = Number(customer?.distanceKm || 0);
+  const ownMax = Number(dCfg.ownRiderMaxKm || 0);
+  if (dCfg.ownRiderEnabled && ownMax > 0 && distKm > 0 && distKm <= ownMax) {
+    return {
+      ok: true,
+      simulated: false,
+      provider: "Own Kitchen Rider",
+      name: dCfg.ownRiderName || "🏠 Own Kitchen Rider",
+      phone: dCfg.ownRiderPhone || process.env.BORZO_PICKUP_PHONE || "",
+      bike: `In-House Rider (<= ${ownMax} km)`,
+      rating: "5.0 ★",
+      trackingUrl: "",
+      bookingStatus: "AUTO_ASSIGNED"
+    };
+  }
+
+  const provider = String(dCfg.provider || process.env.DELIVERY_PROVIDER || "SIMULATED").toUpperCase();
+
+  if (provider === "SHIPROCKET_QUICK" && shiprocketService.getShiprocketCreds().configured) {
+    try {
+      return await shiprocketService.bookShiprocketQuickOrder({
+        orderId,
+        customer,
+        items,
+        total: totalAmount,
+        pickup: {
+          name: dCfg.pickupName || process.env.BORZO_PICKUP_NAME,
+          phone: dCfg.pickupPhone || process.env.BORZO_PICKUP_PHONE,
+          address: dCfg.pickupAddress || process.env.BORZO_PICKUP_ADDRESS
+        }
+      });
+    } catch (err) {
+      addOwnerNotification({
+        type: "SHIPROCKET_API_FAILED",
+        orderId,
+        title: `🚨 Shiprocket Quick Error for ${orderId} — Manual Booking Required`,
+        message: `Shiprocket Error: ${err.message}`
+      });
+      return {
+        ok: false,
+        provider: "Shiprocket Quick",
+        name: "⚠️ Shiprocket Failed — Pending Manual Dispatch",
+        phone: "",
+        bike: "Manual Dispatch Required",
+        rating: "—",
+        trackingUrl: "",
+        bookingStatus: "FAILED_MANUAL_NEEDED",
+        error: err.message
+      };
+    }
+  }
+
   if (provider === "PORTER" && process.env.PORTER_API_KEY && !process.env.PORTER_API_KEY.includes("your_api_key")) {
     return bookPorterDelivery({ orderId, customer, otp });
   }
+
+  if (provider === "SIMULATED") {
+    return borzoService.bookBorzoDelivery({ orderId, customer, items, otp, totalAmount });
+  }
+
   return borzoService.bookBorzoDelivery({ orderId, customer, items, otp, totalAmount });
 }
 
@@ -427,6 +497,7 @@ module.exports = {
   bookDelivery,
   bookPorterDelivery,
   borzoService,
+  shiprocketService,
   bookBorzoDelivery: borzoService.bookBorzoDelivery,
   calculateBorzoPrice: borzoService.calculateBorzoPrice,
   testBorzoConnection: borzoService.testBorzoConnection,

@@ -22,6 +22,8 @@ const {
   bookDelivery
 } = require("./integrations");
 
+const { deductInventoryForOrder } = require("./inventoryService");
+
 const {
   resolveMumbaiLocation,
   resolveMumbaiLocationAsync,
@@ -575,6 +577,11 @@ async function createOrderFromWhatsAppSession(session, paymentMethod = "UPI") {
   });
 
   db.orders.unshift(order);
+  try {
+    deductInventoryForOrder(order);
+  } catch (invErr) {
+    console.error("Inventory deduction error (WhatsApp):", invErr.message);
+  }
   session.lastOrderId = order.orderId;
   session.cart = [];
   session.cartUpdatedAt = null;

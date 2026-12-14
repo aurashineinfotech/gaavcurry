@@ -113,6 +113,43 @@ sql.exec(`
     updated_at TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS idx_wa_sessions_updated ON whatsapp_sessions(updated_at DESC);
+
+  CREATE TABLE IF NOT EXISTS ingredients (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'Others',
+    unit TEXT NOT NULL DEFAULT 'g',
+    current_stock REAL NOT NULL DEFAULT 0,
+    low_stock_threshold REAL NOT NULL DEFAULT 0,
+    cost_per_unit REAL NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS dish_recipes (
+    dish_id TEXT NOT NULL,
+    ingredient_id TEXT NOT NULL,
+    quantity REAL NOT NULL DEFAULT 0,
+    PRIMARY KEY (dish_id, ingredient_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_dish_recipes_ing ON dish_recipes(ingredient_id);
+
+  CREATE TABLE IF NOT EXISTS stock_movements (
+    id TEXT PRIMARY KEY,
+    ingredient_id TEXT NOT NULL,
+    ingredient_name TEXT NOT NULL,
+    movement_type TEXT NOT NULL,
+    quantity_delta REAL NOT NULL,
+    balance_after REAL NOT NULL,
+    order_id TEXT,
+    dish_id TEXT,
+    dish_name TEXT,
+    dish_qty INTEGER,
+    note TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_stock_mov_ing_time ON stock_movements(ingredient_id, created_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_stock_mov_order ON stock_movements(order_id);
+  CREATE INDEX IF NOT EXISTS idx_stock_mov_time ON stock_movements(created_at DESC);
 `);
 
 function runInTransaction(fn) {
@@ -548,6 +585,15 @@ function hydrateFromSqlite() {
     } catch (_) {}
   }
 
+  let expenses = [];
+  const expensesRow = stmts.getKv.get("expenses");
+  if (expensesRow?.value) {
+    try {
+      const parsedExp = JSON.parse(expensesRow.value);
+      if (Array.isArray(parsedExp)) expenses = parsedExp;
+    } catch (_) {}
+  }
+
   const menuRows = stmts.allMenu.all();
   const menu = menuRows
     .map((r) => {
@@ -645,6 +691,7 @@ function hydrateFromSqlite() {
   _rowHashes.categories = JSON.stringify(categories);
   _rowHashes.authSessions = JSON.stringify(authSessions);
   _rowHashes.auditLogs = JSON.stringify(auditLogs);
+  _rowHashes.expenses = JSON.stringify(expenses);
 
   menu.forEach((item, idx) => {
     if (item && item.id) {
@@ -677,7 +724,8 @@ function hydrateFromSqlite() {
     customers,
     webhookLogs,
     authSessions,
-    auditLogs
+    auditLogs,
+    expenses
   };
 }
 
@@ -714,6 +762,11 @@ function saveDb(state) {
     if (auditStr !== _rowHashes.auditLogs) {
       stmts.upsertKv.run("auditLogs", auditStr, now);
       _rowHashes.auditLogs = auditStr;
+    }
+    const expensesStr = JSON.stringify(state.expenses || []);
+    if (expensesStr !== _rowHashes.expenses) {
+      stmts.upsertKv.run("expenses", expensesStr, now);
+      _rowHashes.expenses = expensesStr;
     }
 
     // 3. Menu items (upsert modified/new, delete removed)
@@ -1594,6 +1647,8 @@ function getDatabaseHealth() {
 syncOutboundWebhookLogsToChats();
 
 module.exports = {
+  sql,
+  runInTransaction,
   db,
   saveDb,
   getOperatingStatus,

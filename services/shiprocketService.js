@@ -1,0 +1,287 @@
+/**
+ * Shiprocket Quick (Hyperlocal Aggregator) Integration Module
+ * Supports Borzo, Porter, Shadowfax & Ola comparison via single Shiprocket API account
+ */
+
+let cachedJwt = { token: "", expiresAt: 0, email: "" };
+
+function getShiprocketCreds() {
+  const email = String(process.env.SHIPROCKET_API_EMAIL || "").trim();
+  const password = String(process.env.SHIPROCKET_API_PASSWORD || "").trim();
+  return { email, password, configured: !!(email && password) };
+}
+
+async function getShiprocketToken(forceRefresh = false) {
+  const { email, password, configured } = getShiprocketCreds();
+  if (!configured) {
+    throw new Error("Shiprocket API Email and Password are not configured.");
+  }
+  const now = Date.now();
+  if (!forceRefresh && cachedJwt.token && cachedJwt.email === email && now < cachedJwt.expiresAt) {
+    return cachedJwt.token;
+  }
+
+  const resp = await fetch("https://apiv2.shiprocket.in/v1/external/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password })
+  });
+  const data = await resp.json();
+  if (!resp.ok || !data.token) {
+    throw new Error(data?.message || data?.error || "Shiprocket authentication failed");
+  }
+
+  // Shiprocket JWT is valid for 10 days; cache for 8 days
+  cachedJwt = {
+    token: data.token,
+    email,
+    expiresAt: now + 8 * 24 * 60 * 60 * 1000
+  };
+  return cachedJwt.token;
+}
+
+async function testShiprocketConnection() {
+  const creds = getShiprocketCreds();
+  if (!creds.configured) {
+    return { ok: false, error: "Shiprocket API Email / Password not configured." };
+  }
+  try {
+    const token = await getShiprocketToken(true);
+    let balance = null;
+    try {
+      const wResp = await fetch("https://apiv2.shiprocket.in/v1/external/account/details/wallet-balance", {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (wResp.ok) {
+        const wData = await wResp.json();
+        balance = wData?.data?.balance_amount ?? wData?.balance_amount ?? null;
+      }
+    } catch (_) {}
+    return {
+      ok: true,
+      provider: "SHIPROCKET_QUICK",
+      email: creds.email,
+      balance
+    };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+}
+
+async function ensureShiprocketPickupLocation(pickup = {}) {
+  const token = await getShiprocketToken();
+  const creds = getShiprocketCreds();
+  const desiredNickname = String(pickup.nickname || "GaavCurryKitchen")
+    .replace(/[^a-zA-Z0-9_-]/g, "")
+    .slice(0, 32) || "GaavCurryKitchen";
+
+  try {
+    const listResp = await fetch("https://apiv2.shiprocket.in/v1/external/settings/company/pickup", {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    const listData = await listResp.json();
+    const existing = Array.isArray(listData?.data?.shipping_address) ? listData.data.shipping_address : [];
+    const found = existing.find(
+      (p) => String(p.pickup_location || "").toLowerCase() === desiredNickname.toLowerCase()
+    );
+    if (found) return found.pickup_location;
+    if (existing.length > 0 && !pickup.forceNickname) {
+      // Use existing primary pickup if already configured
+      return existing[0].pickup_location;
+    }
+  } catch (_) {}
+
+  const rawAddr = String(pickup.address || process.env.BORZO_PICKUP_ADDRESS || "Shop 4, Nahar Amrit Shakti Road, Chandivali, Powai, Mumbai - 400072").trim();
+  const pinMatch = rawAddr.match(/\b\d{6}\b/);
+  const pinCode = pinMatch ? pinMatch[0] : "400072";
+  const phone10 = String(pickup.phone || process.env.BORZO_PICKUP_PHONE || "9833628782").replace(/\D/g, "").slice(-10) || "9833628782";
+
+  const addResp = await fetch("https://apiv2.shiprocket.in/v1/external/settings/company/addpickup", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      pickup_location: desiredNickname,
+      name: String(pickup.name || process.env.BORZO_PICKUP_NAME || "GaavCurry Kitchen Chandivali").slice(0, 60),
+      email: creds.email || "gaavcurry2013@gmail.com",
+      phone: phone10,
+      address: rawAddr.slice(0, 180),
+      address_2: "",
+      city: "Mumbai",
+      state: "Maharashtra",
+      country: "India",
+      pin_code: pinCode,
+      lat: Number(pickup.lat || process.env.BORZO_PICKUP_LAT || 19.1116),
+      long: Number(pickup.lng || process.env.BORZO_PICKUP_LNG || 72.8963)
+    })
+  });
+  const addData = await addResp.json();
+  if (addResp.ok && (addData.success || addData.address?.pickup_code || addData.pickup_id)) {
+    return desiredNickname;
+  }
+  return desiredNickname;
+}
+
+async function bookShiprocketQuickOrder({ orderId, customer, items, total, pickup }) {
+  const token = await getShiprocketToken();
+  const cleanPhone = String(customer?.phone || "").replace(/\D/g, "").slice(-10) || "9820112233";
+  const pickupPhone = String(pickup?.phone || process.env.BORZO_PICKUP_PHONE || "9833628782").replace(/\D/g, "").slice(-10);
+  const pickupNickname = await ensureShiprocketPickupLocation(pickup);
+
+  // Shiprocket Hyperlocal / Quick order creation payload
+  const payload = {
+    order_id: String(orderId),
+    order_date: new Date().toISOString().slice(0, 16).replace("T", " "),
+    pickup_location: pickupNickname,
+    billing_customer_name: customer?.name || "Customer",
+    billing_last_name: "",
+    billing_address: customer?.address || "Mumbai",
+    billing_city: "Mumbai",
+    billing_pincode: (String(customer?.address || "").match(/\b\d{6}\b/) || ["400072"])[0],
+    billing_state: "Maharashtra",
+    billing_country: "India",
+    billing_phone: cleanPhone,
+    shipping_is_billing: true,
+    order_items: (items || []).map((i, idx) => ({
+      name: i.name || `Food Item ${idx + 1}`,
+      sku: i.id || `FOOD-${idx + 1}`,
+      units: Math.max(1, Number(i.qty) || 1),
+      selling_price: Number(i.price) || 100,
+      hsn: "210690"
+    })),
+    package_type: "Food",
+    comment: "Hot Food Parcel",
+    payment_method: "Prepaid",
+    sub_total: Number(total) || 200,
+    length: 20,
+    breadth: 20,
+    height: 15,
+    weight: 1.5,
+    pickup_phone: pickupPhone
+  };
+
+  const resp = await fetch("https://apiv2.shiprocket.in/v1/external/orders/create/adhoc", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(payload)
+  });
+  const data = await resp.json();
+  if (!resp.ok || !data.order_id) {
+    throw new Error(data?.message || JSON.stringify(data?.errors || data));
+  }
+
+  const shipmentId = data.shipment_id ? String(data.shipment_id) : "";
+  let assignedCourierName = data.courier_name || "";
+  let assignedAwb = data.awb_code || "";
+
+  // Step 2: Check hyperlocal serviceability with exact lat/long and auto-assign fastest 2-Wheeler courier
+  if (shipmentId && !assignedAwb) {
+    try {
+      const rawPickupAddr = String(pickup?.address || process.env.BORZO_PICKUP_ADDRESS || "400072");
+      const pickupPin = (rawPickupAddr.match(/\b\d{6}\b/) || ["400072"])[0];
+      const dropPin = payload.billing_pincode || "400072";
+      const latFrom = Number(pickup?.lat || process.env.BORZO_PICKUP_LAT || 19.1116);
+      const lngFrom = Number(pickup?.lng || process.env.BORZO_PICKUP_LNG || 72.8963);
+      const latTo = Number(customer?.latitude || customer?.lat || latFrom);
+      const lngTo = Number(customer?.longitude || customer?.lng || lngFrom);
+
+      const svcUrl = `https://apiv2.shiprocket.in/v1/external/courier/serviceability/?pickup_postcode=${pickupPin}&delivery_postcode=${dropPin}&weight=1.5&cod=0&is_new_hyperlocal=1&lat_from=${latFrom}&long_from=${lngFrom}&lat_to=${latTo}&long_to=${lngTo}`;
+      const svcResp = await fetch(svcUrl, { headers: { Authorization: `Bearer ${token}` } });
+      const svcData = await svcResp.json();
+      const couriers = Array.isArray(svcData?.data)
+        ? svcData.data
+        : Array.isArray(svcData?.data?.available_courier_companies)
+          ? svcData.data.available_courier_companies
+          : [];
+
+      // Filter strictly to 2-Wheeler / Hyperlocal bike partners (exclude 3-wheeler / truck / tempo)
+      const twoWheelers = couriers.filter((c) => {
+        const nm = String(c.courier_name || "").toLowerCase();
+        if (nm.includes("3w") || nm.includes("3-wheeler") || nm.includes("3 wheeler") || nm.includes("tata") || nm.includes("truck") || nm.includes("tempo")) {
+          return false;
+        }
+        return (
+          c.is_hyperlocal === true ||
+          Number(c.is_hyperlocal) === 1 ||
+          Number(c.etd_hours || 999) <= 4 ||
+          nm.includes("2w") ||
+          nm.includes("2-wheeler") ||
+          nm.includes("bike") ||
+          nm.includes("borzo") ||
+          nm.includes("porter") ||
+          nm.includes("shadowfax") ||
+          nm.includes("ola") ||
+          nm.includes("rapido") ||
+          nm.includes("dunzo") ||
+          nm.includes("quick")
+        );
+      });
+
+      const pool = twoWheelers;
+      if (pool.length === 0) {
+        throw new Error("No instant 2-Wheeler hyperlocal courier available for this route.");
+      }
+      // Pick fastest 2-wheeler first (lowest etd_hours), then lowest rate
+      pool.sort((a, b) => {
+        const ea = Number(a.etd_hours || 24);
+        const eb = Number(b.etd_hours || 24);
+        if (ea !== eb) return ea - eb;
+        return Number(a.rates || a.rate || a.freight_charge || 9999) - Number(b.rates || b.rate || b.freight_charge || 9999);
+      });
+      const best = pool[0];
+      if (best?.courier_name) assignedCourierName = best.courier_name;
+
+      if (best) {
+        const awbBody = {
+          shipment_id: Number(shipmentId),
+          ...(best.courier_company_id ? { courier_id: Number(best.courier_company_id) } : {})
+        };
+        const awbResp = await fetch("https://apiv2.shiprocket.in/v1/external/courier/assign/awb", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+          body: JSON.stringify(awbBody)
+        });
+        const awbData = await awbResp.json();
+        const awbInfo = awbData?.response?.data || awbData?.data || {};
+        assignedAwb = awbInfo.awb_code || assignedAwb;
+        assignedCourierName = awbInfo.courier_name || best.courier_name || assignedCourierName;
+
+        // Trigger pickup generation
+        if (assignedAwb) {
+          await fetch("https://apiv2.shiprocket.in/v1/external/courier/generate/pickup", {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ shipment_id: [Number(shipmentId)] })
+          }).catch(() => {});
+        }
+      }
+    } catch (_) {}
+  }
+
+  return {
+    ok: true,
+    simulated: false,
+    provider: "Shiprocket Quick (2-Wheeler)",
+    borzoOrderId: String(data.order_id),
+    shipmentId,
+    name: assignedCourierName ? `Shiprocket (${assignedCourierName})` : "Shiprocket Quick 2-Wheeler",
+    phone: "",
+    bike: "2-Wheeler Bike (Auto-Assigned)",
+    rating: "4.9 ★",
+    trackingUrl: assignedAwb ? `https://shiprocket.co/tracking/${assignedAwb}` : "",
+    bookingStatus: assignedAwb ? "AUTO_ASSIGNED" : "PENDING"
+  };
+}
+
+module.exports = {
+  getShiprocketCreds,
+  getShiprocketToken,
+  ensureShiprocketPickupLocation,
+  testShiprocketConnection,
+  bookShiprocketQuickOrder
+};

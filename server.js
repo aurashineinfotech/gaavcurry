@@ -54,7 +54,8 @@ const {
   calculateBorzoPrice,
   testBorzoConnection,
   cancelBorzoOrder,
-  borzoService
+  borzoService,
+  shiprocketService
 } = require("./services/integrations");
 
 const {
@@ -76,6 +77,24 @@ const {
   verifyCashfreeOrderPaid,
   verifyCashfreeWebhookSignature
 } = require("./services/cashfreeService");
+
+const {
+  ensureInventorySeeded,
+  deductInventoryForOrder,
+  restoreInventoryForOrder,
+  adjustIngredientStock,
+  upsertIngredient,
+  deleteIngredient,
+  setDishRecipe,
+  getInventoryOverview
+} = require("./services/inventoryService");
+
+const {
+  buildMoneyReport,
+  buildFullItemReport
+} = require("./services/reportService");
+
+ensureInventorySeeded();
 
 const {
   formatTimeIST,
@@ -130,6 +149,33 @@ function syncWhatsAppConfigToEnv() {
 }
 
 syncWhatsAppConfigToEnv();
+
+function syncDeliveryConfigToEnv() {
+  const d = db?.config?.deliveryApi;
+  if (!d || typeof d !== "object") return;
+  if (d.provider) process.env.DELIVERY_PROVIDER = String(d.provider).trim();
+  const map = {
+    borzoAuthToken: "BORZO_AUTH_TOKEN",
+    borzoEnv: "BORZO_ENV",
+    porterApiKey: "PORTER_API_KEY",
+    shiprocketEmail: "SHIPROCKET_API_EMAIL",
+    shiprocketPassword: "SHIPROCKET_API_PASSWORD",
+    pickupName: "BORZO_PICKUP_NAME",
+    pickupPhone: "BORZO_PICKUP_PHONE",
+    pickupAddress: "BORZO_PICKUP_ADDRESS",
+    pickupLat: "BORZO_PICKUP_LAT",
+    pickupLng: "BORZO_PICKUP_LNG"
+  };
+  for (const [k, envKey] of Object.entries(map)) {
+    if (Object.prototype.hasOwnProperty.call(d, k)) {
+      const val = String(d[k] ?? "").trim();
+      if (val) process.env[envKey] = val;
+      else delete process.env[envKey];
+    }
+  }
+}
+
+syncDeliveryConfigToEnv();
 
 function syncPaymentConfigToEnv() {
   const cfg = db?.config;
@@ -633,26 +679,30 @@ app.get("/api/public/menu", (req, res) => {
   const rawPhone = String(req.query.phone || "").trim();
   if (rawPhone) {
     const cleanPhone = normalizePhone(rawPhone);
-    const thread = db.chatThreads?.[cleanPhone];
-    const hasActive24hWindow =
-      thread &&
-      Array.isArray(thread.messages) &&
-      thread.messages.some(
-        (m) => m.direction === "incoming" && Date.now() - new Date(m.timestamp || 0).getTime() <= 24 * 60 * 60 * 1000
-      );
-    if (hasActive24hWindow) {
-      const cust = (db.customers || []).find((c) => normalizePhone(c.phone) === cleanPhone);
-      const pastOrd = !cust
-        ? (db.orders || []).find((o) => normalizePhone(o.customer?.phone) === cleanPhone && o.customer?.address)
-        : null;
-      if (cust || pastOrd) {
-        savedCustomer = {
-          name: cust?.name || pastOrd?.customer?.name || "",
-          address: cust?.address || pastOrd?.customer?.address || "",
-          latitude: cust?.latitude || pastOrd?.customer?.latitude || null,
-          longitude: cust?.longitude || pastOrd?.customer?.longitude || null
-        };
-      }
+    const cust = (db.customers || []).find((c) => normalizePhone(c.phone) === cleanPhone);
+    const pastOrd = !cust
+      ? (db.orders || []).find((o) => normalizePhone(o.customer?.phone) === cleanPhone && o.customer?.address)
+      : null;
+    if (cust || pastOrd) {
+      const fallbackAddr = cust?.address || pastOrd?.customer?.address || "";
+      const list = Array.isArray(cust?.savedAddresses) && cust.savedAddresses.length > 0
+        ? cust.savedAddresses
+        : (fallbackAddr ? [{
+            id: "ADDR-DEFAULT",
+            label: "Home",
+            address: fallbackAddr,
+            areaName: cust?.areaName || pastOrd?.customer?.areaName || "",
+            distanceKm: cust?.distanceKm || pastOrd?.customer?.distanceKm || null,
+            lat: cust?.latitude || pastOrd?.customer?.latitude || null,
+            lng: cust?.longitude || pastOrd?.customer?.longitude || null
+          }] : []);
+      savedCustomer = {
+        name: cust?.name && cust.name !== "WhatsApp Customer" ? cust.name : (pastOrd?.customer?.name || ""),
+        address: fallbackAddr,
+        latitude: cust?.latitude || pastOrd?.customer?.latitude || null,
+        longitude: cust?.longitude || pastOrd?.customer?.longitude || null,
+        savedAddresses: list
+      };
     }
   }
 
@@ -671,12 +721,125 @@ app.get("/api/public/menu", (req, res) => {
   });
 });
 
+function saveCustomerAddressEntry({ phone, name, label = "Home", address, areaName = "", distanceKm = null, lat = null, lng = null }) {
+  const cleanPhone = normalizePhone(phone);
+  const cleanAddr = String(address || "").trim();
+  if (!cleanPhone || !cleanAddr) return [];
+  db.customers = db.customers || [];
+  let cust = db.customers.find((c) => normalizePhone(c.phone) === cleanPhone);
+  if (!cust) {
+    cust = {
+      phone: cleanPhone,
+      name: String(name || "Customer").trim() || "Customer",
+      tag: "Regular",
+      totalOrders: 0,
+      totalSpend: 0,
+      address: cleanAddr,
+      areaName,
+      distanceKm,
+      latitude: lat,
+      longitude: lng,
+      savedAddresses: []
+    };
+    db.customers.push(cust);
+  }
+  if (name && String(name).trim() && String(name).trim() !== "WhatsApp Customer") {
+    cust.name = String(name).trim();
+  }
+  cust.address = cleanAddr;
+  if (areaName) cust.areaName = areaName;
+  if (distanceKm !== null && distanceKm !== undefined) cust.distanceKm = distanceKm;
+  if (lat !== null && lat !== undefined) cust.latitude = lat;
+  if (lng !== null && lng !== undefined) cust.longitude = lng;
+
+  const list = Array.isArray(cust.savedAddresses) ? [...cust.savedAddresses] : [];
+  const normAddr = cleanAddr.toLowerCase().replace(/\s+/g, " ");
+  const existingIdx = list.findIndex((a) => String(a.address || "").toLowerCase().replace(/\s+/g, " ") === normAddr);
+  const entry = {
+    id: existingIdx >= 0 ? list[existingIdx].id : `ADDR-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    label: String(label || (existingIdx >= 0 ? list[existingIdx].label : "Home")).trim() || "Home",
+    address: cleanAddr,
+    areaName: areaName || (existingIdx >= 0 ? list[existingIdx].areaName : ""),
+    distanceKm: distanceKm ?? (existingIdx >= 0 ? list[existingIdx].distanceKm : null),
+    lat: lat ?? (existingIdx >= 0 ? list[existingIdx].lat : null),
+    lng: lng ?? (existingIdx >= 0 ? list[existingIdx].lng : null),
+    updatedAt: new Date().toISOString()
+  };
+  if (existingIdx >= 0) list.splice(existingIdx, 1);
+  list.unshift(entry);
+  cust.savedAddresses = list.slice(0, 5);
+  saveDb();
+  return cust.savedAddresses;
+}
+
+app.get("/api/public/saved-addresses", (req, res) => {
+  const info = getClientInfo(req);
+  if (!checkRateLimit("pub_saved_addr_get", info.ip, 30, 60 * 1000).allowed) {
+    return res.status(429).json({ ok: false, error: "Too many requests." });
+  }
+  const cleanPhone = normalizePhone(req.query.phone || "");
+  if (!cleanPhone || cleanPhone.length < 10) {
+    return res.json({ ok: true, name: "", savedAddresses: [] });
+  }
+  const cust = (db.customers || []).find((c) => normalizePhone(c.phone) === cleanPhone);
+  const pastOrd = !cust
+    ? (db.orders || []).find((o) => normalizePhone(o.customer?.phone) === cleanPhone && o.customer?.address)
+    : null;
+  const fallbackAddr = cust?.address || pastOrd?.customer?.address || "";
+  const list = Array.isArray(cust?.savedAddresses) && cust.savedAddresses.length > 0
+    ? cust.savedAddresses
+    : (fallbackAddr ? [{
+        id: "ADDR-DEFAULT",
+        label: "Home",
+        address: fallbackAddr,
+        areaName: cust?.areaName || pastOrd?.customer?.areaName || "",
+        distanceKm: cust?.distanceKm || pastOrd?.customer?.distanceKm || null,
+        lat: cust?.latitude || pastOrd?.customer?.latitude || null,
+        lng: cust?.longitude || pastOrd?.customer?.longitude || null
+      }] : []);
+  res.json({
+    ok: true,
+    name: cust?.name && cust.name !== "WhatsApp Customer" ? cust.name : (pastOrd?.customer?.name || ""),
+    savedAddresses: list
+  });
+});
+
+app.post("/api/public/saved-addresses", (req, res) => {
+  const info = getClientInfo(req);
+  if (!checkRateLimit("pub_saved_addr_post", info.ip, 25, 60 * 1000).allowed) {
+    return res.status(429).json({ ok: false, error: "Too many requests." });
+  }
+  const { phone, name, label, address, areaName, distanceKm, lat, lng } = req.body || {};
+  if (!phone || !address) {
+    return res.status(400).json({ ok: false, error: "Phone and address are required." });
+  }
+  const savedAddresses = saveCustomerAddressEntry({ phone, name, label, address, areaName, distanceKm, lat, lng });
+  res.json({ ok: true, savedAddresses });
+});
+
+app.delete("/api/public/saved-addresses/:id", (req, res) => {
+  const cleanPhone = normalizePhone(req.query.phone || req.body?.phone || "");
+  const addrId = String(req.params.id || "").trim();
+  if (!cleanPhone || !addrId) {
+    return res.status(400).json({ ok: false, error: "Phone and address ID are required." });
+  }
+  const cust = (db.customers || []).find((c) => normalizePhone(c.phone) === cleanPhone);
+  if (cust && Array.isArray(cust.savedAddresses)) {
+    cust.savedAddresses = cust.savedAddresses.filter((a) => a.id !== addrId);
+    if (cust.savedAddresses.length > 0) {
+      cust.address = cust.savedAddresses[0].address;
+    }
+    saveDb();
+  }
+  res.json({ ok: true, savedAddresses: cust?.savedAddresses || [] });
+});
+
 app.post("/api/public/calculate-bill", (req, res) => {
   const info = getClientInfo(req);
   if (!checkRateLimit("pub_calc_bill", info.ip, 90, 60 * 1000).allowed) {
     return res.status(429).json({ ok: false, error: "Too many requests." });
   }
-  const { items = [], address = "", lat, lng, couponCode = "", thaliSharing = null, phone = "" } = req.body || {};
+  const { items = [], address = "", lat, lng, couponCode = "", thaliSharing = null, phone = "", orderType = "DELIVERY" } = req.body || {};
   const locInput =
     lat !== undefined && lng !== undefined && !isNaN(Number(lat)) && !isNaN(Number(lng))
       ? { latitude: Number(lat), longitude: Number(lng), address }
@@ -684,12 +847,20 @@ app.post("/api/public/calculate-bill", (req, res) => {
 
   const pricing = calculateCartPricing({
     items,
-    location: locInput,
-    address,
+    location: orderType === "DINE_IN" ? { eligible: true, distanceKm: 0, deliveryCharge: 0 } : locInput,
+    address: orderType === "DINE_IN" ? "Dine-In" : address,
     thaliSharing: thaliSharing || null,
     couponCode: couponCode || null,
     customerPhone: phone || null
   });
+
+  if (orderType === "DINE_IN") {
+    pricing.deliveryCharge = 0;
+    pricing.baseDeliveryCharge = 0;
+    pricing.isFreeDelivery = true;
+    pricing.packingCharge = 0;
+    pricing.total = Math.max(0, Math.round((pricing.subtotal - (pricing.couponDiscount || 0) + (pricing.gstAmount || 0)) * 100) / 100);
+  }
   res.json({ ok: true, pricing });
 });
 
@@ -714,38 +885,63 @@ app.post("/api/public/web-order", async (req, res) => {
     couponCode = "",
     thaliSharing = null,
     kitchenNotes = "",
+    orderType = "DELIVERY",
+    tableNo = "",
+    paymentMode = "UPI_NOW",
     items = []
   } = req.body || {};
 
+  const isDineIn = String(orderType || "").toUpperCase() === "DINE_IN";
+  const cleanTableLabel = isDineIn
+    ? (String(tableNo || "1").trim().match(/^\d+$/) ? `Table ${String(tableNo || "1").trim()}` : String(tableNo || "Table 1").trim())
+    : "";
+
   const cleanPhoneDigits = String(phone || "").replace(/\D/g, "");
-  if (!name.trim() || cleanPhoneDigits.length < 10 || !address.trim()) {
-    return res.status(400).json({ ok: false, error: "Name, 10-digit WhatsApp number, and full delivery address are required." });
+  if (!name.trim() || cleanPhoneDigits.length < 10 || (!isDineIn && !address.trim())) {
+    return res.status(400).json({
+      ok: false,
+      error: isDineIn
+        ? "Name and 10-digit mobile number are required for Dine-In order."
+        : "Name, 10-digit WhatsApp number, and full delivery address are required."
+    });
   }
 
   const cleanPhone = normalizePhone(cleanPhoneDigits);
-  const locInput =
-    lat !== undefined && lng !== undefined && !isNaN(Number(lat)) && !isNaN(Number(lng))
-      ? { latitude: Number(lat), longitude: Number(lng), address: address.trim() }
-      : address.trim();
+  let resolvedLoc;
+  if (isDineIn) {
+    resolvedLoc = {
+      eligible: true,
+      locality: `Dine-In (${cleanTableLabel})`,
+      distanceKm: 0,
+      deliveryCharge: 0,
+      latitude: null,
+      longitude: null
+    };
+  } else {
+    const locInput =
+      lat !== undefined && lng !== undefined && !isNaN(Number(lat)) && !isNaN(Number(lng))
+        ? { latitude: Number(lat), longitude: Number(lng), address: address.trim() }
+        : address.trim();
 
-  const resolvedLoc = await resolveMumbaiLocationAsync(locInput, 400, {
-    maxDeliveryRadiusKm: Number(db.config?.deliveryRadiusKm) || MAX_DELIVERY_RADIUS_KM,
-    freeDeliveryEnabled: db.config?.freeDeliveryEnabled !== false,
-    freeDeliveryThreshold: db.config?.freeDeliveryThreshold ?? 499,
-    freeDeliveryMaxKm: db.config?.freeDeliveryMaxKm ?? 6
-  });
-
-  if (!resolvedLoc.eligible) {
-    return res.status(400).json({
-      ok: false,
-      error: `❌ Outside 40 km Delivery Radius (${resolvedLoc.locality} • ${resolvedLoc.distanceKm} km from Chandivali Kitchen).`
+    resolvedLoc = await resolveMumbaiLocationAsync(locInput, 400, {
+      maxDeliveryRadiusKm: Number(db.config?.deliveryRadiusKm) || MAX_DELIVERY_RADIUS_KM,
+      freeDeliveryEnabled: db.config?.freeDeliveryEnabled !== false,
+      freeDeliveryThreshold: db.config?.freeDeliveryThreshold ?? 499,
+      freeDeliveryMaxKm: db.config?.freeDeliveryMaxKm ?? 6
     });
+
+    if (!resolvedLoc.eligible) {
+      return res.status(400).json({
+        ok: false,
+        error: `❌ Outside 40 km Delivery Radius (${resolvedLoc.locality} • ${resolvedLoc.distanceKm} km from Chandivali Kitchen).`
+      });
+    }
   }
 
   const pricing = calculateCartPricing({
     items,
     location: resolvedLoc,
-    address: address.trim(),
+    address: isDineIn ? `Dine-In • ${cleanTableLabel}` : address.trim(),
     thaliSharing: thaliSharing || null,
     couponCode: couponCode || null,
     customerPhone: cleanPhone
@@ -757,9 +953,18 @@ app.post("/api/public/web-order", async (req, res) => {
     return res.status(400).json({ ok: false, error: pricing.couponError });
   }
 
+  if (isDineIn) {
+    pricing.deliveryCharge = 0;
+    pricing.baseDeliveryCharge = 0;
+    pricing.isFreeDelivery = true;
+    pricing.packingCharge = 0;
+    pricing.total = Math.max(0, Math.round((pricing.subtotal - (pricing.couponDiscount || 0) + (pricing.gstAmount || 0)) * 100) / 100);
+  }
+
   const orderId = getNextOrderId();
   const otp = "";
-  const isPreOrder = !operatingStatus.isOpenForLive || !isLiveSlotLabel(deliverySlot);
+  const isPreOrder = !isDineIn && (!operatingStatus.isOpenForLive || !isLiveSlotLabel(deliverySlot));
+  const isCounterPay = isDineIn && String(paymentMode || "").toUpperCase() === "PAY_AT_COUNTER";
   const payUrl = getDirectUpiPayUrl(orderId);
   const trackUrl = getOrderTrackUrl(orderId);
 
@@ -804,23 +1009,25 @@ app.post("/api/public/web-order", async (req, res) => {
   const customerObj = {
     name: name.trim().slice(0, 80),
     phone: cleanPhone,
-    areaId: (resolvedLoc.locality || "mumbai").toLowerCase().replace(/[^a-z0-9]/g, ""),
-    areaName: `${resolvedLoc.locality || "Mumbai"} (${resolvedLoc.distanceKm} km from Chandivali)`,
-    distanceKm: resolvedLoc.distanceKm,
+    areaId: isDineIn ? "dine_in" : (resolvedLoc.locality || "mumbai").toLowerCase().replace(/[^a-z0-9]/g, ""),
+    areaName: isDineIn ? `🍽️ Dine-In (${cleanTableLabel})` : `${resolvedLoc.locality || "Mumbai"} (${resolvedLoc.distanceKm} km from Chandivali)`,
+    distanceKm: isDineIn ? 0 : resolvedLoc.distanceKm,
     deliveryFee: pricing.deliveryCharge,
-    address: address.trim().slice(0, 260),
-    landmark: resolvedLoc.locality || "Mumbai",
-    latitude: resolvedLoc.latitude || null,
-    longitude: resolvedLoc.longitude || null
+    address: isDineIn ? `Dine-In • ${cleanTableLabel}` : address.trim().slice(0, 260),
+    landmark: isDineIn ? cleanTableLabel : (resolvedLoc.locality || "Mumbai"),
+    latitude: isDineIn ? null : (resolvedLoc.latitude || null),
+    longitude: isDineIn ? null : (resolvedLoc.longitude || null)
   };
 
   const order = {
     orderId,
     otp,
     createdAt: new Date().toISOString(),
-    orderType: isPreOrder ? "PRE_ORDER" : "LIVE",
-    deliverySlot: deliverySlot || "Now (35–50 mins)",
-    status: "Payment Pending",
+    source: isDineIn ? `Dine-In QR (${cleanTableLabel})` : "Direct Web Menu (0% Commission)",
+    orderType: isDineIn ? "DINE_IN" : (isPreOrder ? "PRE_ORDER" : "LIVE"),
+    tableNo: isDineIn ? cleanTableLabel : null,
+    deliverySlot: isDineIn ? `Dine-In • ${cleanTableLabel}` : (deliverySlot || "Now (35–50 mins)"),
+    status: isCounterPay ? "Preparing" : "Payment Pending",
     ownerDecision: "Accepted",
     items: finalItems,
     thaliSharing: pricing.thaliSharing,
@@ -841,39 +1048,79 @@ app.post("/api/public/web-order", async (req, res) => {
     total: pricing.total,
     customer: customerObj,
     kitchenNotes: String(kitchenNotes || "").trim().slice(0, 140),
-    payment: {
-      method: "UPI",
-      provider: "Direct Web Menu UPI QR (0% Fee)",
-      status: "PENDING_UPI_QR",
-      razorpayPaymentId: null,
-      razorpayLinkId: null,
-      shortUrl: payUrl,
-      upiId: db.config?.merchantUpiId || process.env.MERCHANT_UPI_ID || "gaavcurry@upi"
-    },
-    partner: {
-      provider: "BORZO",
-      bookingStatus: "PENDING",
-      name: "Scheduled after UPI payment",
-      bike: "2-Wheeler (Borzo Express)",
-      phone: "",
-      trackingUrl: ""
-    },
+    payment: isCounterPay
+      ? {
+          method: "COUNTER",
+          provider: "Pay at Counter (Dine-In)",
+          status: "PAY_AT_COUNTER",
+          razorpayPaymentId: null,
+          razorpayLinkId: null,
+          shortUrl: payUrl,
+          upiId: db.config?.merchantUpiId || process.env.MERCHANT_UPI_ID || "gaavcurry@upi"
+        }
+      : {
+          method: "UPI",
+          provider: isDineIn ? "Dine-In QR UPI (0% Fee)" : "Direct Web Menu UPI QR (0% Fee)",
+          status: "PENDING_UPI_QR",
+          razorpayPaymentId: null,
+          razorpayLinkId: null,
+          shortUrl: payUrl,
+          upiId: db.config?.merchantUpiId || process.env.MERCHANT_UPI_ID || "gaavcurry@upi"
+        },
+    partner: isDineIn
+      ? {
+          provider: "DINE_IN",
+          bookingStatus: "DINE_IN",
+          name: `🍽️ Dine-In (${cleanTableLabel})`,
+          bike: "Table Service",
+          phone: "",
+          trackingUrl: ""
+        }
+      : {
+          provider: "BORZO",
+          bookingStatus: "PENDING",
+          name: "Scheduled after UPI payment",
+          bike: "2-Wheeler (Borzo Express)",
+          phone: "",
+          trackingUrl: ""
+        },
     kotPrinted: false,
     feedback: null
   };
 
   db.orders.unshift(order);
+  try {
+    deductInventoryForOrder(order);
+  } catch (invErr) {
+    console.error("Inventory deduction error (Web):", invErr.message);
+  }
   const sess = getSession(cleanPhone);
   sess.lastOrderId = order.orderId;
   sess.customerName = customerObj.name;
   sess.address = customerObj.address;
   sess.locationInfo = resolvedLoc;
+  try {
+    if (!isDineIn) {
+      saveCustomerAddressEntry({
+        phone: cleanPhone,
+        name: customerObj.name,
+        label: req.body?.addressLabel || "Home",
+        address: customerObj.address,
+        areaName: customerObj.areaName,
+        distanceKm: customerObj.distanceKm,
+        lat: customerObj.latitude,
+        lng: customerObj.longitude
+      });
+    }
+  } catch (_) {}
 
   const itemSummary = finalItems.map((i) => `${i.name} x${i.qty}`).join(", ");
   addOwnerNotification({
-    type: "NEW_WEB_ORDER",
+    type: isDineIn ? "NEW_DINE_IN_ORDER" : "NEW_WEB_ORDER",
     orderId: order.orderId,
-    title: `🌐 New Direct Web Order #${order.orderId} • ₹${order.total} (Awaiting UPI)`,
+    title: isDineIn
+      ? `🍽️ Dine-In ${cleanTableLabel} #${order.orderId} • ₹${order.total} (${isCounterPay ? "Pay at Counter" : "Awaiting UPI"})`
+      : `🌐 New Direct Web Order #${order.orderId} • ₹${order.total} (Awaiting UPI)`,
     message: `${customerObj.name} (+${cleanPhone}) • ${customerObj.areaName} • Items: ${itemSummary}${order.kitchenNotes ? ` • Chef Note: ${order.kitchenNotes}` : ""}`
   });
 
@@ -905,7 +1152,30 @@ app.post("/api/public/web-order", async (req, res) => {
   }
 
   saveDb(db);
-  res.json({ ok: true, orderId: order.orderId, total: order.total, payUrl, trackUrl });
+  res.json({
+    ok: true,
+    orderId: order.orderId,
+    orderType: order.orderType,
+    tableNo: order.tableNo,
+    paymentMode: isCounterPay ? "PAY_AT_COUNTER" : "UPI_NOW",
+    total: order.total,
+    payUrl,
+    trackUrl
+  });
+});
+
+// ================= DINE-IN TABLE QR GENERATOR =================
+app.get("/api/admin/dine-in-qr", requireAdmin, async (req, res) => {
+  try {
+    const rawTable = String(req.query.table || "1").trim() || "1";
+    const tableLabel = /^\d+$/.test(rawTable) ? `Table ${rawTable}` : rawTable;
+    const base = String(process.env.PUBLIC_INVOICE_BASE_URL || global.LIVE_PUBLIC_BASE_URL || `${req.protocol}://${req.get("host")}`).replace(/\/$/, "");
+    const url = `${base}/order?table=${encodeURIComponent(rawTable)}`;
+    const qrDataUrl = await QRCode.toDataURL(url, { width: 320, margin: 2 });
+    res.json({ ok: true, table: rawTable, tableLabel, url, qrDataUrl });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
 });
 
 // ================= PUBLIC DIGITAL TAX INVOICE ROUTE (HMAC KEY OR OWNER TOKEN REQUIRED) =================
@@ -1306,6 +1576,7 @@ app.get("/api/bootstrap", (req, res) => {
   delete safeConfig.razorpayKeySecret;
   delete safeConfig.razorpayWebhookSecret;
   delete safeConfig.whatsappApi;
+  delete safeConfig.deliveryApi;
 
   const kpis = computeKpis();
   if (isStaff) {
@@ -1328,6 +1599,12 @@ app.get("/api/bootstrap", (req, res) => {
     ? (db.ownerNotifications || []).filter((n) => !["DAILY_CLOSING_REPORT", "LOW_BORZO_WALLET"].includes(n?.type))
     : db.ownerNotifications;
 
+  const invOverview = getInventoryOverview({ period: "today" });
+  const dishRecipesMap = {};
+  for (const r of invOverview.recipes || []) {
+    dishRecipesMap[r.dishId] = r.ingredients || [];
+  }
+
   res.json({
     role: req.authRole || "ADMIN",
     config: safeConfig,
@@ -1336,6 +1613,8 @@ app.get("/api/bootstrap", (req, res) => {
     borzoWallet,
     categories: db.categories,
     menu: db.menu,
+    inventoryIngredients: invOverview.ingredients || [],
+    dishRecipes: dishRecipesMap,
     orders: enrichedOrders,
     ownerNotifications: safeNotifications,
     webhookLogs: isStaff ? [] : db.webhookLogs,
@@ -1492,6 +1771,220 @@ app.delete("/api/admin/whatsapp-config", requireAdmin, (req, res) => {
     statusLabel: readiness.statusLabel,
     integrationReadiness: getIntegrationReadiness()
   });
+});
+
+// ================= ADMIN DELIVERY PARTNER SETUP (SHIPROCKET QUICK / BORZO / PORTER / SIMULATED) =================
+app.get("/api/admin/delivery-config", requireAdmin, (req, res) => {
+  const d = db.config?.deliveryApi || {};
+  const provider = String(d.provider || process.env.DELIVERY_PROVIDER || "SIMULATED").toUpperCase();
+  const borzoToken = String(d.borzoAuthToken || process.env.BORZO_AUTH_TOKEN || "").trim();
+  const porterKey = String(d.porterApiKey || process.env.PORTER_API_KEY || "").trim();
+  const srEmail = String(d.shiprocketEmail || process.env.SHIPROCKET_API_EMAIL || "").trim();
+  const srPass = String(d.shiprocketPassword || process.env.SHIPROCKET_API_PASSWORD || "").trim();
+
+  res.json({
+    ok: true,
+    readiness: getIntegrationReadiness().delivery,
+    config: {
+      provider,
+      borzoEnv: String(d.borzoEnv || process.env.BORZO_ENV || "live"),
+      hasBorzoToken: !!borzoToken,
+      borzoTokenMasked: maskSecretValue(borzoToken),
+      hasPorterKey: !!porterKey,
+      porterKeyMasked: maskSecretValue(porterKey),
+      shiprocketEmail: srEmail,
+      hasShiprocketPassword: !!srPass,
+      shiprocketPasswordMasked: maskSecretValue(srPass),
+      ownRiderEnabled: !!d.ownRiderEnabled,
+      ownRiderMaxKm: Number(d.ownRiderMaxKm || 3.5),
+      ownRiderName: String(d.ownRiderName || "Own Kitchen Rider"),
+      ownRiderPhone: String(d.ownRiderPhone || ""),
+      pickupName: String(d.pickupName || process.env.BORZO_PICKUP_NAME || db.config?.name || ""),
+      pickupPhone: String(d.pickupPhone || process.env.BORZO_PICKUP_PHONE || db.config?.ownerPhone || ""),
+      pickupAddress: String(d.pickupAddress || process.env.BORZO_PICKUP_ADDRESS || db.config?.kitchenAddress || ""),
+      pickupLat: String(d.pickupLat || process.env.BORZO_PICKUP_LAT || "19.1116"),
+      pickupLng: String(d.pickupLng || process.env.BORZO_PICKUP_LNG || "72.8963")
+    }
+  });
+});
+
+app.post("/api/admin/delivery-config", requireAdmin, (req, res) => {
+  const b = req.body || {};
+  const existing = db.config?.deliveryApi || {};
+  const nextBorzo = typeof b.borzoAuthToken === "string" && b.borzoAuthToken.trim()
+    ? b.borzoAuthToken.trim()
+    : String(existing.borzoAuthToken || process.env.BORZO_AUTH_TOKEN || "").trim();
+  const nextPorter = typeof b.porterApiKey === "string" && b.porterApiKey.trim()
+    ? b.porterApiKey.trim()
+    : String(existing.porterApiKey || process.env.PORTER_API_KEY || "").trim();
+  const nextSrPass = typeof b.shiprocketPassword === "string" && b.shiprocketPassword.trim()
+    ? b.shiprocketPassword.trim()
+    : String(existing.shiprocketPassword || process.env.SHIPROCKET_API_PASSWORD || "").trim();
+
+  db.config.deliveryApi = {
+    provider: String(b.provider || existing.provider || "SIMULATED").toUpperCase(),
+    borzoEnv: String(b.borzoEnv || existing.borzoEnv || "live").toLowerCase(),
+    borzoAuthToken: nextBorzo,
+    porterApiKey: nextPorter,
+    shiprocketEmail: String(b.shiprocketEmail ?? existing.shiprocketEmail ?? "").trim(),
+    shiprocketPassword: nextSrPass,
+    ownRiderEnabled: !!b.ownRiderEnabled,
+    ownRiderMaxKm: Math.max(0, Number(b.ownRiderMaxKm) || 0),
+    ownRiderName: String(b.ownRiderName || "Own Kitchen Rider").trim(),
+    ownRiderPhone: String(b.ownRiderPhone || "").trim(),
+    pickupName: String(b.pickupName ?? existing.pickupName ?? "").trim(),
+    pickupPhone: String(b.pickupPhone ?? existing.pickupPhone ?? "").trim(),
+    pickupAddress: String(b.pickupAddress ?? existing.pickupAddress ?? "").trim(),
+    pickupLat: String(b.pickupLat ?? existing.pickupLat ?? "19.1116").trim(),
+    pickupLng: String(b.pickupLng ?? existing.pickupLng ?? "72.8963").trim(),
+    updatedAt: new Date().toISOString()
+  };
+
+  syncDeliveryConfigToEnv();
+  saveDb();
+
+  addAuditLog({
+    action: "DELIVERY_PARTNER_CONFIG_UPDATED",
+    status: "SUCCESS",
+    details: `Delivery provider set to ${db.config.deliveryApi.provider} (Own Rider Hybrid: ${db.config.deliveryApi.ownRiderEnabled ? db.config.deliveryApi.ownRiderMaxKm + " km" : "OFF"})`,
+    req
+  });
+
+  res.json({ ok: true, readiness: getIntegrationReadiness().delivery });
+});
+
+app.post("/api/admin/delivery-config/test", requireAdmin, async (req, res) => {
+  const provider = String(db.config?.deliveryApi?.provider || process.env.DELIVERY_PROVIDER || "SIMULATED").toUpperCase();
+  if (provider === "SIMULATED") {
+    return res.json({ ok: true, message: "Simulated Test Mode active — riders are simulated with ₹0 wallet deduction." });
+  }
+  if (provider === "SHIPROCKET_QUICK") {
+    const r = await shiprocketService.testShiprocketConnection();
+    return res.status(r.ok ? 200 : 400).json(r);
+  }
+  if (provider === "BORZO") {
+    const r = await testBorzoConnection();
+    return res.status(r.ok ? 200 : 400).json(r);
+  }
+  if (provider === "PORTER") {
+    const hasKey = !!(process.env.PORTER_API_KEY && !process.env.PORTER_API_KEY.includes("your_api_key"));
+    return res.status(hasKey ? 200 : 400).json({
+      ok: hasKey,
+      message: hasKey ? "Porter API key is configured." : "Porter API key is missing."
+    });
+  }
+  res.json({ ok: true, message: `Provider ${provider} active.` });
+});
+
+app.delete("/api/admin/delivery-config", requireAdmin, (req, res) => {
+  db.config.deliveryApi = {
+    provider: "SIMULATED",
+    borzoEnv: "live",
+    borzoAuthToken: "",
+    porterApiKey: "",
+    shiprocketEmail: "",
+    shiprocketPassword: "",
+    ownRiderEnabled: false,
+    ownRiderMaxKm: 3.5,
+    ownRiderName: "Own Kitchen Rider",
+    ownRiderPhone: "",
+    pickupName: db.config?.name || "",
+    pickupPhone: db.config?.ownerPhone || "",
+    pickupAddress: db.config?.kitchenAddress || "",
+    pickupLat: "19.1116",
+    pickupLng: "72.8963",
+    updatedAt: new Date().toISOString()
+  };
+  syncDeliveryConfigToEnv();
+  saveDb();
+
+  addAuditLog({
+    action: "DELIVERY_PARTNER_CONFIG_CLEARED",
+    status: "SUCCESS",
+    details: "Cleared live delivery credentials and switched to Simulated Mode",
+    req
+  });
+
+  res.json({ ok: true, readiness: getIntegrationReadiness().delivery });
+});
+
+// ================= KITCHEN RAW INVENTORY & DISH RECIPE CONSUMPTION API =================
+app.get("/api/inventory", (req, res) => {
+  try {
+    const period = String(req.query.period || "today").trim();
+    const ingredientId = String(req.query.ingredientId || "").trim();
+    const overview = getInventoryOverview({ period, ingredientId });
+    res.json({ ok: true, period, ingredientId, ...overview });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post("/api/inventory/ingredients", requireAdmin, (req, res) => {
+  try {
+    const ingredient = upsertIngredient(req.body || {});
+    addAuditLog({
+      action: "INVENTORY_INGREDIENT_UPSERT",
+      status: "SUCCESS",
+      details: `Saved ingredient ${ingredient.name} (${ingredient.current_stock} ${ingredient.unit})`,
+      req
+    });
+    res.json({ ok: true, ingredient });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.delete("/api/inventory/ingredients/:id", requireAdmin, (req, res) => {
+  try {
+    deleteIngredient(req.params.id);
+    addAuditLog({
+      action: "INVENTORY_INGREDIENT_DELETED",
+      status: "SUCCESS",
+      details: `Deleted ingredient ${req.params.id}`,
+      req
+    });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.post("/api/inventory/ingredients/:id/adjust", requireAdmin, (req, res) => {
+  try {
+    const { delta, movementType, note } = req.body || {};
+    const updated = adjustIngredientStock({
+      id: req.params.id,
+      delta: Number(delta),
+      movementType: String(movementType || "RESTOCK"),
+      note: String(note || "")
+    });
+    addAuditLog({
+      action: "INVENTORY_STOCK_ADJUSTED",
+      status: "SUCCESS",
+      details: `${movementType || "RESTOCK"} ${delta} ${updated.unit} on ${updated.name} -> Balance: ${updated.current_stock}`,
+      req
+    });
+    res.json({ ok: true, ingredient: updated });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.put("/api/inventory/recipes/:dishId", requireAdmin, (req, res) => {
+  try {
+    const items = Array.isArray(req.body?.items) ? req.body.items : [];
+    setDishRecipe(req.params.dishId, items);
+    addAuditLog({
+      action: "INVENTORY_RECIPE_UPDATED",
+      status: "SUCCESS",
+      details: `Updated recipe for ${req.params.dishId} (${items.length} ingredient(s))`,
+      req
+    });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
 });
 
 app.get("/api/database/health", requireAdmin, (req, res) => {
@@ -1707,25 +2200,39 @@ app.post("/api/orders", async (req, res) => {
     paymentMethod = "UPI",
     paymentProvider = "Direct UPI",
     paymentModeChoice = "ALREADY_PAID",
-    kitchenNotes = ""
+    kitchenNotes = "",
+    orderType = "DELIVERY",
+    tableNo = ""
   } = req.body;
 
+  const isDineInPos = String(orderType || "").toUpperCase() === "DINE_IN";
+  const isTakeawayPos = String(orderType || "").toUpperCase() === "TAKEAWAY";
+  const isCounterPos = isDineInPos || isTakeawayPos;
+
   const custLocationInput =
-    (customer.lat && customer.lng)
-      ? { latitude: Number(customer.lat), longitude: Number(customer.lng), address: customer.address }
-      : (customer.mapLocation || customer.address || customer.areaId || areaId);
+    isCounterPos
+      ? { eligible: true, distanceKm: 0, deliveryCharge: 0 }
+      : (customer.lat && customer.lng)
+        ? { latitude: Number(customer.lat), longitude: Number(customer.lng), address: customer.address }
+        : (customer.mapLocation || customer.address || customer.areaId || areaId);
 
   const pricing = calculateCartPricing({
     items,
     areaId: customer.areaId || areaId,
     location: custLocationInput,
-    address: customer.address || "",
+    address: isCounterPos ? (isDineInPos ? "Dine-In" : "Counter Takeaway") : (customer.address || ""),
     thaliSharing
   });
   if (pricing.items.length === 0) {
     return res.status(400).json({ ok: false, error: "Cart is empty." });
   }
-  if (!pricing.deliveryEligible) {
+  if (isCounterPos) {
+    pricing.deliveryCharge = 0;
+    pricing.baseDeliveryCharge = 0;
+    pricing.isFreeDelivery = true;
+    if (isDineInPos) pricing.packingCharge = 0;
+    pricing.total = Math.max(0, Math.round((pricing.subtotal - (pricing.couponDiscount || 0) + (pricing.packingCharge || 0) + (pricing.gstAmount || 0)) * 100) / 100);
+  } else if (!pricing.deliveryEligible) {
     const dist = pricing.resolvedLoc?.distanceKm || ">40";
     const locName = pricing.resolvedLoc?.locality || "Selected Location";
     return res.status(400).json({
@@ -1769,16 +2276,28 @@ app.post("/api/orders", async (req, res) => {
     });
   }
 
+  const cleanTableLbl = isDineInPos
+    ? (String(tableNo || "1").trim().match(/^\d+$/) ? `Table ${String(tableNo || "1").trim()}` : String(tableNo || "Table 1").trim())
+    : "";
+
   const customerObj = {
-    name: customer.name || "Priya Deshmukh",
+    name: customer.name || "Walk-In Customer",
     phone: normalizePhone(customer.phone || "9876543210"),
-    areaId: pricing.area.id,
-    areaName: `${pricing.area.name} (${pricing.area.distanceKm} km • ${pricing.area.slab})`,
-    distanceKm: pricing.area.distanceKm,
-    address: customer.address || "Flat 704, Nahar Amrit Shakti, Chandivali",
-    landmark: customer.landmark || pricing.resolvedLoc?.locality || "Chandivali",
-    latitude: pricing.resolvedLoc?.latitude || (customer.lat ? Number(customer.lat) : null),
-    longitude: pricing.resolvedLoc?.longitude || (customer.lng ? Number(customer.lng) : null)
+    areaId: isDineInPos ? "dine_in" : isTakeawayPos ? "takeaway" : pricing.area.id,
+    areaName: isDineInPos
+      ? `🍽️ Dine-In (${cleanTableLbl})`
+      : isTakeawayPos
+        ? "🛍️ Counter Takeaway"
+        : `${pricing.area.name} (${pricing.area.distanceKm} km • ${pricing.area.slab})`,
+    distanceKm: isCounterPos ? 0 : pricing.area.distanceKm,
+    address: isDineInPos
+      ? `Dine-In • ${cleanTableLbl}`
+      : isTakeawayPos
+        ? "Counter Takeaway"
+        : (customer.address || "Flat 704, Nahar Amrit Shakti, Chandivali"),
+    landmark: customer.landmark || (isDineInPos ? cleanTableLbl : pricing.resolvedLoc?.locality || "Chandivali"),
+    latitude: isCounterPos ? null : (pricing.resolvedLoc?.latitude || (customer.lat ? Number(customer.lat) : null)),
+    longitude: isCounterPos ? null : (pricing.resolvedLoc?.longitude || (customer.lng ? Number(customer.lng) : null))
   };
 
   const sendUpiLinkMode = paymentModeChoice === "SEND_UPI_LINK";
@@ -1800,9 +2319,11 @@ app.post("/api/orders", async (req, res) => {
     orderId,
     otp,
     createdAt: new Date().toISOString(),
-    orderType: isPreOrder ? "PRE_ORDER" : "LIVE",
-    deliverySlot: deliverySlot || (isPreOrder ? operatingStatus.availableSlots[0] : "Now (35–45 mins)"),
-    status: sendUpiLinkMode ? "Payment Pending" : "Order Received",
+    source: isCounterPos ? "Keyboard POS" : "Admin Manual Order",
+    orderType: isDineInPos ? "DINE_IN" : isTakeawayPos ? "TAKEAWAY" : (isPreOrder ? "PRE_ORDER" : "LIVE"),
+    tableNo: isDineInPos ? cleanTableLbl : null,
+    deliverySlot: isDineInPos ? `Dine-In • ${cleanTableLbl}` : isTakeawayPos ? "Counter Takeaway" : (deliverySlot || (isPreOrder ? operatingStatus.availableSlots[0] : "Now (35–45 mins)")),
+    status: sendUpiLinkMode ? "Payment Pending" : (isCounterPos ? "Preparing" : "Order Received"),
     ownerDecision: "Accepted",
     items: finalItems,
     thaliSharing: pricing.thaliSharing,
@@ -1852,10 +2373,29 @@ app.post("/api/orders", async (req, res) => {
     feedback: null
   };
 
-  if (!sendUpiLinkMode) {
+  if (!sendUpiLinkMode && !isCounterPos) {
     scheduleOrderAfterPayment(order);
   }
   db.orders.unshift(order);
+  try {
+    if (customer.phone && String(customer.phone).replace(/\D/g, "").length >= 10) {
+      saveCustomerAddressEntry({
+        phone: customerObj.phone,
+        name: customerObj.name,
+        label: "Home",
+        address: customerObj.address,
+        areaName: customerObj.areaName,
+        distanceKm: customerObj.distanceKm,
+        lat: customerObj.latitude,
+        lng: customerObj.longitude
+      });
+    }
+  } catch (_) {}
+  try {
+    deductInventoryForOrder(order);
+  } catch (invErr) {
+    console.error("Inventory deduction error (Manual):", invErr.message);
+  }
 
   const itemSummary = finalItems.map((i) => `${i.name} x${i.qty}`).join(", ");
   addOwnerNotification({
@@ -1917,6 +2457,11 @@ app.patch("/api/orders/:orderId/status", async (req, res) => {
 
   if (status) {
     order.status = status;
+    if (["Cancelled", "Rejected"].includes(status)) {
+      try {
+        restoreInventoryForOrder(order, `Order ${status}`);
+      } catch (_) {}
+    }
 
     if (status === "Delivered") {
       // Send clean single Delivered + 1–5 Star Rating card (no duplicate raw text with stale partner placeholder!)
@@ -1966,6 +2511,9 @@ app.patch("/api/orders/:orderId/status", async (req, res) => {
     order.ownerDecision = ownerDecision;
     if (ownerDecision === "Rejected") {
       order.status = "Rejected";
+      try {
+        restoreInventoryForOrder(order, "Order Rejected");
+      } catch (_) {}
       addOwnerNotification({
         type: "ORDER_REJECTED",
         orderId: order.orderId,
@@ -2080,7 +2628,14 @@ app.put("/api/orders/:orderId", (req, res) => {
   if (landmark !== undefined) order.customer.landmark = landmark;
   if (areaId) order.customer.areaId = areaId;
   if (deliverySlot) order.deliverySlot = deliverySlot;
-  if (status) order.status = status;
+  if (status) {
+    order.status = status;
+    if (["Cancelled", "Rejected"].includes(status)) {
+      try {
+        restoreInventoryForOrder(order, `Order ${status}`);
+      } catch (_) {}
+    }
+  }
   if (kitchenNotes !== undefined) order.kitchenNotes = kitchenNotes;
   if (paymentStatus && order.payment) order.payment.status = paymentStatus;
 
@@ -2309,11 +2864,52 @@ function buildAnalyticsDataset({ timeframe = "today", from = "", to = "" } = {})
   });
   const areaDistribution = Object.values(areaMap).sort((a, b) => b.count - a.count);
 
+  // Filter Manual Kitchen & Overhead Expenses for same timeframe
+  const filteredExpenses = (db.expenses || []).filter((e) => {
+    const eKey = e?.dateIst || toIstDateKey(e?.createdAt);
+    if (!eKey) return false;
+    if (cleanFrom && cleanTo) return eKey >= cleanFrom && eKey <= cleanTo;
+    if (cleanFrom) return eKey >= cleanFrom;
+    if (tf === "today") return eKey === todayIst;
+    if (tf === "yesterday") return eKey === yesterdayIst;
+    if (tf === "week") return eKey >= weekStartIst && eKey <= todayIst;
+    if (tf === "month") return eKey >= monthStartIst && eKey <= todayIst;
+    return true;
+  });
+
+  const manualExpensesTotal = Math.round(
+    filteredExpenses.reduce((s, e) => s + (Number(e.amount) || 0), 0) * 100
+  ) / 100;
+
+  const borzoExpenses = activeValid
+    .map((o) => {
+      const fee = Number(o.partner?.borzoActualFee ?? o.partner?.deliveryFee ?? 0) || 0;
+      if (fee <= 0) return null;
+      const baseFee = Math.round((fee / 1.18) * 100) / 100;
+      const gst18 = Math.round((fee - baseFee) * 100) / 100;
+      return {
+        id: `BORZO-${o.orderId}`,
+        dateIst: toIstDateKey(o.createdAt),
+        category: "Borzo Courier (Auto)",
+        description: `Delivery for ${o.orderId} (${o.customer?.areaName?.split("(")[0]?.trim() || "Mumbai"})`,
+        paymentMode: "Borzo Wallet",
+        gstPaid: gst18,
+        amount: fee,
+        isAuto: true
+      };
+    })
+    .filter(Boolean);
+
+  const totalAllExpenses = Math.round((borzoActualSpent + manualExpensesTotal) * 100) / 100;
+  const estimatedNetProfit = Math.round((totalSales - gstCollected - totalAllExpenses) * 100) / 100;
+
   return {
     timeframe: cleanFrom ? `${cleanFrom}_to_${cleanTo || todayIst}` : tf,
     todayIst,
     filteredOrders,
     activeValid,
+    filteredExpenses,
+    borzoExpenses,
     allDishStats,
     topDishes,
     areaDistribution,
@@ -2324,6 +2920,9 @@ function buildAnalyticsDataset({ timeframe = "today", from = "", to = "" } = {})
       deliveryCollected,
       borzoActualSpent: Math.round(borzoActualSpent),
       deliveryNetMargin,
+      manualExpensesTotal,
+      totalAllExpenses,
+      estimatedNetProfit,
       gstCollected: Math.round(gstCollected * 100) / 100,
       discountsGiven,
       paidOnlineCount: paidOnlineOrders.length,
@@ -2353,86 +2952,248 @@ app.get("/api/analytics", requireAdmin, (req, res) => {
   });
 });
 
-app.get("/api/analytics/export-excel", requireAdmin, (req, res) => {
+const { buildGstReportWorkbook } = require("./services/excelExportService");
+
+function formatIstTimeOnly(isoStr) {
+  try {
+    return new Date(isoStr).toLocaleTimeString("en-IN", {
+      timeZone: "Asia/Kolkata",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true
+    });
+  } catch (_) {
+    return "";
+  }
+}
+
+app.get("/api/analytics/export-excel", requireAdmin, async (req, res) => {
+  try {
+    const ds = buildAnalyticsDataset({
+      timeframe: req.query.timeframe || "month",
+      from: req.query.from || "",
+      to: req.query.to || ""
+    });
+
+    const gstin = db.config?.gstNumber || "27AABCG4821M1Z5";
+    const periodLabel = ds.timeframe === "custom" ? `${req.query.from || ""} to ${req.query.to || "Today"}` : String(ds.timeframe).toUpperCase();
+    const generatedIst = `${toIstDateKey(new Date().toISOString())} ${formatIstTimeOnly(new Date().toISOString())} IST`;
+
+    const buf = await buildGstReportWorkbook({ ds, gstin, periodLabel, generatedIst });
+    const fileName = `GaavCurry-CA-GST-Report-${ds.timeframe}.xlsx`;
+    res.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.send(Buffer.from(buf));
+  } catch (err) {
+    console.error("GST Excel export error:", err);
+    res.status(500).json({ ok: false, error: "Could not generate GST Excel: " + err.message });
+  }
+});
+
+// ================= KITCHEN & OVERHEAD EXPENSES CRUD =================
+app.get("/api/expenses", requireAdmin, (req, res) => {
   const ds = buildAnalyticsDataset({
     timeframe: req.query.timeframe || "month",
     from: req.query.from || "",
     to: req.query.to || ""
   });
-
-  const orderRows = ds.filteredOrders.map((o) => {
-    const gstAmt = Number(o.gstAmount || 0);
-    const cgst = Math.round((gstAmt / 2) * 100) / 100;
-    const sgst = Math.round((gstAmt - cgst) * 100) / 100;
-    const borzoCost = Number(o.partner?.borzoActualFee ?? o.partner?.deliveryFee ?? 0) || 0;
-    return {
-      Order_ID: o.orderId,
-      IST_Date: toIstDateKey(o.createdAt),
-      Created_Timestamp: o.createdAt,
-      Order_Status: o.status,
-      Order_Type: o.orderType || "LIVE",
-      Delivery_Slot: o.deliverySlot || "",
-      Customer_Name: o.customer?.name || "",
-      Customer_Phone: o.customer?.phone || "",
-      Locality: o.customer?.areaName || "",
-      Items: (o.items || []).map((i) => `${i.qty}x ${i.name}`).join(" | "),
-      Items_Subtotal_INR: Number(o.subtotal || 0),
-      Coupon_Code: o.couponApplied || "",
-      Coupon_Discount_INR: Number(o.couponDiscount || 0),
-      Packing_Charge_INR: Number(o.packingCharge || 0),
-      Customer_Delivery_Fee_INR: Number(o.deliveryCharge || 0),
-      Actual_Borzo_Wallet_Cost_INR: borzoCost,
-      Delivery_Margin_INR: Math.round(((Number(o.deliveryCharge || 0) - borzoCost) + Number.EPSILON) * 100) / 100,
-      GST_Rate_Pct: o.gstEnabled ? Number(o.gstRate || 5) : 0,
-      CGST_INR: cgst,
-      SGST_INR: sgst,
-      Total_GST_INR: gstAmt,
-      Grand_Total_INR: Number(o.total || 0),
-      Payment_Method: o.payment?.method || "UPI",
-      Payment_Status: o.payment?.status || "",
-      Payment_UTR_Ref: o.payment?.utr || o.payment?.razorpayPaymentId || "",
-      Borzo_Order_ID: o.partner?.borzoOrderId || ""
-    };
+  res.json({
+    ok: true,
+    expenses: ds.filteredExpenses || [],
+    borzoExpenses: ds.borzoExpenses || [],
+    manualExpensesTotal: ds.summary.manualExpensesTotal || 0,
+    borzoActualSpent: ds.summary.borzoActualSpent || 0,
+    totalAllExpenses: ds.summary.totalAllExpenses || 0
   });
+});
 
-  const summaryRows = [
-    { Metric: "Period", Value: ds.timeframe },
-    { Metric: "Verified Paid Orders Count", Value: ds.summary.orderCount },
-    { Metric: "Cancelled / Rejected Orders", Value: ds.summary.cancelledCount },
-    { Metric: "Gross Verified Sales (INR)", Value: ds.summary.totalSales },
-    { Metric: "Average Order Value (INR)", Value: ds.summary.aov },
-    { Metric: "Total Promo Discounts Given (INR)", Value: ds.summary.discountsGiven },
-    { Metric: "Total GST Collected (INR)", Value: ds.summary.gstCollected },
-    { Metric: "CGST Share (INR)", Value: Math.round((ds.summary.gstCollected / 2) * 100) / 100 },
-    { Metric: "SGST Share (INR)", Value: Math.round((ds.summary.gstCollected / 2) * 100) / 100 },
-    { Metric: "Delivery Fee Collected from Customers (INR)", Value: ds.summary.deliveryCollected },
-    { Metric: "Actual Borzo Courier Wallet Spent (INR)", Value: ds.summary.borzoActualSpent },
-    { Metric: "Net Delivery Margin / Subsidy (INR)", Value: ds.summary.deliveryNetMargin }
+app.post("/api/expenses", requireAdmin, (req, res) => {
+  const { dateIst, category, description, amount, gstPaid = 0, paymentMode = "UPI / Cash" } = req.body || {};
+  const cleanAmt = Number(amount);
+  if (!cleanAmt || cleanAmt <= 0) {
+    return res.status(400).json({ ok: false, error: "Valid expense amount (> 0) is required." });
+  }
+  if (!Array.isArray(db.expenses)) db.expenses = [];
+  const exp = {
+    id: "EXP-" + Date.now() + "-" + Math.floor(100 + Math.random() * 900),
+    dateIst: /^\d{4}-\d{2}-\d{2}$/.test(String(dateIst || "")) ? dateIst : toIstDateKey(new Date()),
+    category: String(category || "Raw Material / Kitchen").trim(),
+    description: String(description || "").trim() || "Kitchen Expense",
+    amount: Math.round(cleanAmt * 100) / 100,
+    gstPaid: Math.round((Number(gstPaid) || 0) * 100) / 100,
+    paymentMode: String(paymentMode || "UPI / Cash").trim(),
+    createdAt: new Date().toISOString()
+  };
+  db.expenses.unshift(exp);
+  saveDb(db);
+  res.json({ ok: true, expense: exp });
+});
+
+app.delete("/api/expenses/:id", requireAdmin, (req, res) => {
+  const { id } = req.params;
+  const before = (db.expenses || []).length;
+  db.expenses = (db.expenses || []).filter((e) => e.id !== id);
+  if (db.expenses.length !== before) {
+    saveDb(db);
+  }
+  res.json({ ok: true });
+});
+
+// ================= MONEY REPORT & FULL ITEM REPORT =================
+function getReportPeriodIsoBounds(timeframe = "today", from = "", to = "") {
+  if (from || to) {
+    const startIso = from ? new Date(`${from}T00:00:00+05:30`).toISOString() : null;
+    const endIso = to ? new Date(`${to}T23:59:59.999+05:30`).toISOString() : null;
+    return { periodStartIso: startIso, periodEndIso: endIso };
+  }
+  const now = new Date();
+  const istOffsetMs = 5.5 * 60 * 60 * 1000;
+  const istNow = new Date(now.getTime() + istOffsetMs);
+  const istMidnightUtc = Date.UTC(istNow.getUTCFullYear(), istNow.getUTCMonth(), istNow.getUTCDate()) - istOffsetMs;
+
+  if (timeframe === "all") return { periodStartIso: null, periodEndIso: null };
+  if (timeframe === "week" || timeframe === "7d") {
+    return { periodStartIso: new Date(istMidnightUtc - 6 * 24 * 60 * 60 * 1000).toISOString(), periodEndIso: null };
+  }
+  if (timeframe === "month" || timeframe === "30d") {
+    return { periodStartIso: new Date(istMidnightUtc - 29 * 24 * 60 * 60 * 1000).toISOString(), periodEndIso: null };
+  }
+  return { periodStartIso: new Date(istMidnightUtc).toISOString(), periodEndIso: null };
+}
+
+app.get("/api/reports/money", requireAdmin, (req, res) => {
+  const timeframe = String(req.query.timeframe || "today").trim();
+  const from = String(req.query.from || "").trim();
+  const to = String(req.query.to || "").trim();
+  const ds = buildAnalyticsDataset({ timeframe, from, to });
+  const report = buildMoneyReport({ db, ds, toIstDateKey });
+  res.json({ ok: true, ...report });
+});
+
+app.get("/api/reports/money/export", requireAdmin, (req, res) => {
+  const timeframe = String(req.query.timeframe || "today").trim();
+  const from = String(req.query.from || "").trim();
+  const to = String(req.query.to || "").trim();
+  const ds = buildAnalyticsDataset({ timeframe, from, to });
+  const report = buildMoneyReport({ db, ds, toIstDateKey });
+  const s = report.summary;
+
+  const summarySheet = [
+    { Metric: "Period", Value: report.timeframe },
+    { Metric: "Total Orders (All)", Value: s.totalOrders },
+    { Metric: "Valid Orders (Non-Cancelled)", Value: s.validOrdersCount },
+    { Metric: "Cancelled / Rejected Orders", Value: s.cancelledOrdersCount },
+    { Metric: "Cancelled Orders Value (INR)", Value: s.cancelledValue },
+    { Metric: "Gross Sales (INR)", Value: s.grossSales },
+    { Metric: "Paid Revenue Received (INR)", Value: s.paidRevenue },
+    { Metric: "Pending / Unpaid Revenue (INR)", Value: s.pendingRevenue },
+    { Metric: "Items Subtotal (INR)", Value: s.itemsSubtotal },
+    { Metric: "Discounts Given (INR)", Value: s.discountsGiven },
+    { Metric: "Packing Charges Collected (INR)", Value: s.packingCollected },
+    { Metric: "Delivery Charges Collected (INR)", Value: s.deliveryCollected },
+    { Metric: "Borzo Delivery Cost (INR)", Value: s.borzoCost },
+    { Metric: "Net Delivery Margin (INR)", Value: s.deliveryNet },
+    { Metric: "GST Collected (INR)", Value: s.gstCollected },
+    { Metric: "Estimated Raw Ingredient Cost (INR)", Value: s.estimatedIngredientCost },
+    { Metric: "Estimated Kitchen Gross Profit (INR)", Value: s.estimatedGrossProfit },
+    { Metric: "Average Order Value (INR)", Value: s.aov }
   ];
 
-  const dishRows = ds.allDishStats.map((d, idx) => ({
-    Rank: idx + 1,
-    Dish_Name: d.name,
-    Diet: d.isVeg ? "Veg" : "Non-Veg",
-    Portions_Sold: d.count,
-    Gross_Revenue_INR: d.revenue
-  }));
-
   const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summarySheet), "Money_Summary");
   XLSX.utils.book_append_sheet(
     wb,
-    XLSX.utils.json_to_sheet(orderRows.length ? orderRows : [{ Note: "No orders in selected period" }]),
-    "Orders_GST_Register"
+    XLSX.utils.json_to_sheet(report.paymentBreakdown.length ? report.paymentBreakdown : [{ Note: "No orders" }]),
+    "Payment_Breakdown"
   );
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summaryRows), "CA_GST_Summary");
   XLSX.utils.book_append_sheet(
     wb,
-    XLSX.utils.json_to_sheet(dishRows.length ? dishRows : [{ Note: "No dish sales in selected period" }]),
-    "Item_Wise_Sales"
+    XLSX.utils.json_to_sheet(report.dailyTrend.length ? report.dailyTrend : [{ Note: "No daily data" }]),
+    "Daily_Trend"
+  );
+  XLSX.utils.book_append_sheet(
+    wb,
+    XLSX.utils.json_to_sheet(report.orderLedger.length ? report.orderLedger : [{ Note: "No orders" }]),
+    "Order_Money_Ledger"
   );
 
   const buf = XLSX.write(wb, { type: "buffer", bookType: "xlsx" });
-  const fileName = `GaavCurry-CA-GST-Report-${ds.timeframe}.xlsx`;
+  const fileName = `GaavCurry-Money-Report-${report.timeframe}.xlsx`;
+  res.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
+  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  res.send(buf);
+});
+
+app.get("/api/reports/items", requireAdmin, (req, res) => {
+  const timeframe = String(req.query.timeframe || "today").trim();
+  const from = String(req.query.from || "").trim();
+  const to = String(req.query.to || "").trim();
+  const ds = buildAnalyticsDataset({ timeframe, from, to });
+  const { periodStartIso, periodEndIso } = getReportPeriodIsoBounds(timeframe, from, to);
+  const report = buildFullItemReport({ db, ds, periodStartIso, periodEndIso });
+  res.json({ ok: true, ...report });
+});
+
+app.get("/api/reports/items/export", requireAdmin, (req, res) => {
+  const timeframe = String(req.query.timeframe || "today").trim();
+  const from = String(req.query.from || "").trim();
+  const to = String(req.query.to || "").trim();
+  const ds = buildAnalyticsDataset({ timeframe, from, to });
+  const { periodStartIso, periodEndIso } = getReportPeriodIsoBounds(timeframe, from, to);
+  const report = buildFullItemReport({ db, ds, periodStartIso, periodEndIso });
+  const s = report.summary;
+
+  const summarySheet = [
+    { Metric: "Period", Value: report.timeframe },
+    { Metric: "Total Menu Dishes", Value: s.totalDishesCount },
+    { Metric: "Dishes With Sales", Value: s.dishesSoldCount },
+    { Metric: "Total Plates Sold", Value: s.totalPlatesSold },
+    { Metric: "Total Dish Revenue (INR)", Value: s.totalDishRevenue },
+    { Metric: "Total Raw Ingredient Cost (INR)", Value: s.totalDishIngredientCost },
+    { Metric: "Total Dish Gross Profit (INR)", Value: s.totalDishGrossProfit },
+    { Metric: "Top Selling Dish", Value: s.topSellingDish },
+    { Metric: "Current Kitchen Stock Valuation (INR)", Value: s.totalStockValuationInr },
+    { Metric: "Raw Material Consumed Cost in Period (INR)", Value: s.totalConsumedCostInr }
+  ];
+
+  const dishSheet = report.dishes.map((d) => ({
+    Dish_ID: d.dishId,
+    Dish_Name: d.dishName,
+    Category: d.category,
+    Unit_Price_INR: d.price,
+    Plates_Sold: d.platesSold,
+    Cancelled_Plates: d.cancelledPlates,
+    Gross_Revenue_INR: d.grossRevenue,
+    Recipe_Cost_Per_Plate_INR: d.recipeCostPerPlate,
+    Total_Ingredient_Cost_INR: d.totalIngredientCost,
+    Estimated_Gross_Profit_INR: d.grossProfit,
+    Margin_Pct: d.marginPct,
+    Raw_Ingredients_Used: d.ingredientsUsedSummary
+  }));
+
+  const ingSheet = report.ingredients.map((i) => ({
+    Ingredient_ID: i.id,
+    Ingredient_Name: i.name,
+    Category: i.category,
+    Unit: i.unit,
+    Current_Stock: i.currentStock,
+    Low_Stock_Threshold: i.lowStockThreshold,
+    Cost_Per_Unit_INR: i.costPerUnit,
+    Stock_Valuation_INR: i.stockValueInr,
+    Consumed_In_Orders: i.consumedInPeriod,
+    Consumed_Cost_INR: i.consumedCostInr,
+    Wastage_In_Period: i.wastageInPeriod,
+    Restocked_In_Period: i.restockedInPeriod,
+    Status: i.status
+  }));
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summarySheet), "Item_Report_Summary");
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dishSheet), "Dish_Sales_And_Margins");
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(ingSheet), "Raw_Material_Stock");
+
+  const buf = XLSX.write(wb, { type: "buffer", bookType: "xlsx" });
+  const fileName = `GaavCurry-Full-Item-Report-${report.timeframe}.xlsx`;
   res.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
   res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
   res.send(buf);
@@ -2762,6 +3523,12 @@ app.patch("/api/menu/:itemId", (req, res) => {
     }
   });
 
+  if (Array.isArray(req.body?.recipeItems)) {
+    try {
+      setDishRecipe(item.id, req.body.recipeItems);
+    } catch (_) {}
+  }
+
   saveDb(db);
   res.json({
     ok: true,
@@ -2814,6 +3581,11 @@ app.post("/api/menu", requireAdmin, (req, res) => {
   db.menu.unshift(newItem);
   if (!db.categories.includes(category)) {
     db.categories.push(category);
+  }
+  if (Array.isArray(req.body?.recipeItems)) {
+    try {
+      setDishRecipe(newItem.id, req.body.recipeItems);
+    } catch (_) {}
   }
   saveDb(db);
 
@@ -2886,6 +3658,9 @@ app.delete("/api/orders/:orderId", async (req, res) => {
 
   order.status = "Cancelled";
   order.borzoScheduledAt = null;
+  try {
+    restoreInventoryForOrder(order, "Order Cancelled");
+  } catch (_) {}
 
   let borzoCancelInfo = "";
   if (
@@ -3887,12 +4662,26 @@ app.post("/api/webhooks/whatsapp", async (req, res) => {
 });
 
 // Cashfree Payment Gateway Webhook (PAYMENT_SUCCESS_WEBHOOK — HMAC + Live REST Verification)
+app.get("/api/webhooks/cashfree", (req, res) => {
+  res.json({ ok: true, service: "Gaav Curry Cashfree Webhook Ready" });
+});
+
 app.post("/api/webhooks/cashfree", async (req, res) => {
   const body = req.body || {};
   const sigHeader = req.headers["x-webhook-signature"];
   const tsHeader = req.headers["x-webhook-timestamp"];
   const sigCheck = verifyCashfreeWebhookSignature(req.rawBody || "", sigHeader, tsHeader);
   const hasDashboardAuth = !!getValidSession(extractOwnerToken(req));
+
+  // Cashfree Dashboard "Test" button sometimes sends an unsigned or signed ping
+  const isCashfreeTestPing =
+    body?.type === "WEBHOOK_TEST" ||
+    Boolean(body?.data?.test_object) ||
+    (!sigHeader && !tsHeader && Object.keys(body).length === 0);
+
+  if (isCashfreeTestPing) {
+    return res.json({ ok: true, testPing: true, message: "Cashfree webhook test endpoint active!" });
+  }
 
   if (!sigCheck.verified && !hasDashboardAuth) {
     return res.status(401).json({ ok: false, error: "Invalid Cashfree webhook signature" });
@@ -3910,6 +4699,9 @@ app.post("/api/webhooks/cashfree", async (req, res) => {
     "";
 
   if (!rawOrderId) {
+    if (sigCheck.verified) {
+      return res.json({ ok: true, acknowledged: true, type: body?.type || "PING" });
+    }
     return res.status(400).json({ ok: false, error: "Missing order identifier in Cashfree webhook." });
   }
 
@@ -4243,6 +5035,92 @@ app.post("/api/webhooks/borzo", async (req, res) => {
   saveDb(db);
   // Borzo documentation requires HTTP 200 OK so it doesn't retry
   res.status(200).json(response);
+});
+
+// Live Shiprocket Quick / Hyperlocal Delivery Status Webhook (alias without "shiprocket" keyword)
+app.post(["/api/webhooks/delivery-updates", "/api/webhooks/shiprocket"], async (req, res) => {
+  const body = req.body || {};
+  const expectedToken = String(process.env.SHIPROCKET_WEBHOOK_TOKEN || "").trim();
+  if (expectedToken) {
+    const provided = String(req.headers["x-api-key"] || req.query.token || "").trim();
+    if (!provided || !timingSafeEqualStr(provided, expectedToken)) {
+      return res.status(401).json({ ok: false, error: "Invalid Shiprocket webhook token" });
+    }
+  }
+
+  const rawStatus = String(body.current_status || body.shipment_status || body.status || "").trim().toUpperCase();
+  const srOrderId = String(body.sr_order_id || body.order_id || "").trim();
+  const awb = String(body.awb || body.awb_code || "").trim();
+
+  const order = db.orders.find(
+    (o) =>
+      (srOrderId && (o.orderId === srOrderId || String(o.partner?.borzoOrderId || "") === srOrderId)) ||
+      (awb && o.partner?.trackingUrl && o.partner.trackingUrl.includes(awb))
+  );
+
+  let newStage = null;
+  if (["PICKED UP", "IN TRANSIT", "OUT FOR DELIVERY", "REACHED DESTINATION HUB", "SHIPPED"].includes(rawStatus)) {
+    newStage = "Out for Delivery";
+  } else if (["DELIVERED"].includes(rawStatus)) {
+    newStage = "Delivered";
+  } else if (["CANCELED", "CANCELLED", "RTO INITIATED", "RTO DELIVERED", "LOST"].includes(rawStatus)) {
+    newStage = "Delivery Canceled";
+  }
+
+  if (order && newStage) {
+    const prevStatus = order.status;
+    if (newStage !== "Delivery Canceled") {
+      order.status = newStage;
+    }
+    if (!order.partner) order.partner = { provider: "Shiprocket Quick (2-Wheeler)" };
+    if (body.courier_name) order.partner.name = `Shiprocket (${body.courier_name})`;
+    if (awb && !order.partner.trackingUrl) {
+      order.partner.trackingUrl = `https://shiprocket.co/tracking/${awb}`;
+    }
+
+    if (prevStatus !== newStage) {
+      const trackInfo = order.partner?.trackingUrl ? `\n📍 Live Tracking: ${order.partner.trackingUrl}` : "";
+      if (newStage === "Out for Delivery") {
+        await sendWhatsAppMessage(order.customer.phone, {
+          type: "text",
+          text: {
+            body: `🛵 *Gaav Curry Delivery Update (${order.orderId})*\nStatus: *Out for Delivery*${order.partner?.name ? `\nPartner: *${order.partner.name}*` : ""}${trackInfo}`
+          }
+        });
+      } else if (newStage === "Delivered") {
+        const sess = getSession(order.customer.phone);
+        sess.lastOrderId = order.orderId;
+        sess.step = "AWAITING_FEEDBACK";
+        await sendWhatsAppMessage(order.customer.phone, {
+          type: "interactive",
+          interactive: {
+            type: "button",
+            header: { type: "text", text: `Order ${order.orderId} Delivered! 🎉` },
+            body: {
+              text: `Hope you enjoy your fresh Gavran meal from Gaav Curry Chandivali! 🙏\nPlease tap a button below to rate your experience:`
+            },
+            action: {
+              buttons: [
+                { type: "reply", reply: { id: "RATE_5", title: "⭐⭐⭐⭐⭐ (5/5)" } },
+                { type: "reply", reply: { id: "RATE_4", title: "⭐⭐⭐⭐ (4/5)" } },
+                { type: "reply", reply: { id: "RATE_3", title: "⭐⭐⭐ (3/5)" } }
+              ]
+            }
+          }
+        });
+      }
+    }
+  }
+
+  addWebhookLog({
+    source: "SHIPROCKET_WEBHOOK",
+    event: `shiprocket_status -> ${rawStatus || "PING"}`,
+    payload: body,
+    response: { ok: true, orderId: order?.orderId || null, mappedStage: newStage }
+  });
+
+  saveDb(db);
+  res.status(200).json({ ok: true, orderId: order?.orderId || null, mappedStage: newStage });
 });
 
 // Porter / Simulator Delivery Status Webhook (Authenticated or Signed Only)

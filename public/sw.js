@@ -1,5 +1,5 @@
 // Gaav Curry PWA Service Worker (Network-First so Live Kitchen Data is Never Stale)
-const CACHE_NAME = "gaavcurry-pwa-v3";
+const CACHE_NAME = "gaavcurry-pwa-v4";
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();

@@ -15,7 +15,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <link rel="stylesheet" href="/styles.css?v=20261204delchat1" />
+  <link rel="stylesheet" href="/styles.css?v=20261214prod2" />
 </head>
 <body>
   <!-- ================= OWNER / STAFF PIN LOCK SCREEN ================= -->
@@ -269,6 +269,12 @@
               <span class="nav-icon">📊</span>
               <span class="nav-text">Overview &amp; Analytics</span>
             </button>
+            <!-- Hidden per owner request
+            <button class="sidebar-nav-item tab-btn admin-only-el" data-tab="reports" onclick="switchTab('reports')">
+              <span class="nav-icon">📈</span>
+              <span class="nav-text">Money &amp; Item Reports</span>
+            </button>
+            -->
             <button class="sidebar-nav-item tab-btn" data-tab="orders" onclick="switchTab('orders')">
               <span class="nav-icon">📦</span>
               <span class="nav-text">Live Orders (CRUD)</span>
@@ -289,6 +295,11 @@
             <button class="sidebar-nav-item tab-btn" data-tab="menu" onclick="switchTab('menu')">
               <span class="nav-icon">🍲</span>
               <span class="nav-text">Dishes &amp; Menu (CRUD)</span>
+            </button>
+            <button class="sidebar-nav-item tab-btn" data-tab="inventory" onclick="switchTab('inventory')">
+              <span class="nav-icon">📦</span>
+              <span class="nav-text">Kitchen Stock &amp; Recipes</span>
+              <span id="sidebarInventoryLowBadge" class="sidebar-nav-badge" style="display:none; background:#dc2626; color:#fff;">0</span>
             </button>
             <button class="sidebar-nav-item tab-btn" data-tab="customers" onclick="switchTab('customers')">
               <span class="nav-icon">👥</span>
@@ -324,10 +335,16 @@
               <span class="nav-icon">🤖</span>
               <span class="nav-text">Automations Engine</span>
             </button>
+            <!-- Hidden from sidebar per owner request (backend & configs remain active)
             <button class="sidebar-nav-item tab-btn admin-only-el" data-tab="whatsapp-setup" onclick="switchTab('whatsapp-setup')">
               <span class="nav-icon">🔌</span>
               <span class="nav-text">WhatsApp API Setup</span>
             </button>
+            <button class="sidebar-nav-item tab-btn admin-only-el" data-tab="delivery-setup" onclick="switchTab('delivery-setup')">
+              <span class="nav-icon">🚚</span>
+              <span class="nav-text">Delivery Partner Setup</span>
+            </button>
+            -->
             <button class="sidebar-nav-item" onclick="openPauseSchedulerModal()">
               <span class="nav-icon">⏱️</span>
               <span class="nav-text">Pause &amp; Auto-Open</span>
@@ -584,10 +601,15 @@
 
   <!-- ================= VIEW 2: ORDERS MANAGEMENT (FULL CRUD) ================= -->
   <section id="viewOrders" class="dashboard-view">
-    <div class="menu-control-header">
+    <div class="menu-control-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
       <div>
         <h2 class="view-title">📦 Live Orders &amp; Kitchen Dispatch (CRUD)</h2>
         <span class="view-subtitle">Real-time order processing, chef ticket status, and Borzo rider dispatch</span>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="btn-action-primary" onclick="openRapidPosModal()" style="padding:9px 14px; font-size:0.82rem; background:#0f172a;">⌨️ New Bill (F2)</button>
+        <button type="button" class="btn-action-primary admin-only-el" onclick="openCreateCustomerModal()" style="padding:9px 14px; font-size:0.82rem; background:#0369a1;">👥 + Customer (F3)</button>
+        <!-- <button type="button" class="btn-action-primary admin-only-el" onclick="openDineInQrModal()" style="padding:9px 14px; font-size:0.82rem;">🪑 Dine-In Table QRs</button> -->
       </div>
     </div>
 
@@ -824,12 +846,13 @@
           <thead>
             <tr>
               <th style="width:10%;">ITEM ID</th>
-              <th style="width:34%;">DISH &amp; DESCRIPTION</th>
-              <th style="width:14%;">CATEGORY</th>
-              <th style="width:14%;">PORTION / QTY</th>
-              <th style="width:10%;">SELLING PRICE</th>
-              <th style="width:10%;">STOCK STATUS</th>
-              <th style="width:8%;">ACTIONS</th>
+              <th style="width:28%;">DISH &amp; DESCRIPTION</th>
+              <th style="width:11%;">CATEGORY</th>
+              <th style="width:11%;">PORTION / QTY</th>
+              <th style="width:18%;">INVENTORY / PIECES DEDUCTED</th>
+              <th style="width:7%;">PRICE</th>
+              <th style="width:8%;">STOCK</th>
+              <th style="width:7%;">ACTIONS</th>
             </tr>
           </thead>
           <tbody id="inventoryTableBody"></tbody>
@@ -1473,6 +1496,754 @@
       </div>
     </form>
   </section>
+
+  <!-- ================= VIEW 13: DELIVERY PARTNER SETUP (OPTION A) ================= -->
+  <section id="viewDeliverySetup" class="dashboard-view">
+    <div class="schedule-header">
+      <div>
+        <h2 class="view-title">🚚 Delivery Partner Setup (Option A)</h2>
+        <span class="view-subtitle">Connect Shiprocket Quick (Borzo+Porter+Shadowfax+Ola), Borzo, Porter, or Hybrid Own Rider from one place</span>
+      </div>
+      <button type="button" class="btn-refresh-schedule" onclick="loadDeliveryConfig()">🔄 Refresh Status</button>
+    </div>
+
+    <div id="delSetupStatusBanner" style="margin-bottom:16px; padding:14px 18px; border-radius:12px; border:1px solid #fde68a; background:#fffbeb; color:#92400e; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+      <div>
+        <strong id="delSetupStatusTitle" style="font-size:0.98rem;">🧪 Simulated Test Mode Active</strong>
+        <div id="delSetupStatusSub" style="font-size:0.8rem; margin-top:2px; opacity:0.9;">No live rider charges are deducted. Select Shiprocket Quick / Borzo / Porter below when ready to go live.</div>
+      </div>
+      <span id="delSetupStatusBadge" style="padding:5px 12px; border-radius:999px; font-size:0.75rem; font-weight:800; background:#fef3c7; color:#92400e;">SIMULATED</span>
+    </div>
+
+    <form id="delSetupForm" onsubmit="saveDeliveryConfig(event)" style="background:#fff; border:1px solid #e2e8f0; border-radius:14px; padding:20px;">
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:14px;">
+        <div>
+          <label style="display:block; font-size:0.78rem; font-weight:800; color:#1e293b; margin-bottom:5px;">Active Delivery Provider</label>
+          <select id="delInputProvider" onchange="onDeliveryProviderChange()" style="width:100%; padding:9px 12px; border:1.5px solid #065f46; border-radius:8px; font-size:0.86rem; font-weight:800;">
+            <option value="SIMULATED">🧪 Simulated (Testing — ₹0 Wallet)</option>
+            <option value="SHIPROCKET_QUICK">🚀 Shiprocket Quick (Aggregator: Borzo+Porter+Shadowfax+Ola)</option>
+            <option value="BORZO">🛵 Borzo Direct API</option>
+            <option value="PORTER">📦 Porter Direct API</option>
+          </select>
+        </div>
+
+        <div id="delFieldShiprocketEmail" style="display:none;">
+          <label style="display:block; font-size:0.78rem; font-weight:800; color:#1e293b; margin-bottom:5px;">Shiprocket API User Email *</label>
+          <input type="email" id="delInputSrEmail" placeholder="e.g. gaavcurry2013@gmail.com" style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem;" />
+        </div>
+        <div id="delFieldShiprocketPass" style="display:none;">
+          <label style="display:block; font-size:0.78rem; font-weight:800; color:#1e293b; margin-bottom:5px;">Shiprocket API Password *</label>
+          <div style="display:flex; gap:6px;">
+            <input type="password" id="delInputSrPass" placeholder="Leave blank to keep existing" style="flex:1; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem;" />
+            <button type="button" onclick="toggleInputVisibility('delInputSrPass', this)" style="padding:0 10px; border:1px solid #cbd5e1; border-radius:8px; background:#f8fafc; cursor:pointer;">👁️</button>
+          </div>
+          <small id="delSrPassHint" style="font-size:0.72rem; color:#64748b;"></small>
+        </div>
+
+        <div id="delFieldBorzoToken" style="display:none;">
+          <label style="display:block; font-size:0.78rem; font-weight:800; color:#1e293b; margin-bottom:5px;">Borzo Auth Token *</label>
+          <div style="display:flex; gap:6px;">
+            <input type="password" id="delInputBorzoToken" placeholder="Leave blank to keep existing" style="flex:1; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem; font-family:monospace;" />
+            <button type="button" onclick="toggleInputVisibility('delInputBorzoToken', this)" style="padding:0 10px; border:1px solid #cbd5e1; border-radius:8px; background:#f8fafc; cursor:pointer;">👁️</button>
+          </div>
+          <small id="delBorzoHint" style="font-size:0.72rem; color:#64748b;"></small>
+        </div>
+        <div id="delFieldBorzoEnv" style="display:none;">
+          <label style="display:block; font-size:0.78rem; font-weight:800; color:#1e293b; margin-bottom:5px;">Borzo Environment</label>
+          <select id="delInputBorzoEnv" style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem;">
+            <option value="live">Live Production</option>
+            <option value="test">Sandbox / Test</option>
+          </select>
+        </div>
+
+        <div id="delFieldPorterKey" style="display:none;">
+          <label style="display:block; font-size:0.78rem; font-weight:800; color:#1e293b; margin-bottom:5px;">Porter API Key *</label>
+          <div style="display:flex; gap:6px;">
+            <input type="password" id="delInputPorterKey" placeholder="Leave blank to keep existing" style="flex:1; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem; font-family:monospace;" />
+            <button type="button" onclick="toggleInputVisibility('delInputPorterKey', this)" style="padding:0 10px; border:1px solid #cbd5e1; border-radius:8px; background:#f8fafc; cursor:pointer;">👁️</button>
+          </div>
+          <small id="delPorterHint" style="font-size:0.72rem; color:#64748b;"></small>
+        </div>
+      </div>
+
+      <!-- Hybrid Own Rider Option -->
+      <div style="margin-top:16px; padding:12px 14px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px;">
+        <label style="display:flex; align-items:center; gap:8px; font-size:0.84rem; font-weight:800; color:#0f172a; cursor:pointer;">
+          <input type="checkbox" id="delInputOwnRiderEnabled" />
+          <span>🏠 Hybrid Mode: Use Own Kitchen Rider for nearby orders (saves ₹45–₹80 per short order!)</span>
+        </label>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px; margin-top:10px;">
+          <div>
+            <label style="display:block; font-size:0.72rem; font-weight:700; margin-bottom:3px;">Own Rider Max Distance (km)</label>
+            <input type="number" step="0.5" min="0.5" max="15" id="delInputOwnMaxKm" value="3.5" style="width:100%; padding:7px 10px; border:1px solid #cbd5e1; border-radius:6px;" />
+          </div>
+          <div>
+            <label style="display:block; font-size:0.72rem; font-weight:700; margin-bottom:3px;">Own Rider Name</label>
+            <input type="text" id="delInputOwnName" placeholder="Own Kitchen Rider" style="width:100%; padding:7px 10px; border:1px solid #cbd5e1; border-radius:6px;" />
+          </div>
+          <div>
+            <label style="display:block; font-size:0.72rem; font-weight:700; margin-bottom:3px;">Own Rider Phone</label>
+            <input type="text" id="delInputOwnPhone" placeholder="98..." style="width:100%; padding:7px 10px; border:1px solid #cbd5e1; border-radius:6px;" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Kitchen Pickup Details -->
+      <div style="margin-top:16px; display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
+        <div>
+          <label style="display:block; font-size:0.75rem; font-weight:700; margin-bottom:4px;">Kitchen Pickup Name</label>
+          <input type="text" id="delInputPickupName" style="width:100%; padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.84rem;" />
+        </div>
+        <div>
+          <label style="display:block; font-size:0.75rem; font-weight:700; margin-bottom:4px;">Kitchen Pickup Phone</label>
+          <input type="text" id="delInputPickupPhone" style="width:100%; padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.84rem;" />
+        </div>
+        <div style="grid-column: 1 / -1;">
+          <label style="display:block; font-size:0.75rem; font-weight:700; margin-bottom:4px;">Kitchen Pickup Address</label>
+          <input type="text" id="delInputPickupAddr" style="width:100%; padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.84rem;" />
+        </div>
+      </div>
+
+      <div id="delSetupFeedback" style="display:none; margin-top:14px; padding:10px 14px; border-radius:8px; font-size:0.84rem; font-weight:700;"></div>
+
+      <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:18px;">
+        <button type="submit" class="btn-action-primary" style="padding:10px 18px; font-size:0.85rem;">💾 Save &amp; Activate Delivery Setup</button>
+        <button type="button" onclick="testDeliveryConnection()" style="padding:10px 16px; font-size:0.85rem; border:1px solid #0284c7; color:#0369a1; background:#e0f2fe; border-radius:8px; font-weight:700; cursor:pointer;">🧪 Test Connection &amp; Wallet</button>
+        <button type="button" onclick="clearDeliveryConfig()" style="padding:10px 16px; font-size:0.85rem; border:1px solid #fca5a5; color:#991b1b; background:#fef2f2; border-radius:8px; font-weight:700; cursor:pointer; margin-left:auto;">🗑️ Switch to Simulated</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- ================= VIEW 11: KITCHEN RAW STOCK & DISH CONSUMPTION ================= -->
+  <section id="viewInventory" class="dashboard-view">
+    <div class="schedule-header">
+      <div>
+        <h2 class="view-title">📦 Kitchen Raw Stock &amp; Dish Consumption</h2>
+        <span class="view-subtitle">Track exact Chicken, Paneer, Mutton, Fish &amp; Flour usage per dish and remaining live kitchen stock</span>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="btn-action-primary admin-only-el" onclick="openIngredientModal()">+ Add Ingredient</button>
+        <button type="button" class="btn-refresh-schedule" onclick="loadInventoryView()">🔄 Refresh</button>
+      </div>
+    </div>
+
+    <div class="section-kpi-bar">
+      <div class="section-kpi-chip">
+        <span class="kpi-chip-label">🍗 CHICKEN USED TODAY</span>
+        <strong class="kpi-chip-val text-blue" id="invKpiChickenUsed">0 g</strong>
+        <span class="kpi-chip-sub" id="invKpiChickenLeft">Remaining: 0 kg</span>
+      </div>
+      <div class="section-kpi-chip">
+        <span class="kpi-chip-label">🧀 PANEER USED TODAY</span>
+        <strong class="kpi-chip-val text-green" id="invKpiPaneerUsed">0 g</strong>
+        <span class="kpi-chip-sub" id="invKpiPaneerLeft">Remaining: 0 kg</span>
+      </div>
+      <div class="section-kpi-chip">
+        <span class="kpi-chip-label">🥩 MUTTON USED TODAY</span>
+        <strong class="kpi-chip-val" style="color:#7c2d12;" id="invKpiMuttonUsed">0 g</strong>
+        <span class="kpi-chip-sub" id="invKpiMuttonLeft">Remaining: 0 kg</span>
+      </div>
+      <div class="section-kpi-chip">
+        <span class="kpi-chip-label">⚠️ LOW / OUT OF STOCK</span>
+        <strong class="kpi-chip-val text-amber" id="invKpiAlerts">0</strong>
+        <span class="kpi-chip-sub" id="invKpiTotalItems">0 total ingredients</span>
+      </div>
+    </div>
+
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin:14px 0; align-items:center; justify-content:space-between;">
+      <div style="display:flex; gap:8px; flex-wrap:wrap;" id="invSubTabsBar">
+        <button type="button" class="filter-pill active" data-invtab="stock" onclick="switchInventorySubTab('stock')">📦 Raw Stock</button>
+        <button type="button" class="filter-pill" data-invtab="breakdown" onclick="switchInventorySubTab('breakdown')">🍽️ Dish-wise Usage (Kaunse Dish Mein Kitna)</button>
+        <button type="button" class="filter-pill" data-invtab="recipes" onclick="switchInventorySubTab('recipes')">📋 Dish Recipes</button>
+        <button type="button" class="filter-pill" data-invtab="movements" onclick="switchInventorySubTab('movements')">🧾 Stock Ledger</button>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <select id="invPeriodSelect" onchange="loadInventoryView()" style="padding:7px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.82rem; font-weight:700;">
+          <option value="today">Today</option>
+          <option value="7d">Last 7 Days</option>
+          <option value="30d">Last 30 Days</option>
+          <option value="all">All Time</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Sub-tab 1: Raw Stock -->
+    <div id="invPanelStock" class="inv-sub-panel">
+      <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+        <input type="text" id="invSearchInput" placeholder="🔍 Search Chicken, Paneer, Surmai..." oninput="renderInventoryStockTable()" style="flex:1; min-width:220px; padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.85rem;" />
+        <select id="invCategoryFilter" onchange="renderInventoryStockTable()" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.84rem; font-weight:600;">
+          <option value="ALL">All Categories</option>
+          <option value="Items / Pieces">🧩 Items / Pieces</option>
+          <option value="Poultry & Meat">Poultry &amp; Meat</option>
+          <option value="Seafood">Seafood</option>
+          <option value="Dairy & Paneer">Dairy &amp; Paneer</option>
+          <option value="Grains & Flour">Grains &amp; Flour</option>
+          <option value="Vegetables & Pulses">Vegetables &amp; Pulses</option>
+          <option value="Beverages & Sides">Beverages &amp; Sides</option>
+          <option value="Others">Others</option>
+        </select>
+      </div>
+      <div class="table-responsive" style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; overflow:auto;">
+        <table class="orders-table" style="width:100%;">
+          <thead>
+            <tr>
+              <th>Ingredient</th>
+              <th>Category</th>
+              <th>Remaining Stock</th>
+              <th>Used Today</th>
+              <th>Used (Period)</th>
+              <th>Status</th>
+              <th class="admin-only-el">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="invStockTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Sub-tab 2: Dish-wise Usage Breakdown -->
+    <div id="invPanelBreakdown" class="inv-sub-panel" style="display:none;">
+      <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px; align-items:center;">
+        <label style="font-size:0.82rem; font-weight:800; color:#334155;">Filter by Raw Material:</label>
+        <select id="invBreakdownIngFilter" onchange="loadInventoryView()" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.84rem; font-weight:700;">
+          <option value="">All Raw Materials (Chicken, Paneer, Mutton...)</option>
+        </select>
+      </div>
+      <div class="table-responsive" style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; overflow:auto;">
+        <table class="orders-table" style="width:100%;">
+          <thead>
+            <tr>
+              <th>Dish Name</th>
+              <th>Plates Sold</th>
+              <th>Raw Material</th>
+              <th>Total Used</th>
+              <th>Per Plate</th>
+            </tr>
+          </thead>
+          <tbody id="invBreakdownTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Sub-tab 3: Dish Recipes -->
+    <div id="invPanelRecipes" class="inv-sub-panel" style="display:none;">
+      <div style="margin-bottom:12px;">
+        <input type="text" id="invRecipeSearchInput" placeholder="🔍 Search dish name (e.g. Chicken Thali, Paneer Tikka)..." oninput="renderInventoryRecipesTable()" style="width:100%; max-width:360px; padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.85rem;" />
+      </div>
+      <div class="table-responsive" style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; overflow:auto;">
+        <table class="orders-table" style="width:100%;">
+          <thead>
+            <tr>
+              <th>Dish</th>
+              <th>Category</th>
+              <th>Ingredients Used per 1 Plate</th>
+              <th class="admin-only-el">Edit Recipe</th>
+            </tr>
+          </thead>
+          <tbody id="invRecipesTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Sub-tab 4: Stock Movements Ledger -->
+    <div id="invPanelMovements" class="inv-sub-panel" style="display:none;">
+      <div class="table-responsive" style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; overflow:auto;">
+        <table class="orders-table" style="width:100%;">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Type</th>
+              <th>Ingredient</th>
+              <th>Change</th>
+              <th>Balance After</th>
+              <th>Order / Dish / Note</th>
+            </tr>
+          </thead>
+          <tbody id="invMovementsTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Inventory Modals -->
+  <div id="inventoryIngredientModal" class="modal-backdrop hidden">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="invIngModalTitle">➕ Add Kitchen Ingredient</h3>
+        <button class="modal-close" onclick="closeModal('inventoryIngredientModal')">✕</button>
+      </div>
+      <form onsubmit="submitIngredientModal(event)" class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
+        <input type="hidden" id="invIngId" />
+        <div>
+          <label style="display:block; font-size:0.78rem; font-weight:700; margin-bottom:4px;">Ingredient Name *</label>
+          <input type="text" id="invIngName" required placeholder="e.g. Chicken (Curry Cut)" style="width:100%; padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px;" />
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <div>
+            <label style="display:block; font-size:0.78rem; font-weight:700; margin-bottom:4px;">Category</label>
+            <select id="invIngCategory" style="width:100%; padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px;">
+              <option value="Items / Pieces">🧩 Items / Pieces</option>
+              <option value="Poultry & Meat">Poultry &amp; Meat</option>
+              <option value="Seafood">Seafood</option>
+              <option value="Dairy & Paneer">Dairy &amp; Paneer</option>
+              <option value="Grains & Flour">Grains &amp; Flour</option>
+              <option value="Vegetables & Pulses">Vegetables &amp; Pulses</option>
+              <option value="Beverages & Sides">Beverages &amp; Sides</option>
+              <option value="Others">Others</option>
+            </select>
+          </div>
+          <div>
+            <label style="display:block; font-size:0.78rem; font-weight:700; margin-bottom:4px;">Base Unit</label>
+            <select id="invIngUnit" style="width:100%; padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px;">
+              <option value="pcs">Pieces (pcs)</option>
+              <option value="items">Items (items)</option>
+              <option value="g">Grams (g)</option>
+              <option value="ml">Milliliters (ml)</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <div>
+            <label style="display:block; font-size:0.78rem; font-weight:700; margin-bottom:4px;">Current Stock (in Base Unit)</label>
+            <input type="number" step="0.01" min="0" id="invIngStock" required style="width:100%; padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px;" />
+          </div>
+          <div>
+            <label style="display:block; font-size:0.78rem; font-weight:700; margin-bottom:4px;">Low Stock Alert Threshold</label>
+            <input type="number" step="0.01" min="0" id="invIngThreshold" required style="width:100%; padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px;" />
+          </div>
+        </div>
+        <div class="modal-footer" style="padding:10px 0 0; display:flex; justify-content:flex-end; gap:8px;">
+          <button type="button" class="btn-outline" onclick="closeModal('inventoryIngredientModal')">Cancel</button>
+          <button type="submit" class="btn-action-primary">💾 Save Ingredient</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="inventoryAdjustModal" class="modal-backdrop hidden">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="invAdjModalTitle">📦 Adjust Stock</h3>
+        <button class="modal-close" onclick="closeModal('inventoryAdjustModal')">✕</button>
+      </div>
+      <form onsubmit="submitAdjustStockModal(event)" class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
+        <input type="hidden" id="invAdjIngId" />
+        <input type="hidden" id="invAdjType" />
+        <input type="hidden" id="invAdjBaseUnit" />
+        <div id="invAdjIngLabel" style="font-weight:800; font-size:0.95rem; color:#0f172a;"></div>
+        <div style="display:grid; grid-template-columns:2fr 1fr; gap:10px;">
+          <div>
+            <label style="display:block; font-size:0.78rem; font-weight:700; margin-bottom:4px;">Quantity</label>
+            <input type="number" step="0.01" min="0.01" id="invAdjQty" required placeholder="e.g. 5" style="width:100%; padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px;" />
+          </div>
+          <div>
+            <label style="display:block; font-size:0.78rem; font-weight:700; margin-bottom:4px;">Unit</label>
+            <select id="invAdjUnitMult" style="width:100%; padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px;"></select>
+          </div>
+        </div>
+        <div>
+          <label style="display:block; font-size:0.78rem; font-weight:700; margin-bottom:4px;">Note (Optional)</label>
+          <input type="text" id="invAdjNote" placeholder="e.g. Morning Vendor Delivery / Spoilage" style="width:100%; padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px;" />
+        </div>
+        <div class="modal-footer" style="padding:10px 0 0; display:flex; justify-content:flex-end; gap:8px;">
+          <button type="button" class="btn-outline" onclick="closeModal('inventoryAdjustModal')">Cancel</button>
+          <button type="submit" class="btn-action-primary" id="invAdjSubmitBtn">💾 Apply</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="inventoryRecipeModal" class="modal-backdrop hidden">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <h3 id="invRecipeModalTitle">📋 Edit Dish Recipe</h3>
+        <button class="modal-close" onclick="closeModal('inventoryRecipeModal')">✕</button>
+      </div>
+      <div class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
+        <input type="hidden" id="invRecipeDishId" />
+        <div style="font-size:0.82rem; color:#475569;">Specify exact raw ingredient quantities consumed per <strong>1 plate/unit</strong> of this dish:</div>
+        <div id="invRecipeRows" style="display:flex; flex-direction:column; gap:8px;"></div>
+        <button type="button" class="btn-outline" onclick="addRecipeRow()" style="align-self:flex-start; padding:6px 12px; font-size:0.8rem;">+ Add Ingredient Row</button>
+        <div class="modal-footer" style="padding:10px 0 0; display:flex; justify-content:flex-end; gap:8px;">
+          <button type="button" class="btn-outline" onclick="closeModal('inventoryRecipeModal')">Cancel</button>
+          <button type="button" class="btn-action-primary" onclick="saveDishRecipeModal()">💾 Save Recipe</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dine-In Table QR Generator Modal -->
+  <div id="dineInQrModal" class="modal-backdrop hidden">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3>🪑 Dine-In Table QR Code</h3>
+        <button class="modal-close" onclick="closeModal('dineInQrModal')">✕</button>
+      </div>
+      <div class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
+        <div style="font-size:0.82rem; color:#475569;">Select or enter a Table Number. Customers scan this QR to order directly for their table (Pay UPI Now or Pay at Counter).</div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="filter-pill" onclick="generateDineInQr('1')">Table 1</button>
+          <button type="button" class="filter-pill" onclick="generateDineInQr('2')">Table 2</button>
+          <button type="button" class="filter-pill" onclick="generateDineInQr('3')">Table 3</button>
+          <button type="button" class="filter-pill" onclick="generateDineInQr('4')">Table 4</button>
+          <button type="button" class="filter-pill" onclick="generateDineInQr('5')">Table 5</button>
+          <button type="button" class="filter-pill" onclick="generateDineInQr('6')">Table 6</button>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <input type="text" id="dineInTableInput" value="1" placeholder="e.g. 1, 2, VIP-1" style="flex:1; padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px; font-weight:700;" />
+          <button type="button" class="btn-action-primary" onclick="generateDineInQr()">Generate QR</button>
+        </div>
+        <div id="dineInQrPreviewBox" style="text-align:center; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:16px;">
+          <div id="dineInQrTitle" style="font-weight:800; font-size:1rem; color:#0f172a; margin-bottom:8px;">Table 1</div>
+          <img id="dineInQrImg" src="" alt="Table QR" style="width:210px; height:210px; background:#fff; padding:8px; border-radius:10px; border:1px solid #cbd5e1;" />
+          <div style="margin-top:8px;">
+            <input type="text" id="dineInQrUrlInput" readonly style="width:100%; padding:7px 10px; border:1px solid #cbd5e1; border-radius:6px; font-family:monospace; font-size:0.76rem; text-align:center;" />
+          </div>
+          <div style="display:flex; gap:8px; justify-content:center; margin-top:10px; flex-wrap:wrap;">
+            <button type="button" class="btn-outline" onclick="copyDineInQrUrl()">📋 Copy Link</button>
+            <button type="button" class="btn-action-primary" onclick="printDineInQrCard()">🖨️ Print Table QR Card</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ⚡ RAPID KEYBOARD POS / BILLING MODAL (F2) -->
+  <div id="rapidPosModal" class="modal-backdrop hidden">
+    <div class="modal-dialog modal-lg" style="max-width:860px;">
+      <div class="modal-header" style="background:#0f172a; color:#fff; border-radius:14px 14px 0 0;">
+        <div>
+          <h3 style="margin:0; color:#fff;">⚡ Rapid Keyboard POS &amp; Billing</h3>
+          <div style="font-size:0.72rem; color:#94a3b8; margin-top:2px;">
+            <code>Tab / Enter</code> Next &bull; <code>↑ / ↓</code> Pick Item &bull; <code>+ / -</code> Qty &bull; <code>Ctrl+Enter</code> or <code>F10</code> Save Bill &bull; <code>Esc</code> Close
+          </div>
+        </div>
+        <button class="modal-close" onclick="closeRapidPosModal()" style="color:#fff;">✕</button>
+      </div>
+      <div class="modal-body" style="display:grid; grid-template-columns:1.15fr 0.85fr; gap:16px; padding:16px;">
+        <!-- Left: Customer + Mode + Dish Search -->
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:10px;">
+            <div style="font-size:0.74rem; font-weight:800; color:#334155; margin-bottom:6px;">1. CUSTOMER (Type Phone or Name → ↑/↓ → Enter)</div>
+            <div style="position:relative;">
+              <input type="text" id="posCustomerSearch" autocomplete="off" placeholder="🔍 Phone (10 digits) or Customer Name..." style="width:100%; padding:8px 10px; border:1.5px solid #94a3b8; border-radius:8px; font-size:0.86rem; font-weight:700;" oninput="onPosCustomerSearchInput()" onkeydown="onPosCustomerSearchKeydown(event)" />
+              <div id="posCustomerDropdown" style="display:none; position:absolute; left:0; right:0; top:100%; z-index:30; background:#fff; border:1px solid #cbd5e1; border-radius:8px; box-shadow:0 8px 20px rgba(0,0,0,0.12); max-height:170px; overflow:auto;"></div>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px;">
+              <input type="text" id="posCustName" placeholder="Customer Name *" style="padding:7px 9px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.82rem;" onkeydown="if(event.key==='Enter'){event.preventDefault(); document.getElementById('posCustPhone').focus();}" />
+              <input type="text" id="posCustPhone" placeholder="Phone (10 digits) *" style="padding:7px 9px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.82rem;" onkeydown="if(event.key==='Enter'){event.preventDefault(); posFocusNextAfterPhone();}" />
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px;">
+              <select id="posOrderType" onchange="onPosOrderTypeChange()" style="padding:7px 9px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.82rem; font-weight:700;" onkeydown="if(event.key==='Enter'){event.preventDefault(); posFocusAfterOrderType();}">
+                <!-- <option value="DINE_IN">🍽️ Dine-In (Table)</option> -->
+                <option value="TAKEAWAY">🛍️ Takeaway / Counter</option>
+                <option value="DELIVERY">🛵 Home Delivery</option>
+              </select>
+              <input type="text" id="posTableNo" value="1" placeholder="Table No (e.g. 1)" style="display:none; padding:7px 9px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.82rem; font-weight:700;" onkeydown="if(event.key==='Enter'){event.preventDefault(); document.getElementById('posDishSearch').focus();}" />
+            </div>
+            <input type="text" id="posCustAddress" placeholder="Delivery Address (for Delivery)" style="display:none; width:100%; margin-top:8px; padding:7px 9px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.82rem;" onkeydown="if(event.key==='Enter'){event.preventDefault(); document.getElementById('posDishSearch').focus();}" />
+          </div>
+
+          <div style="background:#fff; border:1px solid #cbd5e1; border-radius:10px; padding:10px; flex:1; display:flex; flex-direction:column;">
+            <div style="font-size:0.74rem; font-weight:800; color:#334155; margin-bottom:6px;">2. ADD DISHES (Type name → ↑/↓ → Enter to Add • +/- Qty)</div>
+            <input type="text" id="posDishSearch" autocomplete="off" placeholder="🔍 Type dish name (e.g. chicken thali, paneer, bhakari)..." style="width:100%; padding:9px 11px; border:1.5px solid #16a34a; border-radius:8px; font-size:0.88rem; font-weight:700;" oninput="renderPosDishMatches()" onkeydown="onPosDishSearchKeydown(event)" />
+            <div id="posDishMatches" style="margin-top:8px; display:flex; flex-direction:column; gap:4px; max-height:220px; overflow:auto;"></div>
+          </div>
+        </div>
+
+        <!-- Right: Live Bill Cart + Payment -->
+        <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:12px; display:flex; flex-direction:column; justify-content:space-between;">
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <strong style="font-size:0.88rem;">🧾 Current Bill</strong>
+              <button type="button" onclick="clearPosCart()" style="border:none; background:transparent; color:#dc2626; font-size:0.75rem; font-weight:700; cursor:pointer;">Clear</button>
+            </div>
+            <div id="posCartList" style="display:flex; flex-direction:column; gap:6px; max-height:220px; overflow:auto; margin-bottom:10px;"></div>
+          </div>
+
+          <div style="border-top:1px solid #cbd5e1; padding-top:10px;">
+            <div style="display:flex; justify-content:space-between; font-size:0.82rem; margin-bottom:4px;"><span>Items Subtotal</span><strong id="posBillSubtotal">₹0</strong></div>
+            <div style="display:flex; justify-content:space-between; font-size:0.82rem; margin-bottom:4px;"><span>Packing / Delivery</span><strong id="posBillExtra">₹0</strong></div>
+            <div style="display:flex; justify-content:space-between; font-size:1.05rem; font-weight:800; color:#065f46; margin:6px 0 10px;"><span>Total Bill</span><span id="posBillTotal">₹0</span></div>
+
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+              <select id="posPayMethod" style="padding:7px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.8rem; font-weight:700;">
+                <option value="CASH_PAID">💵 Cash (Paid)</option>
+                <option value="UPI_PAID">📱 UPI (Paid)</option>
+                <option value="COD">🕒 Counter / COD</option>
+                <option value="SEND_UPI_LINK">📲 Send UPI Link</option>
+              </select>
+              <input type="text" id="posKitchenNote" placeholder="Chef note (optional)" style="padding:7px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.8rem;" />
+            </div>
+
+            <button type="button" id="posSubmitBtn" onclick="submitRapidPosOrder()" class="btn-action-primary" style="width:100%; padding:11px; font-size:0.9rem;">
+              ✅ Save Bill &amp; Print KOT (Ctrl+Enter)
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- ================= VIEW 12: MONEY REPORT & FULL ITEM REPORT ================= -->
+  <section id="viewReports" class="dashboard-view">
+    <div class="schedule-header">
+      <div>
+        <h2 class="view-title">📈 Money Report &amp; Full Item Report</h2>
+        <span class="view-subtitle">Complete financial ledger, payment split, dish-wise profit margins &amp; raw material valuation</span>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <select id="repTimeframeSelect" onchange="onReportTimeframeChange()" style="padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.82rem; font-weight:700;">
+          <option value="today">Today</option>
+          <option value="week">Last 7 Days</option>
+          <option value="month" selected>Last 30 Days</option>
+          <option value="all">All Time</option>
+          <option value="custom">Custom Range</option>
+        </select>
+        <input type="date" id="repFromDate" style="display:none; padding:7px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.8rem;" onchange="loadReportsView()" />
+        <input type="date" id="repToDate" style="display:none; padding:7px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.8rem;" onchange="loadReportsView()" />
+        <button type="button" class="btn-refresh-schedule" onclick="loadReportsView()">🔄 Refresh</button>
+      </div>
+    </div>
+
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin:12px 0 16px; align-items:center; justify-content:space-between;">
+      <div style="display:flex; gap:8px; flex-wrap:wrap;" id="repSubTabsBar">
+        <button type="button" class="filter-pill active" data-reptab="money" onclick="switchReportSubTab('money')">💰 Money Report</button>
+        <button type="button" class="filter-pill" data-reptab="items" onclick="switchReportSubTab('items')">🍽️ Full Item Report</button>
+        <button type="button" class="filter-pill" data-reptab="expenses" onclick="switchReportSubTab('expenses')">💸 All Expenses</button>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="btn-action-primary" onclick="downloadMoneyReportExcel()" style="padding:8px 14px; font-size:0.82rem;">📥 Download Money Excel</button>
+        <button type="button" class="btn-action-primary" onclick="downloadItemReportExcel()" style="padding:8px 14px; font-size:0.82rem; background:#0369a1;">📥 Download Full Item Excel</button>
+      </div>
+    </div>
+
+    <!-- Sub-tab 1: Money Report -->
+    <div id="repPanelMoney">
+      <div class="section-kpi-bar">
+        <div class="section-kpi-chip">
+          <span class="kpi-chip-label">💰 GROSS SALES</span>
+          <strong class="kpi-chip-val text-green" id="repMoneyGross">₹0</strong>
+          <span class="kpi-chip-sub" id="repMoneyOrders">0 valid orders</span>
+        </div>
+        <div class="section-kpi-chip">
+          <span class="kpi-chip-label">✅ PAID VS PENDING</span>
+          <strong class="kpi-chip-val text-blue" id="repMoneyPaid">₹0</strong>
+          <span class="kpi-chip-sub" id="repMoneyPending">Pending: ₹0</span>
+        </div>
+        <div class="section-kpi-chip">
+          <span class="kpi-chip-label">🍗 EST. INGREDIENT COST</span>
+          <strong class="kpi-chip-val text-amber" id="repMoneyIngCost">₹0</strong>
+          <span class="kpi-chip-sub" id="repMoneyDiscounts">Discounts: ₹0</span>
+        </div>
+        <div class="section-kpi-chip">
+          <span class="kpi-chip-label">📈 EST. GROSS PROFIT</span>
+          <strong class="kpi-chip-val" style="color:#065f46;" id="repMoneyProfit">₹0</strong>
+          <span class="kpi-chip-sub" id="repMoneyDeliveryNet">Delivery Net: ₹0</span>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:16px; margin-top:16px;">
+        <div class="table-responsive" style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:14px;">
+          <h4 style="margin:0 0 10px; font-size:0.9rem; font-weight:800;">💳 Payment Method Breakdown</h4>
+          <table class="orders-table" style="width:100%;">
+            <thead>
+              <tr><th>Method</th><th>Orders</th><th>Paid</th><th>Pending</th><th>Total</th></tr>
+            </thead>
+            <tbody id="repPaymentBody"></tbody>
+          </table>
+        </div>
+
+        <div class="table-responsive" style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:14px;">
+          <h4 style="margin:0 0 10px; font-size:0.9rem; font-weight:800;">📅 Daily Money Trend</h4>
+          <table class="orders-table" style="width:100%;">
+            <thead>
+              <tr><th>Date</th><th>Orders</th><th>Sales</th><th>Ing. Cost</th><th>Est. Profit</th></tr>
+            </thead>
+            <tbody id="repDailyBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="table-responsive" style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:14px; margin-top:16px;">
+        <h4 style="margin:0 0 10px; font-size:0.9rem; font-weight:800;">🧾 Order-by-Order Money Ledger</h4>
+        <table class="orders-table" style="width:100%;">
+          <thead>
+            <tr>
+              <th>Order ID</th>
+              <th>Date</th>
+              <th>Customer</th>
+              <th>Status</th>
+              <th>Payment</th>
+              <th>Subtotal</th>
+              <th>Disc.</th>
+              <th>Deliv+Pack</th>
+              <th>Total</th>
+              <th>Ing. Cost</th>
+              <th>Est. Profit</th>
+            </tr>
+          </thead>
+          <tbody id="repOrderLedgerBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Sub-tab 2: Full Item Report -->
+    <div id="repPanelItems" style="display:none;">
+      <div class="section-kpi-bar">
+        <div class="section-kpi-chip">
+          <span class="kpi-chip-label">🍽️ PLATES SOLD</span>
+          <strong class="kpi-chip-val text-blue" id="repItemPlates">0</strong>
+          <span class="kpi-chip-sub" id="repItemTopDish">Top: —</span>
+        </div>
+        <div class="section-kpi-chip">
+          <span class="kpi-chip-label">💵 DISH REVENUE</span>
+          <strong class="kpi-chip-val text-green" id="repItemRevenue">₹0</strong>
+          <span class="kpi-chip-sub" id="repItemActiveDishes">0 dishes sold</span>
+        </div>
+        <div class="section-kpi-chip">
+          <span class="kpi-chip-label">🥩 DISH PROFIT (EST.)</span>
+          <strong class="kpi-chip-val" style="color:#065f46;" id="repItemProfit">₹0</strong>
+          <span class="kpi-chip-sub" id="repItemIngCost">Ing. Cost: ₹0</span>
+        </div>
+        <div class="section-kpi-chip">
+          <span class="kpi-chip-label">📦 STOCK VALUATION</span>
+          <strong class="kpi-chip-val text-amber" id="repItemStockVal">₹0</strong>
+          <span class="kpi-chip-sub" id="repItemConsumedCost">Consumed Cost: ₹0</span>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:12px; flex-wrap:wrap; margin:14px 0 10px; align-items:center;">
+        <input type="text" id="repItemSearchInput" placeholder="🔍 Search dish or raw material..." oninput="renderFullItemReportTables()" style="flex:1; min-width:220px; max-width:340px; padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.84rem;" />
+        <label style="display:flex; align-items:center; gap:6px; font-size:0.82rem; font-weight:700; cursor:pointer;">
+          <input type="checkbox" id="repHideZeroSales" onchange="renderFullItemReportTables()" />
+          Hide dishes with 0 sales
+        </label>
+      </div>
+
+      <div class="table-responsive" style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:14px; margin-bottom:16px;">
+        <h4 style="margin:0 0 10px; font-size:0.9rem; font-weight:800;">🍲 Dish-wise Sales, Margin &amp; Raw Material Usage</h4>
+        <table class="orders-table" style="width:100%;">
+          <thead>
+            <tr>
+              <th>Dish</th>
+              <th>Category</th>
+              <th>Price</th>
+              <th>Sold</th>
+              <th>Revenue</th>
+              <th>Ing. Cost</th>
+              <th>Est. Profit</th>
+              <th>Margin %</th>
+              <th>Raw Ingredients Used</th>
+            </tr>
+          </thead>
+          <tbody id="repDishesBody"></tbody>
+        </table>
+      </div>
+
+      <div class="table-responsive" style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:14px;">
+        <h4 style="margin:0 0 10px; font-size:0.9rem; font-weight:800;">📦 Full Raw Material Stock &amp; Valuation Report</h4>
+        <table class="orders-table" style="width:100%;">
+          <thead>
+            <tr>
+              <th>Raw Material</th>
+              <th>Category</th>
+              <th>Remaining Stock</th>
+              <th>Stock Value</th>
+              <th>Consumed (Orders)</th>
+              <th>Consumed Cost</th>
+              <th>Restocked</th>
+              <th>Wastage</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="repIngredientsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Sub-tab 3: All Business & Kitchen Expenses -->
+    <div id="repPanelExpenses" style="display:none;">
+      <div class="section-kpi-bar">
+        <div class="section-kpi-chip">
+          <span class="kpi-chip-label">🛵 BORZO COURIER SPENT</span>
+          <strong class="kpi-chip-val text-blue" id="repExpBorzo">₹0</strong>
+          <span class="kpi-chip-sub">Auto-tracked (incl. 18% Borzo GST)</span>
+        </div>
+        <div class="section-kpi-chip">
+          <span class="kpi-chip-label">🍳 KITCHEN / OVERHEAD</span>
+          <strong class="kpi-chip-val text-amber" id="repExpManual">₹0</strong>
+          <span class="kpi-chip-sub">Raw material, gas, packing, rent, staff</span>
+        </div>
+        <div class="section-kpi-chip">
+          <span class="kpi-chip-label">💸 TOTAL ALL EXPENSES</span>
+          <strong class="kpi-chip-val" style="color:#b91c1c;" id="repExpTotal">₹0</strong>
+          <span class="kpi-chip-sub">Included in Sheet 4 of GST Excel</span>
+        </div>
+      </div>
+
+      <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:16px; margin-bottom:16px;">
+        <h4 style="margin:0 0 10px; font-size:0.9rem; font-weight:800; color:#064e3b;">➕ Log Kitchen / Business Expense</h4>
+        <form onsubmit="submitNewExpense(event)" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; align-items:end;">
+          <div>
+            <label style="font-size:0.74rem; font-weight:700; display:block; margin-bottom:4px;">Date:</label>
+            <input type="date" id="expDateInput" style="width:100%; padding:7px 10px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;" />
+          </div>
+          <div>
+            <label style="font-size:0.74rem; font-weight:700; display:block; margin-bottom:4px;">Category:</label>
+            <select id="expCategoryInput" style="width:100%; padding:7px 10px; border:1px solid #cbd5e1; border-radius:8px; background:#fff; box-sizing:border-box;">
+              <option value="Raw Material (Chicken/Mutton/Veg)">Raw Material (Chicken/Mutton/Veg)</option>
+              <option value="Seafood (Surmai/Pomfret/Prawns)">Seafood (Surmai/Pomfret/Prawns)</option>
+              <option value="Gas &amp; Electricity">Gas &amp; Electricity</option>
+              <option value="Packaging Boxes &amp; Bags">Packaging Boxes &amp; Bags</option>
+              <option value="Staff Salary">Staff Salary</option>
+              <option value="Kitchen Rent">Kitchen Rent</option>
+              <option value="Marketing / Meta Ads">Marketing / Meta Ads</option>
+              <option value="Other Expense">Other Expense</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:0.74rem; font-weight:700; display:block; margin-bottom:4px;">Description:</label>
+            <input type="text" id="expDescInput" placeholder="e.g. 10kg Chicken + Spices" required style="width:100%; padding:7px 10px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;" />
+          </div>
+          <div>
+            <label style="font-size:0.74rem; font-weight:700; display:block; margin-bottom:4px;">Amount (₹):</label>
+            <input type="number" id="expAmountInput" min="1" step="0.01" placeholder="1500" required style="width:100%; padding:7px 10px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;" />
+          </div>
+          <div>
+            <label style="font-size:0.74rem; font-weight:700; display:block; margin-bottom:4px;">GST Paid (₹, opt.):</label>
+            <input type="number" id="expGstInput" min="0" step="0.01" value="0" style="width:100%; padding:7px 10px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;" />
+          </div>
+          <div>
+            <label style="font-size:0.74rem; font-weight:700; display:block; margin-bottom:4px;">Paid Via:</label>
+            <select id="expModeInput" style="width:100%; padding:7px 10px; border:1px solid #cbd5e1; border-radius:8px; background:#fff; box-sizing:border-box;">
+              <option value="UPI">UPI</option>
+              <option value="Cash">Cash</option>
+              <option value="Bank / Card">Bank / Card</option>
+            </select>
+          </div>
+          <button type="submit" class="btn-action-primary" style="padding:8px 14px; font-size:0.82rem;">+ Save Expense</button>
+        </form>
+      </div>
+
+      <div class="table-responsive" style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:14px;">
+        <h4 style="margin:0 0 10px; font-size:0.9rem; font-weight:800;">🧾 All Expenses Ledger (Borzo Courier + Kitchen Bills)</h4>
+        <table class="orders-table" style="width:100%;">
+          <thead>
+            <tr>
+              <th>Date (IST)</th>
+              <th>Category</th>
+              <th>Description</th>
+              <th>Mode</th>
+              <th>GST Paid</th>
+              <th>Amount (₹)</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="repExpensesTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
   <footer style="margin-top:24px; padding:12px 16px; border-top:1px solid #e2e8f0; text-align:center; font-size:0.76rem; color:#64748b; line-height:1.5;">
     <strong style="color:#0f172a;">PARAMPARA FOODS</strong> &bull; Gaav Curry (Chav Maharashtrachi)<br />
     <a href="tel:+919833628782" style="color:#065f46; font-weight:700; text-decoration:none;">+91 9833628782</a> &bull;
@@ -1737,6 +2508,13 @@
           <input type="file" id="newDishPhotoFile" accept="image/*" style="margin-bottom:6px; font-size:0.78rem;" />
           <input type="text" id="newDishImageUrl" placeholder="Or paste image URL (https://... or /uploads/menu/...)" />
         </div>
+        <div class="form-group" style="background:#f0fdf4; border:1px solid #86efac; border-radius:8px; padding:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <label style="margin:0; color:#065f46;">📦 Inventory / Pieces Deducted Per Order</label>
+            <button type="button" onclick="addDishModalRecipeRow('newDishRecipeRows')" style="background:#065f46; color:#fff; border:none; border-radius:6px; padding:4px 9px; font-size:0.74rem; font-weight:700; cursor:pointer;">+ Add Item / Piece</button>
+          </div>
+          <div id="newDishRecipeRows" style="display:flex; flex-direction:column; gap:6px;"></div>
+        </div>
         <div class="modal-footer">
           <button type="button" class="btn-cancel" onclick="closeCreateDishModal()">Cancel</button>
           <button type="submit" class="btn-save-order">💾 Save Dish</button>
@@ -1820,6 +2598,13 @@
           <label style="color:#065f46;">📷 Dish Photo for /order Web Menu (Upload Phone/PC Photo OR Paste Image URL)</label>
           <input type="file" id="editDishPhotoFile" accept="image/*" style="margin-bottom:6px; font-size:0.78rem;" />
           <input type="text" id="editDishImageUrl" placeholder="Or paste image URL (https://... or /uploads/menu/...)" />
+        </div>
+        <div class="form-group" style="background:#f0fdf4; border:1px solid #86efac; border-radius:8px; padding:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <label style="margin:0; color:#065f46;">📦 Inventory / Pieces Deducted Per Order</label>
+            <button type="button" onclick="addDishModalRecipeRow('editDishRecipeRows')" style="background:#065f46; color:#fff; border:none; border-radius:6px; padding:4px 9px; font-size:0.74rem; font-weight:700; cursor:pointer;">+ Add Item / Piece</button>
+          </div>
+          <div id="editDishRecipeRows" style="display:flex; flex-direction:column; gap:6px;"></div>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn-cancel" onclick="closeEditDishModal()">Cancel</button>
@@ -2345,6 +3130,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=20261204delchat1"></script>
+  <script src="/app.js?v=20261214prod2"></script>
 </body>
 </html>
