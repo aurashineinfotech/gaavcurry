@@ -5482,15 +5482,27 @@ window.openAdjustStockModal = function (id, type) {
   } else {
     multSel.innerHTML = `<option value="1">${esc(ing.unit)}</option>`;
   }
-  updateAdjQtyStep();
+  multSel.dataset.prevMult = multSel.value || "1";
+  updateAdjQtyStep(false);
   document.getElementById("inventoryAdjustModal").classList.remove("hidden");
 };
 
-window.updateAdjQtyStep = function () {
+window.updateAdjQtyStep = function (shouldConvert = true) {
   const baseUnit = document.getElementById("invAdjBaseUnit")?.value || "g";
-  const mult = Number(document.getElementById("invAdjUnitMult")?.value || 1);
+  const multSel = document.getElementById("invAdjUnitMult");
+  const mult = Number(multSel?.value || 1);
+  const prevMult = Number(multSel?.dataset.prevMult || mult);
   const qtyEl = document.getElementById("invAdjQty");
   const chipsEl = document.getElementById("invAdjQuickChips");
+
+  if (shouldConvert && qtyEl && qtyEl.value !== "" && prevMult !== mult) {
+    const curVal = Number(qtyEl.value);
+    if (!Number.isNaN(curVal)) {
+      qtyEl.value = Math.round(((curVal * prevMult) / mult) * 10000) / 10000;
+    }
+  }
+  if (multSel) multSel.dataset.prevMult = String(mult);
+
   if (qtyEl) {
     if (mult === 1000) {
       qtyEl.step = "0.1";
