@@ -798,15 +798,17 @@
     };
 
     window.openCartAndChangeAddress = function () {
-      if (typeof openCartSheet === "function") openCartSheet();
+      if (typeof openCheckoutSheet === "function") openCheckoutSheet();
       setTimeout(() => {
         if ((webState.savedAddresses || []).length > 0) {
           document.getElementById("savedAddressPickerBox").style.display = "block";
+          document.getElementById("savedAddressPickerBox")?.scrollIntoView({ behavior: "smooth", block: "center" });
         } else {
           document.getElementById("addressEditorBox").style.display = "block";
+          document.getElementById("addressEditorBox")?.scrollIntoView({ behavior: "smooth", block: "center" });
           document.getElementById("addrFlat")?.focus();
         }
-      }, 120);
+      }, 150);
     };
 
     window.editSavedAddress = function (addrId) {
