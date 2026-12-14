@@ -575,7 +575,8 @@ async function fetchBootstrap(silent = false) {
     const upiWarn = document.getElementById("upiPlaceholderWarningBanner");
     if (upiWarn) {
       const currentVpa = (state.config?.merchantUpiId || "gaavcurry@upi").trim().toLowerCase();
-      const showUpiWarn = state.authRole === "ADMIN" && (currentVpa === "gaavcurry@upi" || !currentVpa.includes("@"));
+      const usingCashfree = !!state.config?.cashfreeActive;
+      const showUpiWarn = !usingCashfree && state.authRole === "ADMIN" && (currentVpa === "gaavcurry@upi" || !currentVpa.includes("@"));
       upiWarn.classList.toggle("hidden", !showUpiWarn);
     }
 
@@ -6253,9 +6254,9 @@ document.addEventListener("keydown", (e) => {
   } else if (e.key === "F8") {
     e.preventDefault();
     switchTab("inventory");
-  // } else if (e.key === "F9") {
-  //   e.preventDefault();
-  //   switchTab("reports");
+  } else if (e.key === "F9") {
+    e.preventDefault();
+    switchTab("reports");
   } else if (e.key === "Escape") {
     closeRapidPosModal();
     closeCreateCustomerModal();

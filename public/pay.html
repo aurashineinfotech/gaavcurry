@@ -261,7 +261,16 @@
     let currentTrackUrl = "";
     let botWaNumber = "";
     let cashfreeEnv = "production";
+    let cashfreeInstance = null;
+    let cashfreeActiveMode = false;
     let pollTimer = null;
+
+    function initCashfreeSdkOnce(env) {
+      if (!cashfreeInstance && typeof window.Cashfree === "function") {
+        cashfreeInstance = window.Cashfree({ mode: env === "sandbox" ? "sandbox" : "production" });
+      }
+      return cashfreeInstance;
+    }
 
     function escapeHtml(s) {
       return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -309,7 +318,13 @@
 
           if (data.cashfree && data.cashfree.enabled) {
             cashfreeEnv = data.cashfree.env || "production";
+            cashfreeActiveMode = true;
+            initCashfreeSdkOnce(cashfreeEnv);
             document.getElementById("cashfreeWrap").classList.remove("hidden");
+            document.getElementById("directUpiSection").classList.add("hidden");
+            document.getElementById("confirmFormWrap").classList.add("hidden");
+          } else {
+            cashfreeActiveMode = false;
           }
 
           document.getElementById("orderSummaryMeta").innerHTML =
@@ -407,17 +422,24 @@
           renderPaymentState("PAID");
           return;
         }
-        if (typeof window.Cashfree === "function") {
-          const cf = window.Cashfree({ mode: data.env === "sandbox" ? "sandbox" : "production" });
+        const cf = initCashfreeSdkOnce(data.env || cashfreeEnv);
+        if (cf) {
           const result = await cf.checkout({
             paymentSessionId: data.paymentSessionId,
             redirectTarget: "_modal"
           });
-          if (result && !result.error) {
+          if (result?.error) {
+            // User closed modal or declined — do not treat modal dismissal as fatal server error
+            console.warn("Cashfree checkout notice:", result.error);
+          }
+          if (result?.redirect) {
+            console.log("Cashfree redirecting to payment page...");
+          }
+          if (result?.paymentDetails) {
             await verifyCashfreeReturn(data.cfOrderId);
           }
         } else {
-          alert("Cashfree SDK could not load. Please use the Direct UPI QR below.");
+          alert("Cashfree SDK could not load. Please refresh the page and try again.");
         }
       } catch (err) {
         alert("Checkout error: " + err.message);
