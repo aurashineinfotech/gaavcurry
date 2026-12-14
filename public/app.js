@@ -6238,7 +6238,7 @@ window.submitRapidPosOrder = async function () {
 
 // Global Keyboard Shortcuts + Enter-to-Advance in Add Customer
 document.addEventListener("keydown", (e) => {
-  const lockHidden = document.getElementById("pinLockScreen")?.classList.contains("hidden");
+  const lockHidden = document.getElementById("ownerLockScreen")?.classList.contains("hidden");
   if (!lockHidden) return;
 
   if (e.key === "F2") {
