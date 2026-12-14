@@ -4713,6 +4713,18 @@ function esc(str) {
   return escapeHtml(str);
 }
 
+window.closeModal = function (id) {
+  document.getElementById(id)?.classList.add("hidden");
+};
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    ["inventoryIngredientModal", "inventoryAdjustModal", "inventoryRecipeModal", "dineInQrModal"].forEach((id) => {
+      document.getElementById(id)?.classList.add("hidden");
+    });
+  }
+});
+
 // ================= 17. KITCHEN DISPLAY SYSTEM (KDS) PREP BOARD & META BROADCASTS =================
 
 state.kdsMode = false;
@@ -5470,7 +5482,54 @@ window.openAdjustStockModal = function (id, type) {
   } else {
     multSel.innerHTML = `<option value="1">${esc(ing.unit)}</option>`;
   }
+  updateAdjQtyStep();
   document.getElementById("inventoryAdjustModal").classList.remove("hidden");
+};
+
+window.updateAdjQtyStep = function () {
+  const baseUnit = document.getElementById("invAdjBaseUnit")?.value || "g";
+  const mult = Number(document.getElementById("invAdjUnitMult")?.value || 1);
+  const qtyEl = document.getElementById("invAdjQty");
+  const chipsEl = document.getElementById("invAdjQuickChips");
+  if (qtyEl) {
+    if (mult === 1000) {
+      qtyEl.step = "0.1";
+      qtyEl.min = "0.1";
+      qtyEl.placeholder = "e.g. 0.5 or 1.0 (0.1 = 100" + baseUnit + ")";
+    } else if (baseUnit === "g" || baseUnit === "ml") {
+      qtyEl.step = "100";
+      qtyEl.min = "1";
+      qtyEl.placeholder = "e.g. 100, 250, 500";
+    } else {
+      qtyEl.step = "1";
+      qtyEl.min = "1";
+      qtyEl.placeholder = "e.g. 5";
+    }
+  }
+  if (chipsEl) {
+    let presets = [];
+    if (baseUnit === "ml") {
+      presets = mult === 1000
+        ? [{ label: "+100 ml (0.1L)", v: 0.1 }, { label: "+250 ml", v: 0.25 }, { label: "+500 ml", v: 0.5 }, { label: "+1 L", v: 1 }, { label: "+5 L", v: 5 }]
+        : [{ label: "+100 ml", v: 100 }, { label: "+250 ml", v: 250 }, { label: "+500 ml", v: 500 }, { label: "+1000 ml", v: 1000 }];
+    } else if (baseUnit === "g") {
+      presets = mult === 1000
+        ? [{ label: "+100 g (0.1kg)", v: 0.1 }, { label: "+250 g", v: 0.25 }, { label: "+500 g", v: 0.5 }, { label: "+1 kg", v: 1 }, { label: "+5 kg", v: 5 }]
+        : [{ label: "+100 g", v: 100 }, { label: "+250 g", v: 250 }, { label: "+500 g", v: 500 }, { label: "+1000 g", v: 1000 }];
+    } else {
+      presets = [{ label: "+1", v: 1 }, { label: "+5", v: 5 }, { label: "+10", v: 10 }, { label: "+25", v: 25 }];
+    }
+    chipsEl.innerHTML = presets
+      .map((p) => `<button type="button" class="filter-pill" style="padding:4px 10px; font-size:0.75rem;" onclick="addAdjQtyPreset(${p.v})">${p.label}</button>`)
+      .join("");
+  }
+};
+
+window.addAdjQtyPreset = function (val) {
+  const qtyEl = document.getElementById("invAdjQty");
+  if (!qtyEl) return;
+  const cur = Number(qtyEl.value || 0);
+  qtyEl.value = Math.round((cur + val) * 1000) / 1000;
 };
 
 window.submitAdjustStockModal = async function (e) {
