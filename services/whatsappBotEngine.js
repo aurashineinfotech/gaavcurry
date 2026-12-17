@@ -23,6 +23,7 @@ const {
 } = require("./integrations");
 
 const { deductInventoryForOrder } = require("./inventoryService");
+const { isCashfreeConfigured } = require("./cashfreeService");
 
 const {
   resolveMumbaiLocation,
@@ -275,11 +276,11 @@ function buildNewAddressRequestMessage(session, isChange = false) {
       body: {
         text:
           `📍 *${isChange ? "Update Your Delivery Address" : "Share Your Delivery Location (One-Time Setup)"}*\n\n` +
-          `🛵 Delivery is available within *40 km* of our Chandivali, Powai kitchen.\n` +
+          `🛵 Delivery is available within *10 km* of our Chandivali, Powai kitchen.\n` +
           `💾 _Once shared, we save your address so you won't have to enter it again!_\n\n` +
           `*Choose any 1 option below:*\n` +
           `1️⃣ *Tap "Send Location" below* to drop your WhatsApp Map Pin\n` +
-          `2️⃣ *Or pick on our 40 km Map (with Flat/Bldg No.):*\n👉 ${mapUrl}\n` +
+          `2️⃣ *Or pick on our 10 km Map (with Flat/Bldg No.):*\n👉 ${mapUrl}\n` +
           `3️⃣ *Or type your full Flat/Building Address with Area & Pincode*`
       },
       action: {
@@ -470,9 +471,9 @@ async function createOrderFromWhatsAppSession(session, paymentMethod = "UPI") {
       totalAmount: pricing.total
     });
   } else {
-    // Online UPI Payment: Use Live Razorpay if configured & enabled, otherwise Direct 0%-Fee Dynamic UPI QR!
+    // Online UPI Payment: Bypass legacy Razorpay when Cashfree or Direct 0%-Fee UPI QR is active
     const itemDesc = finalItems.map((i) => `${i.name} x${i.qty}`).join(", ");
-    const preferDirectQr = db.config?.paymentMode === "DIRECT_UPI_QR";
+    const preferDirectQr = db.config?.paymentMode === "DIRECT_UPI_QR" || isCashfreeConfigured();
     const rzpLink = preferDirectQr
       ? { ok: true, live: false, linkId: null, shortUrl: null }
       : await createRazorpayPaymentLink({
@@ -2202,11 +2203,11 @@ async function _handleIncomingWhatsAppMessageCore({
           type: "location_request_message",
           body: {
             text:
-              `📍 *Map Location Pin Required (40 km Eligibility Check)*\n\n` +
+              `📍 *Map Location Pin Required (10 km Eligibility Check)*\n\n` +
               `We couldn't verify the exact distance for _"${rawInput}"_.\n` +
-              `Orders are eligible *only if your map location is within 40 km* of our Chandivali Kitchen.\n\n` +
+              `Orders are eligible *only if your map location is within 10 km* of our Chandivali Kitchen.\n\n` +
               `• *Tap "Send Location" below* to drop your pin on WhatsApp Map\n` +
-              `• *Or pick your location on our 40 km Map:*\n👉 ${mapUrl}`
+              `• *Or pick your location on our 10 km Map:*\n👉 ${mapUrl}`
           },
           action: {
             name: "send_location"

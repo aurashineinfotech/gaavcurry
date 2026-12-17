@@ -558,4 +558,365 @@ async function buildGstReportWorkbook({ ds, gstin, periodLabel, generatedIst }) 
   return wb.xlsx.writeBuffer();
 }
 
-module.exports = { buildGstReportWorkbook };
+function addStyledTableSheet(wb, { sheetName, title, subtitle, headers, rows, totalRow = null, currencyCols = [], intCols = [], centerCols = [], wrapCols = [], landscape = true }) {
+  const colCount = headers.length;
+  const ws = wb.addWorksheet(sheetName, {
+    views: [{ state: "frozen", ySplit: 4 }],
+    pageSetup: { orientation: landscape ? "landscape" : "portrait", fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
+  });
+  applyBanner(ws, title, subtitle, colCount);
+  const hRow = ws.getRow(4);
+  hRow.values = headers;
+  styleHeaderRow(hRow, colCount);
+
+  const curSet = new Set(currencyCols);
+  const intSet = new Set(intCols);
+  const ctrSet = new Set(centerCols);
+  const wrapSet = new Set(wrapCols);
+
+  if (!rows || rows.length === 0) {
+    const emptyR = ws.getRow(5);
+    emptyR.getCell(1).value = "No records found in the selected period.";
+    ws.mergeCells(5, 1, 5, colCount);
+    emptyR.height = 24;
+  } else {
+    rows.forEach((vals, idx) => {
+      const r = ws.getRow(5 + idx);
+      r.values = vals;
+      let maxLines = 1;
+      wrapSet.forEach((cIdx) => {
+        const len = String(vals[cIdx - 1] || "").length;
+        maxLines = Math.max(maxLines, Math.ceil(len / 38));
+      });
+      r.height = Math.max(21, maxLines * 15 + 6);
+      const bg = idx % 2 === 1 ? COLORS.zebraBg : COLORS.white;
+      for (let c = 1; c <= colCount; c++) {
+        const cell = r.getCell(c);
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: bg } };
+        cell.border = thinBorder();
+        cell.font = { name: "Calibri", size: 10, bold: c === 1, color: { argb: "FF0F172A" } };
+        if (curSet.has(c)) {
+          cell.numFmt = INR_FMT;
+          cell.alignment = { vertical: "middle", horizontal: "right" };
+        } else if (intSet.has(c)) {
+          cell.numFmt = INT_FMT;
+          cell.alignment = { vertical: "middle", horizontal: "right" };
+        } else if (ctrSet.has(c)) {
+          cell.alignment = { vertical: "middle", horizontal: "center" };
+        } else {
+          cell.alignment = { vertical: "middle", horizontal: "left", wrapText: wrapSet.has(c) };
+        }
+      }
+    });
+
+    if (totalRow) {
+      const tRow = ws.getRow(5 + rows.length);
+      tRow.values = totalRow;
+      tRow.height = 25;
+      for (let c = 1; c <= colCount; c++) {
+        const cell = tRow.getCell(c);
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: COLORS.totalBg } };
+        cell.font = { name: "Calibri", size: 10.5, bold: true, color: { argb: COLORS.totalText } };
+        cell.border = {
+          top: { style: "thin", color: { argb: COLORS.borderDark } },
+          bottom: { style: "double", color: { argb: COLORS.totalText } }
+        };
+        if (curSet.has(c)) {
+          cell.numFmt = INR_FMT;
+          cell.alignment = { vertical: "middle", horizontal: "right" };
+        } else if (intSet.has(c)) {
+          cell.numFmt = INT_FMT;
+          cell.alignment = { vertical: "middle", horizontal: "right" };
+        } else {
+          cell.alignment = { vertical: "middle", horizontal: "center" };
+        }
+      }
+    }
+
+    ws.autoFilter = {
+      from: { row: 4, column: 1 },
+      to: { row: 4 + rows.length, column: colCount }
+    };
+  }
+
+  autoSizeColumns(ws, 4, 14, 46);
+  return ws;
+}
+
+async function buildMoneyReportWorkbook({ report, ds, generatedIst }) {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = "Gaav Curry • PARAMPARA FOODS";
+  const s = report.summary || {};
+  const periodLabel = String(report.timeframe || "TODAY").toUpperCase();
+  const manualExpTotal = round2(ds?.summary?.manualExpensesTotal || 0);
+  const totalAllExp = round2((s.borzoCost || 0) + manualExpTotal);
+  const netProfitAfterExp = round2((s.grossSales || 0) - (s.gstCollected || 0) - totalAllExp);
+
+  // Sheet 1: Money Summary
+  addStyledTableSheet(wb, {
+    sheetName: "1_Money_Summary",
+    title: "PARAMPARA FOODS — Gaav Curry | Money & Profit Summary",
+    subtitle: `Period: ${periodLabel}  |  Generated: ${generatedIst}`,
+    headers: ["Financial Metric", "Value / Amount", "Notes"],
+    rows: [
+      ["Total Orders (All)", s.totalOrders || 0, "Includes valid + cancelled"],
+      ["Valid Orders (Non-Cancelled)", s.validOrdersCount || 0, "Confirmed / Active / Delivered"],
+      ["Cancelled / Rejected Orders", s.cancelledOrdersCount || 0, `Cancelled Value: ₹${round2(s.cancelledValue)}`],
+      ["Gross Sales (₹)", round2(s.grossSales), "Total customer billed amount"],
+      ["Paid Revenue Received (₹)", round2(s.paidRevenue), "Collected via Cashfree / UPI / Delivered COD"],
+      ["Pending / Unpaid Revenue (₹)", round2(s.pendingRevenue), "Awaiting payment / COD collection"],
+      ["Items Subtotal (₹)", round2(s.itemsSubtotal), "Food value before discounts & charges"],
+      ["Discounts Given (₹)", round2(s.discountsGiven), "Promo coupons applied"],
+      ["Packing Charges Collected (₹)", round2(s.packingCollected), "Customer packing fee"],
+      ["Delivery Charges Collected (₹)", round2(s.deliveryCollected), "Customer delivery fee"],
+      ["Borzo Courier Wallet Cost (₹)", round2(s.borzoCost), "Actual courier spend (incl. 18% GST)"],
+      ["Net Delivery Margin (₹)", round2(s.deliveryNet), "Delivery collected minus Borzo cost"],
+      ["Output GST Collected (₹)", round2(s.gstCollected), "CGST + SGST liability"],
+      ["Kitchen & Overhead Expenses (₹)", manualExpTotal, "Logged raw material, gas, rent, staff bills"],
+      ["Total Business Expenses (₹)", totalAllExp, "Borzo Courier + Kitchen Expenses"],
+      ["Estimated Raw Ingredient Cost (₹)", round2(s.estimatedIngredientCost), "Based on mapped dish recipes"],
+      ["Estimated Kitchen Gross Profit (₹)", round2(s.estimatedGrossProfit), "Sales minus recipe ingredient cost"],
+      ["Net Profit After GST & All Expenses (₹)", netProfitAfterExp, "Gross Sales − GST − All Expenses"],
+      ["Average Order Value (₹)", round2(s.aov), "Gross Sales ÷ Valid Orders"]
+    ],
+    intCols: [],
+    currencyCols: [],
+    landscape: false
+  });
+  const wsSum = wb.getWorksheet("1_Money_Summary");
+  [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19].forEach((offset) => {
+    const cell = wsSum.getRow(4 + offset).getCell(2);
+    cell.numFmt = INR_FMT;
+    cell.alignment = { vertical: "middle", horizontal: "right" };
+  });
+  [1, 2, 3].forEach((offset) => {
+    const cell = wsSum.getRow(4 + offset).getCell(2);
+    cell.numFmt = INT_FMT;
+    cell.alignment = { vertical: "middle", horizontal: "right" };
+  });
+  wsSum.getColumn(1).width = 40;
+  wsSum.getColumn(2).width = 20;
+  wsSum.getColumn(3).width = 42;
+
+  // Sheet 2: Payment Breakdown
+  addStyledTableSheet(wb, {
+    sheetName: "2_Payment_Breakdown",
+    title: "PARAMPARA FOODS — Gaav Curry | Payment Method Breakdown",
+    subtitle: `Period: ${periodLabel}  |  Generated: ${generatedIst}`,
+    headers: ["Payment Method", "Orders Count", "Total Amount (₹)", "Share (%)"],
+    rows: (report.paymentBreakdown || []).map((p) => [
+      p.method || "UPI",
+      Number(p.count || 0),
+      round2(p.amount),
+      p.sharePct !== undefined ? `${p.sharePct}%` : ""
+    ]),
+    intCols: [2],
+    currencyCols: [3],
+    centerCols: [4],
+    landscape: false
+  });
+
+  // Sheet 3: Daily Trend
+  addStyledTableSheet(wb, {
+    sheetName: "3_Daily_Trend",
+    title: "PARAMPARA FOODS — Gaav Curry | Daily Sales Trend",
+    subtitle: `Period: ${periodLabel}  |  Generated: ${generatedIst}`,
+    headers: ["Date (IST)", "Orders", "Gross Sales (₹)", "Paid Revenue (₹)", "Pending (₹)", "Discounts (₹)", "GST (₹)"],
+    rows: (report.dailyTrend || []).map((d) => [
+      d.date || "",
+      Number(d.orders || 0),
+      round2(d.grossSales),
+      round2(d.paidRevenue),
+      round2(d.pendingRevenue),
+      round2(d.discounts),
+      round2(d.gst)
+    ]),
+    intCols: [2],
+    currencyCols: [3, 4, 5, 6, 7],
+    centerCols: [1]
+  });
+
+  // Sheet 4: Order Money Ledger
+  addStyledTableSheet(wb, {
+    sheetName: "4_Order_Money_Ledger",
+    title: "PARAMPARA FOODS — Gaav Curry | Order-by-Order Money Ledger",
+    subtitle: `Period: ${periodLabel}  |  Generated: ${generatedIst}`,
+    headers: ["Order ID", "Date (IST)", "Customer", "Status", "Pay Mode", "Pay Status", "Subtotal (₹)", "Discount (₹)", "Delivery (₹)", "GST (₹)", "Total (₹)"],
+    rows: (report.orderLedger || []).map((o) => [
+      o.orderId,
+      o.dateIst || "",
+      o.customerName || "",
+      o.status || "",
+      o.paymentMethod || "",
+      o.paymentStatus || "",
+      round2(o.subtotal),
+      round2(o.discount),
+      round2(o.deliveryCharge),
+      round2(o.gstAmount),
+      round2(o.total)
+    ]),
+    currencyCols: [7, 8, 9, 10, 11],
+    centerCols: [1, 2, 4, 5, 6]
+  });
+
+  // Sheet 5: All Expenses (Borzo + Kitchen)
+  const expRows = [
+    ...(ds?.filteredExpenses || []).map((e) => [
+      e.id || "EXP",
+      e.dateIst || formatIstDate(e.createdAt),
+      e.category || "Kitchen Expense",
+      e.description || "",
+      e.paymentMode || "UPI",
+      round2(e.gstPaid),
+      round2(e.amount)
+    ]),
+    ...(ds?.borzoExpenses || []).map((b) => [
+      b.id,
+      b.dateIst,
+      b.category,
+      b.description,
+      b.paymentMode,
+      round2(b.gstPaid),
+      round2(b.amount)
+    ])
+  ];
+  const totExpGst = expRows.reduce((acc, r) => acc + r[5], 0);
+  const totExpAmt = expRows.reduce((acc, r) => acc + r[6], 0);
+  addStyledTableSheet(wb, {
+    sheetName: "5_All_Expenses",
+    title: "PARAMPARA FOODS — Gaav Curry | All Expenses Ledger",
+    subtitle: `Borzo Courier + Kitchen Bills  |  Period: ${periodLabel}  |  Generated: ${generatedIst}`,
+    headers: ["Expense ID", "Date (IST)", "Category", "Description", "Mode", "Input GST (₹)", "Amount (₹)"],
+    rows: expRows,
+    totalRow: expRows.length ? ["TOTAL EXPENSES", "", `${expRows.length} Entries`, "", "", round2(totExpGst), round2(totExpAmt)] : null,
+    currencyCols: [6, 7],
+    centerCols: [1, 2, 5],
+    wrapCols: [4]
+  });
+
+  return wb.xlsx.writeBuffer();
+}
+
+async function buildItemReportWorkbook({ report, generatedIst }) {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = "Gaav Curry • PARAMPARA FOODS";
+  const s = report.summary || {};
+  const periodLabel = String(report.timeframe || "TODAY").toUpperCase();
+
+  addStyledTableSheet(wb, {
+    sheetName: "1_Item_Summary",
+    title: "PARAMPARA FOODS — Gaav Curry | Full Item & Stock Summary",
+    subtitle: `Period: ${periodLabel}  |  Generated: ${generatedIst}`,
+    headers: ["Metric", "Value", "Details"],
+    rows: [
+      ["Report Period", periodLabel, "Selected filter timeframe"],
+      ["Total Menu Dishes", s.totalDishesCount || 0, "Active catalog size"],
+      ["Dishes With Sales", s.dishesSoldCount || 0, "Dishes ordered in period"],
+      ["Total Plates Sold", s.totalPlatesSold || 0, "Total portions"],
+      ["Total Dish Revenue (₹)", round2(s.totalDishRevenue), "Gross dish revenue"],
+      ["Total Raw Ingredient Cost (₹)", round2(s.totalDishIngredientCost), "Recipe cost of sold dishes"],
+      ["Total Dish Gross Profit (₹)", round2(s.totalDishGrossProfit), "Dish revenue minus recipe cost"],
+      ["Top Selling Dish", s.topSellingDish || "—", "Highest revenue dish"],
+      ["Current Stock Valuation (₹)", round2(s.totalStockValuationInr), "Live kitchen raw material value"],
+      ["Raw Material Consumed Cost (₹)", round2(s.totalConsumedCostInr), "Consumed during period"]
+    ],
+    landscape: false
+  });
+  const wsSum = wb.getWorksheet("1_Item_Summary");
+  [5, 6, 7, 9, 10].forEach((offset) => {
+    const cell = wsSum.getRow(4 + offset).getCell(2);
+    cell.numFmt = INR_FMT;
+    cell.alignment = { vertical: "middle", horizontal: "right" };
+  });
+  wsSum.getColumn(1).width = 36;
+  wsSum.getColumn(2).width = 24;
+  wsSum.getColumn(3).width = 38;
+
+  const dishes = report.dishes || [];
+  addStyledTableSheet(wb, {
+    sheetName: "2_Dish_Profitability",
+    title: "PARAMPARA FOODS — Gaav Curry | Dish-Wise Sales & Margin",
+    subtitle: `Period: ${periodLabel}  |  Generated: ${generatedIst}`,
+    headers: ["Dish ID", "Dish Name", "Category", "Price (₹)", "Plates Sold", "Cancelled", "Revenue (₹)", "Recipe Cost/Plate (₹)", "Ingredient Cost (₹)", "Gross Profit (₹)", "Margin %", "Ingredients Used"],
+    rows: dishes.map((d) => [
+      d.dishId,
+      d.dishName,
+      d.category,
+      round2(d.price),
+      Number(d.platesSold || 0),
+      Number(d.cancelledPlates || 0),
+      round2(d.grossRevenue),
+      round2(d.recipeCostPerPlate),
+      round2(d.totalIngredientCost),
+      round2(d.grossProfit),
+      `${d.marginPct || 0}%`,
+      d.ingredientsUsedSummary || ""
+    ]),
+    totalRow: dishes.length
+      ? [
+          "TOTAL",
+          `${dishes.length} Dishes`,
+          "",
+          "",
+          dishes.reduce((a, d) => a + Number(d.platesSold || 0), 0),
+          dishes.reduce((a, d) => a + Number(d.cancelledPlates || 0), 0),
+          round2(dishes.reduce((a, d) => a + Number(d.grossRevenue || 0), 0)),
+          "",
+          round2(dishes.reduce((a, d) => a + Number(d.totalIngredientCost || 0), 0)),
+          round2(dishes.reduce((a, d) => a + Number(d.grossProfit || 0), 0)),
+          "",
+          ""
+        ]
+      : null,
+    currencyCols: [4, 7, 8, 9, 10],
+    intCols: [5, 6],
+    centerCols: [1, 11],
+    wrapCols: [12]
+  });
+
+  const ings = report.ingredients || [];
+  addStyledTableSheet(wb, {
+    sheetName: "3_Raw_Stock_Valuation",
+    title: "PARAMPARA FOODS — Gaav Curry | Raw Material Stock & Valuation",
+    subtitle: `Period: ${periodLabel}  |  Generated: ${generatedIst}`,
+    headers: ["ID", "Ingredient Name", "Category", "Unit", "Current Stock", "Low Threshold", "Cost/Unit (₹)", "Stock Value (₹)", "Consumed", "Consumed Cost (₹)", "Wastage", "Restocked", "Status"],
+    rows: ings.map((i) => [
+      i.id,
+      i.name,
+      i.category,
+      i.unit,
+      round2(i.currentStock),
+      round2(i.lowStockThreshold),
+      round2(i.costPerUnit),
+      round2(i.stockValueInr),
+      round2(i.consumedInPeriod),
+      round2(i.consumedCostInr),
+      round2(i.wastageInPeriod),
+      round2(i.restockedInPeriod),
+      i.status || "OK"
+    ]),
+    totalRow: ings.length
+      ? [
+          "TOTAL",
+          `${ings.length} Ingredients`,
+          "",
+          "",
+          "",
+          "",
+          "",
+          round2(ings.reduce((a, i) => a + Number(i.stockValueInr || 0), 0)),
+          "",
+          round2(ings.reduce((a, i) => a + Number(i.consumedCostInr || 0), 0)),
+          "",
+          "",
+          ""
+        ]
+      : null,
+    currencyCols: [7, 8, 10],
+    centerCols: [1, 4, 13]
+  });
+
+  return wb.xlsx.writeBuffer();
+}
+
+module.exports = { buildGstReportWorkbook, buildMoneyReportWorkbook, buildItemReportWorkbook };

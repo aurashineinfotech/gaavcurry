@@ -447,7 +447,7 @@
         <img src="/gaavcurry-logo.png" alt="Gaav Curry" style="height:44px; width:auto; background:#fff; padding:4px 8px; border-radius:10px; box-shadow:0 2px 8px rgba(0,0,0,0.18);" />
         <div>
           <h1>Gaav Curry • Chav Maharashtrachi</h1>
-          <p id="heroSubText">Chandivali Kitchen, Powai • Direct 40 km Mumbai Delivery (0% App Fee)</p>
+          <p id="heroSubText">Chandivali Kitchen, Powai • Direct 10 km Mumbai Delivery (0% App Fee)</p>
         </div>
       </div>
       <div style="display:flex; gap:6px; align-items:center;">
@@ -550,7 +550,7 @@
           </div>
           <div class="form-group">
             <label>WhatsApp Number (10 digits) *</label>
-            <input type="tel" id="custPhone" required placeholder="e.g. 9820098200" oninput="onCustomerPhoneInput()" />
+            <input type="tel" id="custPhone" required placeholder="e.g. 9833628782" oninput="onCustomerPhoneInput()" />
           </div>
         </div>
 
@@ -616,7 +616,7 @@
             <button type="button" onclick="saveCurrentAddressToList()" style="background:#065f46; color:#fff; border:none; border-radius:7px; padding:6px 12px; font-size:0.75rem; font-weight:800; cursor:pointer;">💾 Save &amp; Deliver Here</button>
           </div>
           <div id="addrVerdict" style="margin-top:6px; font-size:0.75rem; font-weight:700; color:#475569;">
-            🚚 Eligible within 40 km across Mumbai, Thane &amp; Navi Mumbai.
+            🚚 Eligible within 10 km of Chandivali, Powai.
           </div>
         </div>
 
@@ -1409,7 +1409,7 @@
           btn.disabled = false;
         } else {
           v.style.color = "#dc2626";
-          v.textContent = `❌ Outside 40 km Delivery Radius (${data.locality} • ${data.distanceKm} km)`;
+          v.textContent = `❌ Outside 10 km Delivery Radius (${data.locality} • ${data.distanceKm} km)`;
           btn.disabled = true;
         }
         recalculateBill();

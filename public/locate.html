@@ -337,14 +337,14 @@
 
     <!-- Verdict & Address Confirmation Form -->
     <div class="details-section">
-      <!-- 40 km Eligibility Verdict Box -->
+      <!-- 10 km Eligibility Verdict Box -->
       <div id="verdictCard" class="verdict-card">
         <div class="verdict-header">
-          <span class="verdict-title" id="verdictTitle">✅ ELIGIBLE FOR DELIVERY (Within 40 km)</span>
-          <span class="distance-badge" id="verdictDistanceBadge">2.5 km / 40 km</span>
+          <span class="verdict-title" id="verdictTitle">✅ ELIGIBLE FOR DELIVERY (Within 10 km)</span>
+          <span class="distance-badge" id="verdictDistanceBadge">2.5 km / 10 km</span>
         </div>
         <div class="progress-track">
-          <div class="progress-fill" id="verdictProgressFill" style="width: 6%;"></div>
+          <div class="progress-fill" id="verdictProgressFill" style="width: 25%;"></div>
         </div>
         <div class="verdict-meta" id="verdictMeta">
           📍 <strong>Detected Area:</strong> Powai (2.5 km from Chandivali Kitchen)<br/>
@@ -355,7 +355,7 @@
       <!-- Customer Phone (Auto-filled from WhatsApp link, editable if opened directly) -->
       <div class="form-field" id="phoneFieldWrap">
         <label>Your WhatsApp Mobile Number</label>
-        <input type="tel" id="customerPhoneInput" placeholder="e.g. 9820098200" />
+        <input type="tel" id="customerPhoneInput" placeholder="e.g. 9833628782" />
       </div>
 
       <!-- Flat / Building / Landmark Input -->
@@ -402,7 +402,7 @@
 
   <script>
     const KITCHEN_COORDS = { lat: 19.1116, lng: 72.8963 };
-    const GEOFENCE_AERIAL_RADIUS_METERS = 30300; // 40 km road distance boundary
+    const GEOFENCE_AERIAL_RADIUS_METERS = 7575; // 10 km road distance boundary
 
     const urlParams = new URLSearchParams(window.location.search);
     const initialPhone = (urlParams.get("phone") || "").replace(/\D/g, "");
@@ -417,7 +417,7 @@
       locality: "Powai",
       distanceKm: 2.5,
       deliveryCharge: 35,
-      maxRadiusKm: 40
+      maxRadiusKm: 10
     };
     let botWhatsappNumber = "";
 
@@ -437,7 +437,7 @@
         attribution: "© OpenStreetMap"
       }).addTo(map);
 
-      // 40 km Eligible Geofence Circle
+      // 10 km Eligible Geofence Circle
       L.circle([KITCHEN_COORDS.lat, KITCHEN_COORDS.lng], {
         radius: GEOFENCE_AERIAL_RADIUS_METERS,
         color: "#16a34a",
@@ -608,7 +608,7 @@
 
         if (data.eligible) {
           verdictCard.classList.remove("ineligible");
-          verdictTitle.textContent = "✅ ELIGIBLE FOR DELIVERY (Within 40 km)";
+          verdictTitle.textContent = "✅ ELIGIBLE FOR DELIVERY (Within 10 km)";
           verdictBadge.textContent = `${data.distanceKm} km / ${data.maxRadiusKm} km`;
           verdictMeta.innerHTML = `
             📍 <strong>Detected Area:</strong> ${data.locality} (<strong>${data.distanceKm} km</strong> from Chandivali Kitchen)<br/>
@@ -618,14 +618,14 @@
           confirmBtn.textContent = "✅ Confirm Location & Continue on WhatsApp";
         } else {
           verdictCard.classList.add("ineligible");
-          verdictTitle.textContent = "❌ NOT ELIGIBLE — OUTSIDE 40 KM RADIUS";
+          verdictTitle.textContent = "❌ NOT ELIGIBLE — OUTSIDE 10 KM RADIUS";
           verdictBadge.textContent = `${data.distanceKm} km (> ${data.maxRadiusKm} km)`;
           verdictMeta.innerHTML = `
             📍 <strong>Detected Location:</strong> ${data.locality} (<strong>${data.distanceKm} km</strong> from Chandivali Kitchen)<br/>
-            🚫 <strong>Delivery Unavailable:</strong> Exceeds our 40 km delivery limit by <strong>${data.exceededByKm} km</strong>. Please move the pin inside the green 40 km boundary.
+            🚫 <strong>Delivery Unavailable:</strong> Exceeds our 10 km delivery limit by <strong>${data.exceededByKm} km</strong>. Please move the pin inside the green 10 km boundary.
           `;
           confirmBtn.disabled = true;
-          confirmBtn.textContent = `🚫 Outside 40 km Radius (${data.distanceKm} km) — Not Eligible`;
+          confirmBtn.textContent = `🚫 Outside 10 km Radius (${data.distanceKm} km) — Not Eligible`;
         }
       } catch (err) {
         console.error("Eligibility check error:", err);
@@ -634,7 +634,7 @@
 
     async function confirmLocationForWhatsAppOrder() {
       if (!currentLocationState.eligible) {
-        alert("❌ Sorry! Your selected location is outside our 40 km delivery radius.");
+        alert("❌ Sorry! Your selected location is outside our 10 km delivery radius.");
         return;
       }
 

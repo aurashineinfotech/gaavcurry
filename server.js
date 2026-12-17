@@ -939,7 +939,7 @@ app.post("/api/public/web-order", async (req, res) => {
     if (!resolvedLoc.eligible) {
       return res.status(400).json({
         ok: false,
-        error: `❌ Outside 40 km Delivery Radius (${resolvedLoc.locality} • ${resolvedLoc.distanceKm} km from Chandivali Kitchen).`
+        error: `❌ Outside ${Number(db.config?.deliveryRadiusKm) || MAX_DELIVERY_RADIUS_KM} km Delivery Radius (${resolvedLoc.locality} • ${resolvedLoc.distanceKm} km from Chandivali Kitchen).`
       });
     }
   }
@@ -2239,13 +2239,13 @@ app.post("/api/orders", async (req, res) => {
     if (isDineInPos) pricing.packingCharge = 0;
     pricing.total = Math.max(0, Math.round((pricing.subtotal - (pricing.couponDiscount || 0) + (pricing.packingCharge || 0) + (pricing.gstAmount || 0)) * 100) / 100);
   } else if (!pricing.deliveryEligible) {
-    const dist = pricing.resolvedLoc?.distanceKm || ">40";
+    const dist = pricing.resolvedLoc?.distanceKm || ">10";
     const locName = pricing.resolvedLoc?.locality || "Selected Location";
     return res.status(400).json({
       ok: false,
       eligible: false,
       distanceKm: dist,
-      error: `❌ Delivery Not Eligible: ${locName} (${dist} km) is outside our 40 km delivery radius from Chandivali Kitchen.`
+      error: `❌ Delivery Not Eligible: ${locName} (${dist} km) is outside our ${Number(db.config?.deliveryRadiusKm) || MAX_DELIVERY_RADIUS_KM} km delivery radius from Chandivali Kitchen.`
     });
   }
 
@@ -2309,7 +2309,7 @@ app.post("/api/orders", async (req, res) => {
   const sendUpiLinkMode = paymentModeChoice === "SEND_UPI_LINK";
   const directPayUrl = getDirectUpiPayUrl(orderId);
   const rzpLink =
-    sendUpiLinkMode
+    sendUpiLinkMode || (paymentMethod !== "COD" && isCashfreeConfigured())
       ? { linkId: null, shortUrl: directPayUrl }
       : paymentMethod === "COD"
         ? { linkId: null, shortUrl: null }
@@ -2958,7 +2958,7 @@ app.get("/api/analytics", requireAdmin, (req, res) => {
   });
 });
 
-const { buildGstReportWorkbook } = require("./services/excelExportService");
+const { buildGstReportWorkbook, buildMoneyReportWorkbook, buildItemReportWorkbook } = require("./services/excelExportService");
 
 function formatIstTimeOnly(isoStr) {
   try {
@@ -3076,58 +3076,24 @@ app.get("/api/reports/money", requireAdmin, (req, res) => {
   res.json({ ok: true, ...report });
 });
 
-app.get("/api/reports/money/export", requireAdmin, (req, res) => {
-  const timeframe = String(req.query.timeframe || "today").trim();
-  const from = String(req.query.from || "").trim();
-  const to = String(req.query.to || "").trim();
-  const ds = buildAnalyticsDataset({ timeframe, from, to });
-  const report = buildMoneyReport({ db, ds, toIstDateKey });
-  const s = report.summary;
+app.get("/api/reports/money/export", requireAdmin, async (req, res) => {
+  try {
+    const timeframe = String(req.query.timeframe || "today").trim();
+    const from = String(req.query.from || "").trim();
+    const to = String(req.query.to || "").trim();
+    const ds = buildAnalyticsDataset({ timeframe, from, to });
+    const report = buildMoneyReport({ db, ds, toIstDateKey });
+    const generatedIst = `${toIstDateKey(new Date().toISOString())} ${formatIstTimeOnly(new Date().toISOString())} IST`;
 
-  const summarySheet = [
-    { Metric: "Period", Value: report.timeframe },
-    { Metric: "Total Orders (All)", Value: s.totalOrders },
-    { Metric: "Valid Orders (Non-Cancelled)", Value: s.validOrdersCount },
-    { Metric: "Cancelled / Rejected Orders", Value: s.cancelledOrdersCount },
-    { Metric: "Cancelled Orders Value (INR)", Value: s.cancelledValue },
-    { Metric: "Gross Sales (INR)", Value: s.grossSales },
-    { Metric: "Paid Revenue Received (INR)", Value: s.paidRevenue },
-    { Metric: "Pending / Unpaid Revenue (INR)", Value: s.pendingRevenue },
-    { Metric: "Items Subtotal (INR)", Value: s.itemsSubtotal },
-    { Metric: "Discounts Given (INR)", Value: s.discountsGiven },
-    { Metric: "Packing Charges Collected (INR)", Value: s.packingCollected },
-    { Metric: "Delivery Charges Collected (INR)", Value: s.deliveryCollected },
-    { Metric: "Borzo Delivery Cost (INR)", Value: s.borzoCost },
-    { Metric: "Net Delivery Margin (INR)", Value: s.deliveryNet },
-    { Metric: "GST Collected (INR)", Value: s.gstCollected },
-    { Metric: "Estimated Raw Ingredient Cost (INR)", Value: s.estimatedIngredientCost },
-    { Metric: "Estimated Kitchen Gross Profit (INR)", Value: s.estimatedGrossProfit },
-    { Metric: "Average Order Value (INR)", Value: s.aov }
-  ];
-
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summarySheet), "Money_Summary");
-  XLSX.utils.book_append_sheet(
-    wb,
-    XLSX.utils.json_to_sheet(report.paymentBreakdown.length ? report.paymentBreakdown : [{ Note: "No orders" }]),
-    "Payment_Breakdown"
-  );
-  XLSX.utils.book_append_sheet(
-    wb,
-    XLSX.utils.json_to_sheet(report.dailyTrend.length ? report.dailyTrend : [{ Note: "No daily data" }]),
-    "Daily_Trend"
-  );
-  XLSX.utils.book_append_sheet(
-    wb,
-    XLSX.utils.json_to_sheet(report.orderLedger.length ? report.orderLedger : [{ Note: "No orders" }]),
-    "Order_Money_Ledger"
-  );
-
-  const buf = XLSX.write(wb, { type: "buffer", bookType: "xlsx" });
-  const fileName = `GaavCurry-Money-Report-${report.timeframe}.xlsx`;
-  res.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
-  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-  res.send(buf);
+    const buf = await buildMoneyReportWorkbook({ report, ds, generatedIst });
+    const fileName = `GaavCurry-Money-Report-${report.timeframe}.xlsx`;
+    res.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.send(Buffer.from(buf));
+  } catch (err) {
+    console.error("Money Excel export error:", err);
+    res.status(500).json({ ok: false, error: "Could not generate Money Excel: " + err.message });
+  }
 });
 
 app.get("/api/reports/items", requireAdmin, (req, res) => {
@@ -3140,69 +3106,25 @@ app.get("/api/reports/items", requireAdmin, (req, res) => {
   res.json({ ok: true, ...report });
 });
 
-app.get("/api/reports/items/export", requireAdmin, (req, res) => {
-  const timeframe = String(req.query.timeframe || "today").trim();
-  const from = String(req.query.from || "").trim();
-  const to = String(req.query.to || "").trim();
-  const ds = buildAnalyticsDataset({ timeframe, from, to });
-  const { periodStartIso, periodEndIso } = getReportPeriodIsoBounds(timeframe, from, to);
-  const report = buildFullItemReport({ db, ds, periodStartIso, periodEndIso });
-  const s = report.summary;
+app.get("/api/reports/items/export", requireAdmin, async (req, res) => {
+  try {
+    const timeframe = String(req.query.timeframe || "today").trim();
+    const from = String(req.query.from || "").trim();
+    const to = String(req.query.to || "").trim();
+    const ds = buildAnalyticsDataset({ timeframe, from, to });
+    const { periodStartIso, periodEndIso } = getReportPeriodIsoBounds(timeframe, from, to);
+    const report = buildFullItemReport({ db, ds, periodStartIso, periodEndIso });
+    const generatedIst = `${toIstDateKey(new Date().toISOString())} ${formatIstTimeOnly(new Date().toISOString())} IST`;
 
-  const summarySheet = [
-    { Metric: "Period", Value: report.timeframe },
-    { Metric: "Total Menu Dishes", Value: s.totalDishesCount },
-    { Metric: "Dishes With Sales", Value: s.dishesSoldCount },
-    { Metric: "Total Plates Sold", Value: s.totalPlatesSold },
-    { Metric: "Total Dish Revenue (INR)", Value: s.totalDishRevenue },
-    { Metric: "Total Raw Ingredient Cost (INR)", Value: s.totalDishIngredientCost },
-    { Metric: "Total Dish Gross Profit (INR)", Value: s.totalDishGrossProfit },
-    { Metric: "Top Selling Dish", Value: s.topSellingDish },
-    { Metric: "Current Kitchen Stock Valuation (INR)", Value: s.totalStockValuationInr },
-    { Metric: "Raw Material Consumed Cost in Period (INR)", Value: s.totalConsumedCostInr }
-  ];
-
-  const dishSheet = report.dishes.map((d) => ({
-    Dish_ID: d.dishId,
-    Dish_Name: d.dishName,
-    Category: d.category,
-    Unit_Price_INR: d.price,
-    Plates_Sold: d.platesSold,
-    Cancelled_Plates: d.cancelledPlates,
-    Gross_Revenue_INR: d.grossRevenue,
-    Recipe_Cost_Per_Plate_INR: d.recipeCostPerPlate,
-    Total_Ingredient_Cost_INR: d.totalIngredientCost,
-    Estimated_Gross_Profit_INR: d.grossProfit,
-    Margin_Pct: d.marginPct,
-    Raw_Ingredients_Used: d.ingredientsUsedSummary
-  }));
-
-  const ingSheet = report.ingredients.map((i) => ({
-    Ingredient_ID: i.id,
-    Ingredient_Name: i.name,
-    Category: i.category,
-    Unit: i.unit,
-    Current_Stock: i.currentStock,
-    Low_Stock_Threshold: i.lowStockThreshold,
-    Cost_Per_Unit_INR: i.costPerUnit,
-    Stock_Valuation_INR: i.stockValueInr,
-    Consumed_In_Orders: i.consumedInPeriod,
-    Consumed_Cost_INR: i.consumedCostInr,
-    Wastage_In_Period: i.wastageInPeriod,
-    Restocked_In_Period: i.restockedInPeriod,
-    Status: i.status
-  }));
-
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summarySheet), "Item_Report_Summary");
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dishSheet), "Dish_Sales_And_Margins");
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(ingSheet), "Raw_Material_Stock");
-
-  const buf = XLSX.write(wb, { type: "buffer", bookType: "xlsx" });
-  const fileName = `GaavCurry-Full-Item-Report-${report.timeframe}.xlsx`;
-  res.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
-  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-  res.send(buf);
+    const buf = await buildItemReportWorkbook({ report, generatedIst });
+    const fileName = `GaavCurry-Full-Item-Report-${report.timeframe}.xlsx`;
+    res.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.send(Buffer.from(buf));
+  } catch (err) {
+    console.error("Item Excel export error:", err);
+    res.status(500).json({ ok: false, error: "Could not generate Item Excel: " + err.message });
+  }
 });
 
 // ================= OWNER DASHBOARD: STORE CONTROLS (PAUSE / RESUME / TOGGLE) =================

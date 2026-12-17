@@ -314,7 +314,7 @@
           <div class="sidebar-nav-list">
             <button class="sidebar-nav-item tab-btn" data-tab="zones" onclick="switchTab('zones')">
               <span class="nav-icon">📍</span>
-              <span class="nav-text">Delivery Zones (40km)</span>
+              <span class="nav-text">Delivery Zones (10km)</span>
             </button>
             <button class="sidebar-nav-item tab-btn" data-tab="coupons" onclick="switchTab('coupons')">
               <span class="nav-icon">🏷️</span>
@@ -373,7 +373,7 @@
             </div>
             <div class="pulse-stat-item">
               <span class="pulse-stat-label">BORZO FLEET</span>
-              <strong class="pulse-stat-value text-green">40km OK</strong>
+              <strong class="pulse-stat-value text-green">10km OK</strong>
             </div>
             <div class="pulse-stat-item">
               <span class="pulse-stat-label">WHATSAPP BOT</span>
@@ -388,16 +388,16 @@
         <div class="sidebar-footer-card">
           <div class="footer-card-row">
             <span class="status-dot-pulse">🟢</span>
-            <span class="footer-card-status">Mumbai 40km Borzo Active</span>
+            <span class="footer-card-status">Mumbai 10km Borzo Active</span>
           </div>
           <div class="footer-card-sub" id="sidebarWhatsappFooterStatus">WhatsApp API is not set up</div>
         </div>
       </div>
 
       <!-- Collapsed Mini Pulse Indicator -->
-      <div class="sidebar-collapsed-pulse" title="Mumbai 40km Borzo Fleet & WhatsApp Bot Live">
+      <div class="sidebar-collapsed-pulse" title="Mumbai 10km Borzo Fleet & WhatsApp Bot Live">
         <span class="pulse-indicator online"></span>
-        <span class="collapsed-pulse-text">40KM</span>
+        <span class="collapsed-pulse-text">10KM</span>
       </div>
     </aside>
 
@@ -503,7 +503,7 @@
 
       <div class="analytics-card">
         <div class="card-head">
-          <h3>📍 Delivery Logistics Distribution (40 km Mumbai MMR)</h3>
+          <h3>📍 Delivery Logistics Distribution (10 km Local Mumbai)</h3>
           <span class="card-sub">Real-time dispatch across Powai Hub, Western Suburbs, Central &amp; Navi Mumbai via Borzo</span>
         </div>
         <div class="area-dist-list" id="areaDistList"></div>
@@ -528,18 +528,18 @@
         </div>
       </div>
 
-      <!-- Card 2: 40km Logistics Pulse, Courier SLAs & Fleet Health -->
+      <!-- Card 2: 10km Logistics Pulse, Courier SLAs & Fleet Health -->
       <div class="analytics-card" style="display:flex; flex-direction:column;">
         <div class="card-head">
           <h3>⚡ Fleet Logistics, Automation &amp; Courier SLAs</h3>
-          <span class="card-sub">Real-time Borzo 40km Mumbai MMR logistics and WhatsApp engine telemetry</span>
+          <span class="card-sub">Real-time Borzo 10km Local Mumbai logistics and WhatsApp engine telemetry</span>
         </div>
         <div class="fleet-telemetry-grid">
           <div class="telemetry-item">
             <div class="telemetry-icon-box" style="background:#e0f2fe; color:#0284c7;">🛵</div>
             <div class="telemetry-info">
               <strong>Borzo Hyperlocal Fleet</strong>
-              <span>Chandivali Powai Hub • 40km radius active</span>
+              <span>Chandivali Powai Hub • 10km radius active</span>
             </div>
             <span class="telemetry-status-pill online">Connected</span>
           </div>
@@ -632,7 +632,7 @@
       </div>
       <div class="section-kpi-chip">
         <span class="kpi-chip-label">FLEET COVERAGE</span>
-        <strong class="kpi-chip-val text-blue">40 km Radius</strong>
+        <strong class="kpi-chip-val text-blue">10 km Radius</strong>
         <span class="kpi-chip-sub">Mumbai Hyperlocal Dispatch</span>
       </div>
     </div>
@@ -894,7 +894,7 @@
       <div class="section-kpi-chip">
         <span class="kpi-chip-label">DELIVERY REACH</span>
         <strong class="kpi-chip-val text-blue" id="custKpiAreas">Mumbai MMR</strong>
-        <span class="kpi-chip-sub">Powai, Thane &amp; 40km Borzo</span>
+        <span class="kpi-chip-sub">Powai, Thane &amp; 10km Borzo</span>
       </div>
     </div>
 
@@ -906,7 +906,7 @@
           <button class="filter-pill" data-cust-filter="VIP" onclick="setCustomerSegment('VIP')">⭐ VIPs (<span id="custCountVip">0</span>)</button>
           <button class="filter-pill" data-cust-filter="REPEAT" onclick="setCustomerSegment('REPEAT')">🔁 Frequent 2+ (<span id="custCountRepeat">0</span>)</button>
           <button class="filter-pill" data-cust-filter="POWAI" onclick="setCustomerSegment('POWAI')">📍 Powai / Chandivali</button>
-          <button class="filter-pill" data-cust-filter="EXTENDED" onclick="setCustomerSegment('EXTENDED')">🛵 40km Borzo Fleet</button>
+          <button class="filter-pill" data-cust-filter="EXTENDED" onclick="setCustomerSegment('EXTENDED')">🛵 10km Borzo Fleet</button>
         </div>
         <div class="table-search-inline">
           <input type="text" id="custSearchInput" placeholder="🔍 Search by name, phone, or address..." oninput="filterCustomersTable(this.value)" />
@@ -936,16 +936,16 @@
     <div class="menu-control-header">
       <div>
         <h2 class="view-title">📍 Delivery Zones, Slabs &amp; Logistics (CRUD)</h2>
-        <span class="view-subtitle">Configure 40 km Mumbai MMR delivery fees, Borzo dispatch &amp; packing charges</span>
+        <span class="view-subtitle">Configure 10 km Local Mumbai delivery fees, Borzo dispatch &amp; packing charges</span>
       </div>
       <button class="btn-action-primary admin-only-el" onclick="openCreateZoneModal()">+ Add Delivery Area</button>
     </div>
 
     <!-- Logistics KPI Summary Chips -->
     <div class="section-kpi-bar kpi-bar-5">
-      <div class="section-kpi-chip clickable" onclick="focusZoneEditTarget('deliverySlabsCard', null)" title="Click to view & edit 40km delivery coverage slabs">
+      <div class="section-kpi-chip clickable" onclick="focusZoneEditTarget('deliverySlabsCard', null)" title="Click to view & edit 10km delivery coverage slabs">
         <span class="kpi-chip-label">FLEET COVERAGE</span>
-        <strong class="kpi-chip-val text-blue">40 km Radius</strong>
+        <strong class="kpi-chip-val text-blue">10 km Radius</strong>
         <span class="kpi-chip-sub">Mumbai, Thane &amp; Navi Mumbai</span>
       </div>
       <div class="section-kpi-chip clickable" onclick="focusZoneEditTarget('deliverySlabsCard', null)" title="Click to edit configured delivery areas">
@@ -972,7 +972,7 @@
 
     <!-- Two-Column Balanced Layout: Table + Map (Left) + Billing & Payment Policy (Right) -->
     <div class="two-col-dashboard-grid">
-      <!-- Left Column: Delivery Zones Table + Interactive 40km Map -->
+      <!-- Left Column: Delivery Zones Table + Interactive 10km Map -->
       <div style="display:flex; flex-direction:column; gap:16px;">
         <div id="deliverySlabsCard" class="menu-table-card">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
@@ -995,14 +995,14 @@
           </div>
         </div>
 
-        <!-- Interactive 40 km Map Location Pin & Geofence Eligibility Checker -->
+        <!-- Interactive 10 km Map Location Pin & Geofence Eligibility Checker -->
         <div class="menu-table-card" style="padding:18px; border:2px solid #0ea5e9; background:linear-gradient(180deg,#f0f9ff 0%,#ffffff 100%);">
           <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
             <div>
-              <h4 style="font-size:0.96rem; font-weight:800; color:#0f172a; margin:0;">🗺️ Interactive 40 km Map Location &amp; Eligibility Checker</h4>
-              <span style="font-size:0.74rem; color:#475569;">Click/drag pin on map, paste Google Maps link, or enter address/pincode — eligible only within 40 km!</span>
+              <h4 style="font-size:0.96rem; font-weight:800; color:#0f172a; margin:0;">🗺️ Interactive 10 km Map Location &amp; Eligibility Checker</h4>
+              <span style="font-size:0.74rem; color:#475569;">Click/drag pin on map, paste Google Maps link, or enter address/pincode — eligible only within 10 km!</span>
             </div>
-            <span style="font-size:0.7rem; background:#0284c7; color:#ffffff; padding:3px 9px; border-radius:999px; font-weight:700;">40 km Geofence</span>
+            <span style="font-size:0.7rem; background:#0284c7; color:#ffffff; padding:3px 9px; border-radius:999px; font-weight:700;">10 km Geofence</span>
           </div>
 
           <!-- Input Row: Google Maps Link / Coordinates / Address + Buttons -->
@@ -1020,7 +1020,7 @@
               style="background:#0284c7; color:#ffffff; padding:8px 12px; border-radius:6px; font-weight:700; border:none; cursor:pointer;"
               onclick="testBorzoFareEstimate()"
             >
-              🔍 Check 40km Eligibility
+              🔍 Check 10km Eligibility
             </button>
             <button
               type="button"
@@ -1033,7 +1033,7 @@
             </button>
           </div>
 
-          <!-- Quick Test Presets (Inside 40km vs Outside 40km) -->
+          <!-- Quick Test Presets (Inside 10km vs Outside 10km) -->
           <div style="display:flex; gap:5px; flex-wrap:wrap; margin-bottom:10px; align-items:center;">
             <span style="font-size:0.7rem; font-weight:700; color:#64748b;">Test Pins:</span>
             <button type="button" onclick="quickTestMapLocation('Powai Hiranandani 400076', 19.1176, 72.9060)" style="font-size:0.7rem; padding:2px 8px; border-radius:999px; border:1px solid #86efac; background:#dcfce7; color:#166534; cursor:pointer; font-weight:700;">🟢 Powai (2.5 km)</button>
@@ -1045,18 +1045,18 @@
             <button type="button" onclick="quickTestMapLocation('Pune Shivajinagar 411005', 18.5204, 73.8567)" style="font-size:0.7rem; padding:2px 8px; border-radius:999px; border:1px solid #fca5a5; background:#fee2e2; color:#991b1b; cursor:pointer; font-weight:700;">🔴 Pune (148 km)</button>
           </div>
 
-          <!-- Interactive Leaflet Map with 40 km Circle & Draggable Pin -->
+          <!-- Interactive Leaflet Map with 10 km Circle & Draggable Pin -->
           <div style="position:relative; border:1px solid #cbd5e1; border-radius:10px; overflow:hidden; margin-bottom:10px;">
             <div id="deliveryGeofenceMap" style="width:100%; height:260px; background:#e2e8f0;"></div>
             <div style="background:#0f172a; color:#f8fafc; font-size:0.72rem; padding:5px 10px; display:flex; justify-content:space-between; align-items:center;">
-              <span>👆 <strong>Click anywhere on the map</strong> or drag the pin to check 40 km eligibility</span>
+              <span>👆 <strong>Click anywhere on the map</strong> or drag the pin to check 10 km eligibility</span>
               <span id="mapLiveCoordBadge" style="color:#38bdf8; font-family:monospace;">19.1116, 72.8963</span>
             </div>
           </div>
 
           <!-- Eligibility Result Card -->
           <div id="borzoEstimateResult" style="display:block; font-size:0.82rem; background:#f0fdf4; border:1px solid #86efac; border-radius:8px; padding:12px; color:#065f46;">
-            <strong>🟢 Ready:</strong> Click any point on the map or enter a Google Maps link / location above to check if it falls within our <strong>40 km delivery radius</strong>.
+            <strong>🟢 Ready:</strong> Click any point on the map or enter a Google Maps link / location above to check if it falls within our <strong>10 km delivery radius</strong>.
           </div>
         </div>
       </div>
@@ -2355,14 +2355,14 @@
           </div>
           <div class="form-group">
             <label>Mobile Number (10 digits)</label>
-            <input type="text" id="newOrderCustPhone" required placeholder="e.g. 9820098200" />
+            <input type="text" id="newOrderCustPhone" required placeholder="e.g. 9833628782" />
           </div>
         </div>
         <div class="form-group">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-            <label style="margin:0;">Delivery Address / Google Maps Link (Max 40 km Radius)</label>
+            <label style="margin:0;">Delivery Address / Google Maps Link (Max 10 km Radius)</label>
             <div style="display:flex; gap:6px;">
-              <button type="button" onclick="toggleOrderModalMapPicker()" style="font-size:0.72rem; background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc; border-radius:6px; padding:3px 8px; font-weight:700; cursor:pointer;">🗺️ Pick on 40km Map</button>
+              <button type="button" onclick="toggleOrderModalMapPicker()" style="font-size:0.72rem; background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc; border-radius:6px; padding:3px 8px; font-weight:700; cursor:pointer;">🗺️ Pick on 10km Map</button>
               <button type="button" onclick="useLiveGpsFor40kmMap('order')" style="font-size:0.72rem; background:#dcfce7; color:#15803d; border:1px solid #86efac; border-radius:6px; padding:3px 8px; font-weight:700; cursor:pointer;">📍 Live GPS</button>
             </div>
           </div>
@@ -2375,7 +2375,7 @@
               oninput="scheduleOrderModalLocationCheck()"
               style="flex:1;"
             />
-            <button type="button" onclick="checkOrderModalLocationEligibility()" style="background:#0284c7; color:#fff; border:none; border-radius:6px; padding:0 12px; font-size:0.78rem; font-weight:700; cursor:pointer; white-space:nowrap;">Check 40km</button>
+            <button type="button" onclick="checkOrderModalLocationEligibility()" style="background:#0284c7; color:#fff; border:none; border-radius:6px; padding:0 12px; font-size:0.78rem; font-weight:700; cursor:pointer; white-space:nowrap;">Check 10km</button>
           </div>
           <input type="hidden" id="newOrderCustLat" value="" />
           <input type="hidden" id="newOrderCustLng" value="" />
@@ -2384,14 +2384,14 @@
           <div id="orderModalMapWrap" class="hidden" style="margin-top:8px; border:1px solid #94a3b8; border-radius:8px; overflow:hidden;">
             <div id="orderModalGeofenceMap" style="width:100%; height:210px; background:#e2e8f0;"></div>
             <div style="background:#0f172a; color:#f8fafc; font-size:0.72rem; padding:4px 10px; display:flex; justify-content:space-between;">
-              <span>👆 Click on map to drop customer delivery pin (Green circle = 40 km eligible zone)</span>
+              <span>👆 Click on map to drop customer delivery pin (Green circle = 10 km eligible zone)</span>
               <span id="orderModalCoordLabel" style="color:#38bdf8; font-family:monospace;">19.1116, 72.8963</span>
             </div>
           </div>
 
-          <!-- Live 40 km Eligibility Verdict Banner -->
+          <!-- Live 10 km Eligibility Verdict Banner -->
           <div id="newOrderEligibilityBanner" style="margin-top:6px; font-size:0.78rem; padding:8px 10px; border-radius:6px; background:#f0fdf4; border:1px solid #86efac; color:#166534; font-weight:600;">
-            🟢 Enter address, paste a Google Maps link, or pick a pin on the map to verify 40 km delivery eligibility.
+            🟢 Enter address, paste a Google Maps link, or pick a pin on the map to verify 10 km delivery eligibility.
           </div>
         </div>
         <div class="form-row-2">
@@ -2853,7 +2853,7 @@
       <form onsubmit="handleNewChatSubmit(event)" class="modal-body">
         <div class="form-group">
           <label>Customer Mobile Number (10 digits)</label>
-          <input type="text" id="newChatPhone" placeholder="e.g. 9820098200" required />
+          <input type="text" id="newChatPhone" placeholder="e.g. 9833628782" required />
         </div>
         <div class="form-group">
           <label>Customer Name</label>
@@ -3117,7 +3117,7 @@
         </div>
         <div id="bcCustomPhonesWrap" class="form-group hidden">
           <label>Comma-Separated Mobile Numbers</label>
-          <textarea id="bcCustomPhones" rows="2" placeholder="9820098200, 9833628782"></textarea>
+          <textarea id="bcCustomPhones" rows="2" placeholder="9833628782, 919833628782"></textarea>
         </div>
         <div class="form-group">
           <label>Body Variables ({{1}}, {{2}} — Optional, comma-separated; use {{name}} for customer name)</label>
