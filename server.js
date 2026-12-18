@@ -208,6 +208,10 @@ function syncPaymentConfigToEnv() {
       if (val) process.env[envKey] = val;
     }
   }
+  if (!cfg.deliveryRadiusKm || Number(cfg.deliveryRadiusKm) > 10) {
+    cfg.deliveryRadiusKm = 10;
+    saveDb(db);
+  }
   if (!cfg.gstNumber || cfg.gstNumber === "27AABCG4821M1Z5") {
     cfg.gstNumber = "27ABBFP6763D1Z6";
     saveDb(db);
@@ -1194,23 +1198,30 @@ app.post("/api/public/web-order", async (req, res) => {
       longitude: null
     };
   } else {
+    const cleanAddr = String(address || "").trim();
+    if (cleanAddr.length < 10 || /^(dine-?in|takeaway|na|n\/a|none|test|mumbai|india)$/i.test(cleanAddr)) {
+      return res.status(400).json({
+        ok: false,
+        error: "❌ Please enter a complete, valid delivery address (Flat/Building, Road & Area) before placing a Delivery order."
+      });
+    }
     const locInput =
       lat !== undefined && lng !== undefined && !isNaN(Number(lat)) && !isNaN(Number(lng))
-        ? { latitude: Number(lat), longitude: Number(lng), address: address.trim() }
-        : address.trim();
+        ? { latitude: Number(lat), longitude: Number(lng), address: cleanAddr }
+        : cleanAddr;
 
     const prelimOrder = calculateCartPricing({ items, thaliSharing: thaliSharing || null, couponCode: couponCode || null, customerPhone: cleanPhone });
     resolvedLoc = await resolveMumbaiLocationAsync(locInput, prelimOrder.subtotal || 400, {
-      maxDeliveryRadiusKm: Number(db.config?.deliveryRadiusKm) || MAX_DELIVERY_RADIUS_KM,
+      maxDeliveryRadiusKm: Math.min(10, Number(db.config?.deliveryRadiusKm) || MAX_DELIVERY_RADIUS_KM),
       freeDeliveryEnabled: db.config?.freeDeliveryEnabled !== false,
       freeDeliveryThreshold: db.config?.freeDeliveryThreshold ?? 499,
       freeDeliveryMaxKm: db.config?.freeDeliveryMaxKm ?? 6
     });
 
-    if (!resolvedLoc.eligible) {
+    if (!resolvedLoc.eligible || Number(resolvedLoc.distanceKm || 0) > 10) {
       return res.status(400).json({
         ok: false,
-        error: `❌ Outside ${Number(db.config?.deliveryRadiusKm) || MAX_DELIVERY_RADIUS_KM} km Delivery Radius (${resolvedLoc.locality} • ${resolvedLoc.distanceKm} km from Chandivali Kitchen).`
+        error: `❌ Sorry, we are not delivering outside 10 km from Chandivali Kitchen (${resolvedLoc.locality} is ${resolvedLoc.distanceKm} km away). Please switch to Takeaway!`
       });
     }
     resolvedLoc = await applyLiveDeliveryQuoteToLocation(resolvedLoc, { address: address.trim(), lat, lng, subtotal: prelimOrder.subtotal || 0 });
@@ -2541,7 +2552,7 @@ app.post("/api/location/check-eligibility", async (req, res) => {
     googleMapsUrl: `https://www.google.com/maps?q=${resolved.latitude || KITCHEN_COORDS.lat},${resolved.longitude || KITCHEN_COORDS.lng}`,
     message: eligible
       ? `✅ Eligible for Delivery! (${distanceKm} km from Chandivali Kitchen — within ${maxRadiusKm} km limit)`
-      : `❌ Not Eligible for Delivery! (${distanceKm} km from Chandivali Kitchen — exceeds ${maxRadiusKm} km limit by ${diffKm} km)`
+      : `❌ Not delivering outside ${maxRadiusKm} km! (${distanceKm} km from Chandivali Kitchen — ${diffKm} km outside limit. Switch to Takeaway!)`
   });
 });
 

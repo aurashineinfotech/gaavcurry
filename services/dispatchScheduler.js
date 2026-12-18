@@ -399,9 +399,26 @@ function scheduleOrderAfterPayment(order, now = new Date()) {
 /**
  * Executes actual Borzo courier booking for an order (called by Scheduler Tick or Owner "Book Now" button)
  */
+function validateOrderForRiderBooking(order) {
+  if (!order || !order.orderId) return "Order not found.";
+  if (order.orderType === "DINE_IN" || order.orderType === "TAKEAWAY") {
+    return `Rider booking is only allowed for Delivery orders (this is ${order.orderType}).`;
+  }
+  const addr = String(order.customer?.address || "").trim();
+  if (!addr || addr.length < 10 || /^(dine-?in|takeaway|na|n\/a|none|test|mumbai|india)$/i.test(addr)) {
+    return "Valid delivery address (min 10 chars) is required before booking a rider.";
+  }
+  const dist = Number(order.customer?.distanceKm || 0);
+  const maxKm = Math.min(10, Number(db?.config?.deliveryRadiusKm) || 10);
+  if (dist > maxKm) {
+    return `Not delivering outside ${maxKm} km (${dist} km from Chandivali Kitchen). Cannot book rider.`;
+  }
+  return null;
+}
+
 async function executeBorzoBookingForOrder(order, triggerSource = "AUTO_SCHEDULER") {
   if (!order || !order.orderId) return null;
-  if (order.orderType === "DINE_IN" || order.orderType === "TAKEAWAY") return null;
+  if (validateOrderForRiderBooking(order)) return null;
   if (_bookingInFlightOrderIds.has(order.orderId)) return null;
 
   _bookingInFlightOrderIds.add(order.orderId);
@@ -925,8 +942,9 @@ async function triggerImmediateBorzoBooking(orderId) {
   if (!order) {
     return { ok: false, error: "Order not found." };
   }
-  if (order.orderType === "DINE_IN" || order.orderType === "TAKEAWAY") {
-    return { ok: false, error: `Rider booking is only allowed for Delivery orders (this is ${order.orderType}).` };
+  const guardErr = validateOrderForRiderBooking(order);
+  if (guardErr) {
+    return { ok: false, error: guardErr };
   }
   if (order.status === "Cancelled" || order.status === "Rejected") {
     return { ok: false, error: "Cannot book Borzo for a cancelled/rejected order." };
