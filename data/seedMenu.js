@@ -14,7 +14,7 @@ const RESTAURANT_CONFIG = {
   ownerPin: "4821",
   staffPin: "1234",
   staffLoginEnabled: true,
-  merchantUpiId: "gaavcurry01@okhdfcbank",
+  merchantUpiId: "paytmqr6vnxny@ptys",
   bankDetails: {
     accountName: "Parampara Foods",
     accountNumber: "59209833628782",

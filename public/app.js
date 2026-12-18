@@ -3026,7 +3026,7 @@ async function loadDeliveryZones() {
       if (gstNumInput) gstNumInput.value = gstNumber;
 
       const upiIdInput = document.getElementById("cfgMerchantUpiId");
-      if (upiIdInput) upiIdInput.value = data.merchantUpiId || state.config?.merchantUpiId || "gaavcurry01@okhdfcbank";
+      if (upiIdInput) upiIdInput.value = data.merchantUpiId || state.config?.merchantUpiId || "paytmqr6vnxny@ptys";
       const upiPayeeInput = document.getElementById("cfgMerchantPayeeName");
       if (upiPayeeInput) upiPayeeInput.value = data.merchantPayeeName || state.config?.merchantPayeeName || "Gaav Curry Chandivali";
       const payModeSelect = document.getElementById("cfgPaymentMode");

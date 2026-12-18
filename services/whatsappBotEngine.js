@@ -536,7 +536,7 @@ async function createOrderFromWhatsAppSession(session, paymentMethod = "UPI") {
         razorpayPaymentId: null,
         razorpayLinkId: null,
         shortUrl: getDirectUpiPayUrl(orderId),
-        upiId: db.config?.merchantUpiId || process.env.MERCHANT_UPI_ID || "gaavcurry01@okhdfcbank"
+        upiId: db.config?.merchantUpiId || process.env.MERCHANT_UPI_ID || "paytmqr6vnxny@ptys"
       };
     } else {
       initialStatus = "Order Received";
@@ -2375,7 +2375,7 @@ async function _handleIncomingWhatsAppMessageCore({
             text:
               `Complete your *₹${order.total}* payment via GPay / PhonePe / Paytm (0% Extra Fee):\n\n` +
               `👉 *Open UPI App / Scan QR:*\n${order.payment.shortUrl}\n\n` +
-              `🏦 *UPI ID:* ${order.payment.upiId || "gaavcurry01@okhdfcbank"}\n` +
+              `🏦 *UPI ID:* ${order.payment.upiId || "paytmqr6vnxny@ptys"}\n` +
               `📍 *Deliver To:* ${order.customer.address}\n` +
               `${dispatchNote}\n` +
               `🧾 *Invoice:* ${invoiceUrl}\n\n` +
