@@ -591,7 +591,7 @@
               <span>💬</span> WhatsApp CRM
             </button>
             <button class="btn-quick-action" onclick="switchTab('menu')">
-              <span>🐟</span> Daily Fish Rates
+              <span>🍲</span> Dishes &amp; Menu
             </button>
             <button class="btn-quick-action" onclick="switchTab('zones')">
               <span>🛵</span> Delivery Estimator
@@ -775,7 +775,7 @@
     <div class="menu-control-header">
       <div>
         <h2 class="view-title">🍲 Menu, Inventory &amp; Daily Fish Pricing (CRUD)</h2>
-        <span class="view-subtitle">Add new dishes, edit prices, manage stock, and update daily coastal fish rates</span>
+        <span class="view-subtitle">Add new dishes, edit prices, manage stock, and organize Maharashtrian / Punjabi / Chinese menus</span>
       </div>
       <div style="display:flex; gap:10px;">
         <button class="btn-action-primary admin-only-el" onclick="openCreateDishModal()">+ Add New Dish</button>
@@ -799,46 +799,6 @@
         <span class="kpi-chip-label">NON-VEG &amp; SEAFOOD</span>
         <strong class="kpi-chip-val text-amber" id="menuKpiNonVeg">34</strong>
         <span class="kpi-chip-sub">Gavran Chicken, Mutton &amp; Fish</span>
-      </div>
-      <div class="section-kpi-chip">
-        <span class="kpi-chip-label">DAILY FRESH CATCH (APS)</span>
-        <strong class="kpi-chip-val text-blue" id="menuKpiAps">3</strong>
-        <span class="kpi-chip-sub">Surmai, Pomfret &amp; Bangda</span>
-      </div>
-    </div>
-
-    <!-- APS Coastal Fish Daily Price Callout -->
-    <div class="aps-price-card admin-only-el">
-      <div class="aps-card-header">
-        <span class="aps-badge">🐟 APS • AS PER SIZE / DAILY FISH PRICE</span>
-        <h3>Update Daily Coastal Fish Prices (Surmai, Pomfret, Bangda)</h3>
-        <p>Morning catch rates from Sassoon Dock / Crawford Market directly update on WhatsApp Bot and Customer Cart.</p>
-      </div>
-      <div class="aps-inputs-grid">
-        <div class="aps-input-item">
-          <label>Surmai Fish Thali (TH-11)</label>
-          <div class="price-input-row">
-            <span>₹</span>
-            <input type="number" id="priceSurmai" value="420" />
-            <button class="btn-save-price" onclick="updateItemPrice('TH-11', 'priceSurmai')">Save</button>
-          </div>
-        </div>
-        <div class="aps-input-item">
-          <label>Pomfret Fish Thali (TH-12)</label>
-          <div class="price-input-row">
-            <span>₹</span>
-            <input type="number" id="pricePomfret" value="495" />
-            <button class="btn-save-price" onclick="updateItemPrice('TH-12', 'pricePomfret')">Save</button>
-          </div>
-        </div>
-        <div class="aps-input-item">
-          <label>Bangda Fish Thali (TH-10)</label>
-          <div class="price-input-row">
-            <span>₹</span>
-            <input type="number" id="priceBangda" value="275" />
-            <button class="btn-save-price" onclick="updateItemPrice('TH-10', 'priceBangda')">Save</button>
-          </div>
-        </div>
       </div>
     </div>
 

@@ -325,6 +325,10 @@ function classifyDishCuisineAndSubCat(item) {
 }
 
   for (const item of db.menu || []) {
+    if (item.isAPS) {
+      item.isAPS = false;
+      menuPriceUpdated = true;
+    }
     if (item.category === "Tandoori & Starters" || item.category === "Tandoori") {
       item.category = "Starters";
       menuPriceUpdated = true;
