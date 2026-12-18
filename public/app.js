@@ -2317,10 +2317,12 @@ function renderAdminMenuFilterPills() {
   if (!pillsEl) return;
   const inCuisine = state.menuCuisine === "ALL"
     ? state.menu
-    : state.menu.filter((d) => (d.cuisine || "Maharashtrian") === state.menuCuisine);
+    : state.menuCuisine === "Seasonal"
+      ? state.menu.filter((d) => d.isSeasonal || /seasonal/i.test(d.name || ""))
+      : state.menu.filter((d) => (d.cuisine || "Maharashtrian") === state.menuCuisine);
 
   let cats = [];
-  if (state.menuCuisine === "ALL") {
+  if (state.menuCuisine === "ALL" || state.menuCuisine === "Seasonal") {
     cats = ["Thalis", "Starters", "Veg Main", "Non-Veg Main", "Biryani & Rice", "Chinese", "Breads", "Snacks & Fasting", "Beverages & Seasonal"];
   } else {
     const present = new Set(inCuisine.map((d) => d.subCategory || d.category));
@@ -2328,7 +2330,7 @@ function renderAdminMenuFilterPills() {
     present.forEach((s) => { if (!cats.includes(s)) cats.push(s); });
   }
 
-  const field = state.menuCuisine === "ALL" ? "category" : "subCategory";
+  const field = state.menuCuisine === "ALL" || state.menuCuisine === "Seasonal" ? "category" : "subCategory";
   const allBtn = `<button class="filter-pill ${state.menuCategory === "ALL" ? "active" : ""}" data-cat="ALL" onclick="setMenuCategoryFilter('ALL')">All (${inCuisine.length})</button>`;
   const catBtns = cats.map((cat) => {
     const cnt = inCuisine.filter((d) => (d[field] || d.category) === cat).length;
@@ -2371,19 +2373,42 @@ function renderMenuControl() {
   if (cPj) cPj.textContent = state.menu.filter((d) => d.cuisine === "Punjabi").length;
   const cCh = document.getElementById("cuisineCountCh");
   if (cCh) cCh.textContent = state.menu.filter((d) => d.cuisine === "Chinese").length;
+  const seasonalList = state.menu.filter((d) => d.isSeasonal || /seasonal/i.test(d.name || ""));
+  const cSeas = document.getElementById("cuisineCountSeasonal");
+  if (cSeas) cSeas.textContent = seasonalList.length;
+
+  const seasGrid = document.getElementById("seasonalDishesGrid");
+  if (seasGrid) {
+    seasGrid.innerHTML = seasonalList.length === 0
+      ? `<div style="color:#92400e; font-size:0.82rem;">No seasonal dishes found.</div>`
+      : seasonalList.map((d) => `
+        <div style="background:#fff; border:1px solid #fcd34d; border-radius:10px; padding:10px 12px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <div style="min-width:0;">
+            <strong style="font-size:0.84rem; color:#0f172a; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${d.isVeg ? "🟢" : "🔴"} ${escapeHtml(d.name)}</strong>
+            <span style="font-size:0.75rem; font-weight:700; color:${d.inStock ? "#15803d" : "#dc2626"};">₹${Number(d.price || 0)} • ${d.inStock ? "In Stock" : "Sold Out"}</span>
+          </div>
+          <div style="display:flex; gap:5px; flex-shrink:0;">
+            <button type="button" class="btn-tbl-action" onclick="toggleDishStock('${d.id}', ${!d.inStock})">${d.inStock ? "⏸️ Off" : "✅ On"}</button>
+            <button type="button" class="btn-tbl-action" onclick="openEditDishModal('${d.id}')">✏️</button>
+          </div>
+        </div>
+      `).join("");
+  }
 
   renderAdminMenuFilterPills();
 
   let filtered = state.menu;
 
-  // Filter by Cuisine
-  if (state.menuCuisine && state.menuCuisine !== "ALL") {
+  // Filter by Cuisine or Seasonal
+  if (state.menuCuisine === "Seasonal") {
+    filtered = filtered.filter((d) => d.isSeasonal || /seasonal/i.test(d.name || ""));
+  } else if (state.menuCuisine && state.menuCuisine !== "ALL") {
     filtered = filtered.filter((d) => (d.cuisine || "Maharashtrian") === state.menuCuisine);
   }
 
   // Filter by Category / Sub-Category
   if (state.menuCategory && state.menuCategory !== "ALL") {
-    const field = state.menuCuisine === "ALL" ? "category" : "subCategory";
+    const field = state.menuCuisine === "ALL" || state.menuCuisine === "Seasonal" ? "category" : "subCategory";
     filtered = filtered.filter((d) => ((d[field] || d.category) || "").toLowerCase() === state.menuCategory.toLowerCase());
   }
 

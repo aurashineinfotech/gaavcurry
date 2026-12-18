@@ -802,6 +802,16 @@
       </div>
     </div>
 
+    <!-- Seasonal Dishes Quick Control Section -->
+    <div id="seasonalDishesCard" class="aps-price-card admin-only-el" style="background:linear-gradient(135deg,#fffbeb,#fef3c7); border:1.5px solid #fcd34d;">
+      <div class="aps-card-header" style="margin-bottom:10px;">
+        <span class="aps-badge" style="background:#fef3c7; color:#92400e; border:1px solid #f59e0b;">🌸 SEASONAL SPECIALS</span>
+        <h3 style="color:#78350f;">Seasonal Dishes (Festive Thali, Aamras Puri &amp; Aamras)</h3>
+        <p style="color:#92400e;">Season ke hisaab se in dishes ka price ya In-Stock / Sold-Out status yahan se turant control karein.</p>
+      </div>
+      <div id="seasonalDishesGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:10px;"></div>
+    </div>
+
     <!-- Full Menu Inventory Table with Category Filters & Search -->
     <div class="menu-table-card">
       <div class="table-toolbar-row" style="flex-direction:column; align-items:stretch; gap:10px;">
@@ -811,6 +821,7 @@
             <button class="filter-pill" data-cuisine="Maharashtrian" onclick="setMenuCuisineFilter('Maharashtrian')">🌶️ Maharashtrian Menu (<span id="cuisineCountMh">137</span>)</button>
             <button class="filter-pill" data-cuisine="Punjabi" onclick="setMenuCuisineFilter('Punjabi')">🍛 Punjabi Menu (<span id="cuisineCountPj">79</span>)</button>
             <button class="filter-pill" data-cuisine="Chinese" onclick="setMenuCuisineFilter('Chinese')">🥡 Chinese (<span id="cuisineCountCh">48</span>)</button>
+            <button class="filter-pill" data-cuisine="Seasonal" onclick="setMenuCuisineFilter('Seasonal')">🌸 Seasonal (<span id="cuisineCountSeasonal">3</span>)</button>
           </div>
           <div class="table-search-inline">
             <input type="text" id="dishSearchInput" placeholder="🔍 Search dish name, ID, or description..." oninput="filterDishesTable(this.value)" />
@@ -3077,6 +3088,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=20261218sr2"></script>
+  <script src="/app.js?v=20261218sr3"></script>
 </body>
 </html>
