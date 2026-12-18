@@ -453,7 +453,9 @@ async function bookDelivery({ orderId, customer, items = [], otp, totalAmount })
         pickup: {
           name: dCfg.pickupName || process.env.BORZO_PICKUP_NAME,
           phone: dCfg.pickupPhone || process.env.BORZO_PICKUP_PHONE,
-          address: dCfg.pickupAddress || process.env.BORZO_PICKUP_ADDRESS
+          address: dCfg.pickupAddress || process.env.BORZO_PICKUP_ADDRESS,
+          lat: dCfg.pickupLat || process.env.BORZO_PICKUP_LAT,
+          lng: dCfg.pickupLng || process.env.BORZO_PICKUP_LNG
         }
       });
     } catch (err) {
