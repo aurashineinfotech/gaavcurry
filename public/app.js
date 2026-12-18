@@ -179,36 +179,74 @@ function evaluateKitchenBellQueue() {
 window.refreshBorzoWallet = async function (force = false) {
   if (state.authRole === "STAFF") return;
   const textEl = document.getElementById("borzoWalletText");
-  if (force && textEl) textEl.textContent = "Borzo: Syncing...";
+  const ovBalEl = document.getElementById("overviewWalletBalance");
+  if (force && textEl) textEl.textContent = "Wallet: Syncing...";
+  if (force && ovBalEl) ovBalEl.textContent = "Syncing...";
   try {
-    const res = await fetch(`/api/integrations/borzo/wallet${force ? "?refresh=1" : ""}`);
+    const res = await fetch(`/api/integrations/delivery/wallet${force ? "?refresh=1" : ""}`);
     const data = await res.json();
     if (res.ok && data.ok && data.wallet) {
       state.borzoWallet = data.wallet;
       updateBorzoWalletUI(data.wallet);
       if (force) {
+        const label = data.wallet.provider === "SHIPROCKET_QUICK" ? "Shiprocket" : "Borzo";
         const balStr = data.wallet.balance !== null && data.wallet.balance !== undefined ? `₹${data.wallet.balance}` : "Connected";
-        showDashboardToast("🛵 Borzo Wallet Synced", `Status: ${data.wallet.ok ? balStr : (data.wallet.error || "Check Token")}`, "🛵", 4000);
+        showDashboardToast(`💳 ${label} Wallet Synced`, `Balance: ${data.wallet.ok ? balStr : (data.wallet.error || "Check API")}`, "💳", 4000);
       }
     }
   } catch (_) {}
 };
 
 function updateBorzoWalletUI(wallet) {
+  if (!wallet) return;
+  const isSr = wallet.provider === "SHIPROCKET_QUICK";
+  const label = isSr ? "Shiprocket" : "Borzo";
+  const billingUrl = isSr ? "https://app.shiprocket.in/seller/billing" : "https://cabinet.borzodelivery.com/in";
+
+  const ovLbl = document.getElementById("overviewWalletProviderLabel");
+  const ovBal = document.getElementById("overviewWalletBalance");
+  const ovBox = document.getElementById("overviewDeliveryWalletBox");
+  const ovAdd = document.getElementById("overviewWalletAddMoneyBtn");
+  const fleetBal = document.getElementById("fleetWalletBalance");
+  const fleetTitle = document.getElementById("fleetProviderTitle");
+  const fleetAdd = document.getElementById("fleetWalletAddBtn");
+
+  if (ovLbl) ovLbl.textContent = `${label} Wallet:`;
+  if (fleetTitle) fleetTitle.textContent = isSr ? "Shiprocket Quick (2-Wheeler)" : "Borzo Hyperlocal Fleet";
+  if (ovAdd) ovAdd.href = billingUrl;
+  if (fleetAdd) fleetAdd.href = billingUrl;
+
+  if (wallet.ok && wallet.balance !== null && wallet.balance !== undefined) {
+    const formatted = `₹${Number(wallet.balance).toLocaleString("en-IN")}`;
+    if (ovBal) {
+      ovBal.textContent = wallet.lowBalance ? `${formatted} (Low!)` : formatted;
+      ovBal.style.color = wallet.lowBalance ? "#dc2626" : "#065f46";
+    }
+    if (ovBox) {
+      ovBox.style.borderColor = wallet.lowBalance ? "#fca5a5" : "#86efac";
+      ovBox.style.background = wallet.lowBalance ? "#fef2f2" : "#ffffff";
+    }
+    if (fleetBal) fleetBal.textContent = formatted;
+  } else {
+    const fallbackText = wallet.ok ? "Live" : "Check API";
+    if (ovBal) ovBal.textContent = fallbackText;
+    if (fleetBal) fleetBal.textContent = fallbackText;
+  }
+
   const pill = document.getElementById("borzoWalletPill");
   const textEl = document.getElementById("borzoWalletText");
-  if (!pill || !textEl || !wallet) return;
+  if (!pill || !textEl) return;
   if (wallet.ok && wallet.balance !== null && wallet.balance !== undefined) {
-    textEl.textContent = `Borzo: ₹${Number(wallet.balance).toLocaleString("en-IN")}`;
+    textEl.textContent = `${label}: ₹${Number(wallet.balance).toLocaleString("en-IN")}`;
     pill.classList.toggle("low", !!wallet.lowBalance);
   } else if (wallet.ok) {
-    textEl.textContent = "Borzo: Live";
+    textEl.textContent = `${label}: Live`;
     pill.classList.remove("low");
   } else if (wallet.configured) {
-    textEl.textContent = "Borzo: Check API";
+    textEl.textContent = `${label}: Check API`;
     pill.classList.remove("low");
   } else {
-    textEl.textContent = "Borzo: Sim";
+    textEl.textContent = `${label}: Sim`;
     pill.classList.remove("low");
   }
 }

@@ -425,12 +425,17 @@
       </div>
     </div>
 
-    <div id="analyticsBorzoMarginStrip" style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:10px; padding:9px 14px; margin-bottom:14px; display:flex; flex-wrap:wrap; gap:16px; justify-content:space-between; align-items:center; font-size:0.8rem; color:#065f46;">
+    <div id="analyticsBorzoMarginStrip" style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:10px; padding:9px 14px; margin-bottom:14px; display:flex; flex-wrap:wrap; gap:12px 16px; justify-content:space-between; align-items:center; font-size:0.8rem; color:#065f46;">
       <span>🛵 <strong>Delivery Fee Collected:</strong> <span id="kpiDelivCollected">₹0</span></span>
-      <span>💸 <strong>Actual Borzo Wallet Spent:</strong> <span id="kpiBorzoSpent">₹0</span></span>
+      <span>💸 <strong>Delivery Wallet Spent:</strong> <span id="kpiBorzoSpent">₹0</span></span>
       <span>📊 <strong>Net Delivery Margin:</strong> <strong id="kpiDelivMargin">₹0</strong></span>
       <span>🏛️ <strong>GST Collected:</strong> <span id="kpiGstTotal">₹0</span></span>
       <span>🏷️ <strong>Promo Discounts:</strong> <span id="kpiDiscountsGiven">₹0</span></span>
+      <span id="overviewDeliveryWalletBox" style="display:inline-flex; align-items:center; gap:6px; background:#ffffff; border:1px solid #86efac; border-radius:8px; padding:4px 10px;">
+        <span>💳 <strong id="overviewWalletProviderLabel">Shiprocket Wallet:</strong> <strong id="overviewWalletBalance">₹0</strong></span>
+        <button type="button" onclick="refreshBorzoWallet(true)" title="Refresh Live Wallet Balance" style="border:none; background:#ecfdf5; color:#047857; border-radius:6px; padding:2px 6px; cursor:pointer; font-weight:700; font-size:0.75rem;">🔄</button>
+        <a id="overviewWalletAddMoneyBtn" href="https://app.shiprocket.in/seller/billing" target="_blank" rel="noopener" style="background:#059669; color:#ffffff; text-decoration:none; border-radius:6px; padding:2px 8px; font-weight:700; font-size:0.75rem;">+ Add Money</a>
+      </span>
     </div>
 
     <!-- 5 KPI Summary Cards -->
@@ -539,10 +544,10 @@
           <div class="telemetry-item">
             <div class="telemetry-icon-box" style="background:#e0f2fe; color:#0284c7;">🛵</div>
             <div class="telemetry-info">
-              <strong>Borzo Hyperlocal Fleet</strong>
-              <span>Chandivali Powai Hub • 10km radius active</span>
+              <strong id="fleetProviderTitle">Shiprocket Quick (2-Wheeler)</strong>
+              <span id="fleetProviderSub">Chandivali Farm Rd Hub • Live Wallet: <strong id="fleetWalletBalance">₹0</strong></span>
             </div>
-            <span class="telemetry-status-pill online">Connected</span>
+            <a id="fleetWalletAddBtn" href="https://app.shiprocket.in/seller/billing" target="_blank" rel="noopener" class="telemetry-status-pill online" style="text-decoration:none; cursor:pointer;">+ Add Money</a>
           </div>
 
           <div class="telemetry-item">

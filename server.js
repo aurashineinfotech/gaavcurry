@@ -1706,9 +1706,13 @@ app.get("/api/bootstrap", (req, res) => {
   });
 });
 
-app.get("/api/integrations/borzo/wallet", async (req, res) => {
+app.get(["/api/integrations/borzo/wallet", "/api/integrations/delivery/wallet"], async (req, res) => {
   const force = req.query.refresh === "1";
-  const wallet = await getBorzoWalletStatus(force);
+  const activeProvider = String(db?.config?.deliveryApi?.provider || process.env.DELIVERY_PROVIDER || "").toUpperCase();
+  const wallet =
+    activeProvider === "SHIPROCKET_QUICK" || shiprocketService.getShiprocketCreds().configured
+      ? await shiprocketService.getShiprocketWalletStatus(force)
+      : await getBorzoWalletStatus(force);
   const safeWallet = req.authRole === "STAFF" ? { ...wallet, balance: null } : wallet;
   res.json({ ok: true, wallet: safeWallet });
 });

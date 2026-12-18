@@ -342,11 +342,37 @@ async function bookShiprocketQuickOrder({ orderId, customer, items, total, picku
   };
 }
 
+let cachedWallet = { at: 0, snapshot: null };
+
+async function getShiprocketWalletStatus(force = false) {
+  const creds = getShiprocketCreds();
+  if (!creds.configured) {
+    return { ok: false, configured: false, provider: "SHIPROCKET_QUICK", balance: null, lowBalance: false, error: "Shiprocket credentials not configured." };
+  }
+  const now = Date.now();
+  if (!force && cachedWallet.snapshot && now - cachedWallet.at < 60 * 1000) {
+    return cachedWallet.snapshot;
+  }
+  const res = await testShiprocketConnection();
+  const bal = res.ok && res.balance !== null && res.balance !== undefined ? Number(res.balance) : null;
+  const snap = {
+    ok: !!res.ok,
+    configured: true,
+    provider: "SHIPROCKET_QUICK",
+    balance: Number.isFinite(bal) ? bal : null,
+    lowBalance: Number.isFinite(bal) ? bal < 200 : false,
+    error: res.ok ? null : (res.error || "Unable to fetch Shiprocket wallet")
+  };
+  cachedWallet = { at: now, snapshot: snap };
+  return snap;
+}
+
 module.exports = {
   getShiprocketCreds,
   getShiprocketToken,
   ensureShiprocketPickupLocation,
   testShiprocketConnection,
+  getShiprocketWalletStatus,
   getInstantTwoWheelerQuotes,
   isInstantTwoWheelerCourier,
   getCourierRate,
