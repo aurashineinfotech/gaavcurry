@@ -463,6 +463,16 @@
     </div>
   </header>
 
+  <!-- Top Cuisine Menu Switcher (All / Maharashtrian / Punjabi / Chinese) -->
+  <div id="cuisineBar" style="max-width:980px; margin:8px auto 0; padding:0 14px;">
+    <div style="display:flex; gap:8px; overflow-x:auto; padding-bottom:4px;">
+      <button type="button" class="cat-chip active" data-cuisine="ALL" onclick="selectCuisine('ALL')">🍽️ All Menu</button>
+      <button type="button" class="cat-chip" data-cuisine="Maharashtrian" onclick="selectCuisine('Maharashtrian')">🌶️ Maharashtrian Menu</button>
+      <button type="button" class="cat-chip" data-cuisine="Punjabi" onclick="selectCuisine('Punjabi')">🍛 Punjabi Menu</button>
+      <button type="button" class="cat-chip" data-cuisine="Chinese" onclick="selectCuisine('Chinese')">🥡 Chinese</button>
+    </div>
+  </div>
+
   <div class="cats-strip" id="categoryStrip"></div>
 
   <!-- Order Mode Switcher Bar (Delivery / Dine-In / Takeaway) -->
@@ -786,6 +796,7 @@
       categories: [],
       coupons: [],
       slots: [],
+      activeCuisine: "ALL",
       activeCategory: "ALL",
       vegOnly: false,
       sortBy: "RECOMMENDED",
@@ -1443,11 +1454,36 @@
       renderMenu();
     }
 
+    window.selectCuisine = function (cuisine) {
+      webState.activeCuisine = cuisine || "ALL";
+      webState.activeCategory = "ALL";
+      document.querySelectorAll("#cuisineBar [data-cuisine]").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.cuisine === webState.activeCuisine);
+      });
+      renderCategories();
+      renderMenu();
+    };
+
+    function getActiveCategoryList() {
+      if (webState.activeCuisine === "ALL") return webState.categories;
+      const inCuisine = webState.menu.filter((d) => (d.cuisine || "Maharashtrian") === webState.activeCuisine);
+      const subOrder = webState.activeCuisine === "Maharashtrian"
+        ? ["Veg Thali", "Non-Veg Thali", "Fish Thali", "Maharashtrian Bhaji", "Dal", "Non-Veg Starters", "Non-Veg Main Course", "Rice & Biryani", "Breads & Sides", "Beverages & Dessert", "Fasting Items"]
+        : webState.activeCuisine === "Punjabi"
+          ? ["Veg Starters", "Punjabi Bhaji", "Non-Veg Starters", "Non-Veg Main Course", "Rice & Biryani", "Breads"]
+          : ["Soups", "Fried Rice", "Noodles"];
+      const present = new Set(inCuisine.map((d) => d.subCategory || d.category));
+      const ordered = subOrder.filter((s) => present.has(s));
+      present.forEach((s) => { if (!ordered.includes(s)) ordered.push(s); });
+      return ["ALL", ...ordered];
+    }
+
     function renderCategories() {
       const strip = document.getElementById("categoryStrip");
-      strip.innerHTML = webState.categories.map((cat) => `
+      const cats = getActiveCategoryList();
+      strip.innerHTML = cats.map((cat) => `
         <button type="button" class="cat-chip ${webState.activeCategory === cat ? "active" : ""}" onclick="selectCat('${esc(cat)}')">
-          ${cat === "ALL" ? "🍽️ All Dishes" : esc(cat)}
+          ${cat === "ALL" ? (webState.activeCuisine === "ALL" ? "🍽️ All Dishes" : `🍽️ All ${esc(webState.activeCuisine)}`) : esc(cat)}
         </button>
       `).join("");
       renderMenuPopover();
@@ -1460,11 +1496,17 @@
     function renderMenuPopover() {
       const pop = document.getElementById("menuPopover");
       if (!pop) return;
-      const baseList = webState.menu.filter((d) => !webState.vegOnly || d.isVeg);
-      const rows = webState.categories.map((cat) => {
+      const baseList = webState.menu.filter((d) => {
+        if (webState.vegOnly && !d.isVeg) return false;
+        if (webState.activeCuisine !== "ALL" && (d.cuisine || "Maharashtrian") !== webState.activeCuisine) return false;
+        return true;
+      });
+      const cats = getActiveCategoryList();
+      const rows = cats.map((cat) => {
+        const field = webState.activeCuisine === "ALL" ? "category" : "subCategory";
         const count = cat === "ALL"
           ? baseList.length
-          : baseList.filter((d) => d.category === cat).length;
+          : baseList.filter((d) => (d[field] || d.category) === cat).length;
         if (cat !== "ALL" && count === 0) return "";
         const active = webState.activeCategory === cat ? "active" : "";
         const label = cat === "ALL" ? "All Dishes" : esc(cat);
@@ -1628,9 +1670,11 @@
 
     window.renderMenu = function () {
       const q = (document.getElementById("searchDish").value || "").trim().toLowerCase();
+      const catField = webState.activeCuisine === "ALL" ? "category" : "subCategory";
       const list = webState.menu.filter((d) => {
         if (webState.vegOnly && !d.isVeg) return false;
-        if (webState.activeCategory !== "ALL" && d.category !== webState.activeCategory) return false;
+        if (webState.activeCuisine !== "ALL" && (d.cuisine || "Maharashtrian") !== webState.activeCuisine) return false;
+        if (webState.activeCategory !== "ALL" && (d[catField] || d.category) !== webState.activeCategory) return false;
         if (q && !d.name.toLowerCase().includes(q) && !(d.description || "").toLowerCase().includes(q) && !(d.marathi || "").includes(q)) {
           return false;
         }
@@ -1647,9 +1691,9 @@
       }
 
       if (webState.activeCategory === "ALL" && !q) {
-        const orderedCats = webState.categories.filter((c) => c !== "ALL");
+        const orderedCats = getActiveCategoryList().filter((c) => c !== "ALL");
         const sections = orderedCats.map((cat) => {
-          const catItems = sortDishes(list.filter((d) => d.category === cat));
+          const catItems = sortDishes(list.filter((d) => (d[catField] || d.category) === cat));
           if (catItems.length === 0) return "";
           return `
             <div id="${catSlug(cat)}" class="cat-section-header">

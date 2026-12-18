@@ -242,6 +242,84 @@ function syncPaymentConfigToEnv() {
       menuPriceUpdated = true;
     }
   }
+function classifyDishCuisineAndSubCat(item) {
+  const id = String(item?.id || "").toUpperCase();
+  const nm = String(item?.name || "").toLowerCase();
+  const cat = String(item?.category || "");
+
+  if (id.startsWith("CHI-") || cat === "Chinese") {
+    if (nm.includes("soup")) return { cuisine: "Chinese", subCategory: "Soups" };
+    if (nm.includes("noodle")) return { cuisine: "Chinese", subCategory: "Noodles" };
+    return { cuisine: "Chinese", subCategory: "Fried Rice" };
+  }
+
+  // Punjabi Menu items (exact match to PUNJABI MENU sheet)
+  if (
+    /kurkure|paneer pakoda|paneer koliwada|paneer crispy|paneer manchurian|paneer chilly|paneer schezwan|paneer 65|veg crispy|veg chilly|veg pakoda|veg manchurian|mushroom chilly/i.test(nm)
+  ) {
+    return { cuisine: "Punjabi", subCategory: "Veg Starters" };
+  }
+  if (
+    /mix veg|green peas masala|mushroom masala|mushroom kadai|mushroom handi|alu matar|aloo matar|veg kolhapuri|veg kadai|kaju kadai|kaju masala|paneer lasooni|paneer hyd|paneer kaju|paneer tawa|paneer butter|matar paneer|paneer masala|paneer bhurji|paneer do pyaja|paneer koliwada masala|paneer mushroom masala|paneer chingari|kadai paneer/i.test(nm)
+  ) {
+    return { cuisine: "Punjabi", subCategory: "Punjabi Bhaji" };
+  }
+  if (
+    /egg chilly|chicken ghee|chicken ghe roast|chicken pakoda|chicken crispy|chicken chilly|chicken lollypop|chicken lolly|chicken manchurian|chicken schezwan|chicken 65|prawns garlic|prawns butter garlic|prawns manchurian|prawns chilly/i.test(nm)
+  ) {
+    return { cuisine: "Punjabi", subCategory: "Non-Veg Starters" };
+  }
+  if (
+    /chicken kadai|chicken handi|chicken bhuna|chicken do pyaza|chicken tawa|kadai mutton|mutton handi/i.test(nm)
+  ) {
+    return { cuisine: "Punjabi", subCategory: "Non-Veg Main Course" };
+  }
+  if (
+    /dal khichdi|green piece pulav|green peas pulav|lemon rice|hydrabadi biryani|hyderabadi biryani|paneer pulav|paneer biryani|mushroom biryani|paneer mushroom biryani|egg pulav|egg biryani/i.test(nm)
+  ) {
+    return { cuisine: "Punjabi", subCategory: "Rice & Biryani" };
+  }
+  if (/veg stuff paratha|paneer paratha/i.test(nm)) {
+    return { cuisine: "Punjabi", subCategory: "Breads" };
+  }
+
+  // Maharashtrian Menu items (exact match to MAHARASTRIAN MENU sheet)
+  if (id.startsWith("THA-") || cat === "Thalis") {
+    if (/surmai|pomfret|bangda|bombil|prawns|jawla|sukat/i.test(nm)) {
+      return { cuisine: "Maharashtrian", subCategory: "Fish Thali" };
+    }
+    if (/chicken|mutton|egg|kombdi/i.test(nm)) {
+      return { cuisine: "Maharashtrian", subCategory: "Non-Veg Thali" };
+    }
+    return { cuisine: "Maharashtrian", subCategory: "Veg Thali" };
+  }
+  if (cat === "Snacks & Fasting" || /sabudana|upvas/i.test(nm)) {
+    return { cuisine: "Maharashtrian", subCategory: "Fasting Items" };
+  }
+  if (cat === "Beverages & Seasonal" || /solkadhi|kokam|buttermilk|lassi|lime|water|cold drink|gulabjamun|kheer|puranpoli|modak|shrikhand|sheera|aamras/i.test(nm)) {
+    return { cuisine: "Maharashtrian", subCategory: "Beverages & Dessert" };
+  }
+  if (cat === "Breads" || /bhakari|chapati|puri|vade plate|aloo paratha|thecha|papad/i.test(nm)) {
+    return { cuisine: "Maharashtrian", subCategory: "Breads & Sides" };
+  }
+  if (cat === "Biryani & Rice") {
+    return { cuisine: "Maharashtrian", subCategory: "Rice & Biryani" };
+  }
+  if (/dal fry|dal tadka|dal kolhapuri/i.test(nm)) {
+    return { cuisine: "Maharashtrian", subCategory: "Dal" };
+  }
+  if (cat === "Veg Main") {
+    return { cuisine: "Maharashtrian", subCategory: "Maharashtrian Bhaji" };
+  }
+  if (cat === "Starters" || cat === "Tandoori & Starters") {
+    return { cuisine: "Maharashtrian", subCategory: "Non-Veg Starters" };
+  }
+  if (cat === "Non-Veg Main") {
+    return { cuisine: "Maharashtrian", subCategory: "Non-Veg Main Course" };
+  }
+  return { cuisine: "Maharashtrian", subCategory: cat || "Specials" };
+}
+
   for (const item of db.menu || []) {
     if (item.category === "Tandoori & Starters" || item.category === "Tandoori") {
       item.category = "Starters";
@@ -249,6 +327,12 @@ function syncPaymentConfigToEnv() {
     }
     if (seafoodThaliDefaults[item.id] && (!item.price || Number(item.price) === 0)) {
       item.price = seafoodThaliDefaults[item.id];
+      menuPriceUpdated = true;
+    }
+    const cls = classifyDishCuisineAndSubCat(item);
+    if (item.cuisine !== cls.cuisine || item.subCategory !== cls.subCategory) {
+      item.cuisine = cls.cuisine;
+      item.subCategory = cls.subCategory;
       menuPriceUpdated = true;
     }
   }
