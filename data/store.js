@@ -1188,11 +1188,17 @@ function calculateCartPricing({
   const freeDeliveryThreshold = typeof config.freeDeliveryThreshold === "number" ? config.freeDeliveryThreshold : (Number(config.freeDeliveryThreshold) || 499);
   const freeDeliveryMaxKm = typeof config.freeDeliveryMaxKm === "number" ? config.freeDeliveryMaxKm : (Number(config.freeDeliveryMaxKm) || 6);
 
-  const locFinal = resolveMumbaiLocation(locInput, subtotal, {
-    freeDeliveryEnabled,
-    freeDeliveryThreshold,
-    freeDeliveryMaxKm
-  });
+  const locFinal = (locInput && typeof locInput === "object" && locInput.isLiveQuote && typeof locInput.deliveryCharge === "number")
+    ? {
+        ...locInput,
+        standardCharge: typeof locInput.standardCharge === "number" ? locInput.standardCharge : locInput.deliveryCharge,
+        isFreeDelivery: Boolean(locInput.isFreeDelivery)
+      }
+    : resolveMumbaiLocation(locInput, subtotal, {
+        freeDeliveryEnabled,
+        freeDeliveryThreshold,
+        freeDeliveryMaxKm
+      });
 
   const deliveryCharge = subtotal > 0 ? locFinal.deliveryCharge : 0;
   const isFreeDelivery = locFinal.isFreeDelivery;
