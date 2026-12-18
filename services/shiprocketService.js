@@ -71,7 +71,7 @@ async function testShiprocketConnection() {
 async function ensureShiprocketPickupLocation(pickup = {}) {
   const token = await getShiprocketToken();
   const creds = getShiprocketCreds();
-  const desiredNickname = String(pickup.nickname || "GaavCurryKitchen")
+  const desiredNickname = String(pickup.nickname || "GaavCurryChandivali")
     .replace(/[^a-zA-Z0-9_-]/g, "")
     .slice(0, 32) || "GaavCurryKitchen";
 
@@ -91,10 +91,10 @@ async function ensureShiprocketPickupLocation(pickup = {}) {
     }
   } catch (_) {}
 
-  const rawAddr = String(pickup.address || process.env.BORZO_PICKUP_ADDRESS || "Shop 4, Nahar Amrit Shakti Road, Chandivali, Powai, Mumbai - 400072").trim();
+  const rawAddr = String(pickup.address || process.env.BORZO_PICKUP_ADDRESS || "Shop No 2, Chandivali Farm Rd, opp. Boomrang, Chandivali, Powai, Mumbai, Maharashtra 400072").trim();
   const pinMatch = rawAddr.match(/\b\d{6}\b/);
   const pinCode = pinMatch ? pinMatch[0] : "400072";
-  const phone10 = String(pickup.phone || process.env.BORZO_PICKUP_PHONE || "9833628782").replace(/\D/g, "").slice(-10) || "9833628782";
+  const phone10 = String(pickup.phone || process.env.BORZO_PICKUP_PHONE || "7834001234").replace(/\D/g, "").slice(-10) || "7834001234";
 
   const addResp = await fetch("https://apiv2.shiprocket.in/v1/external/settings/company/addpickup", {
     method: "POST",
@@ -113,8 +113,8 @@ async function ensureShiprocketPickupLocation(pickup = {}) {
       state: "Maharashtra",
       country: "India",
       pin_code: pinCode,
-      lat: Number(pickup.lat || process.env.BORZO_PICKUP_LAT || 19.1116),
-      long: Number(pickup.lng || process.env.BORZO_PICKUP_LNG || 72.8963)
+      lat: Number(pickup.lat || process.env.BORZO_PICKUP_LAT || 19.1149),
+      long: Number(pickup.lng || process.env.BORZO_PICKUP_LNG || 72.8935)
     })
   });
   const addData = await addResp.json();
@@ -179,8 +179,8 @@ async function getInstantTwoWheelerQuotes({ pickup = {}, customer = {} } = {}) {
   const rawPickupAddr = String(pickup?.address || process.env.BORZO_PICKUP_ADDRESS || "400072");
   const pickupPin = (rawPickupAddr.match(/\b\d{6}\b/) || ["400072"])[0];
   const dropPin = (String(customer?.address || "").match(/\b\d{6}\b/) || [pickupPin])[0];
-  const latFrom = Number(pickup?.lat || process.env.BORZO_PICKUP_LAT || 19.1116);
-  const lngFrom = Number(pickup?.lng || process.env.BORZO_PICKUP_LNG || 72.8963);
+  const latFrom = Number(pickup?.lat || process.env.BORZO_PICKUP_LAT || 19.1149);
+  const lngFrom = Number(pickup?.lng || process.env.BORZO_PICKUP_LNG || 72.8935);
   const latTo = Number(customer?.latitude || customer?.lat || latFrom);
   const lngTo = Number(customer?.longitude || customer?.lng || lngFrom);
 

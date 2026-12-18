@@ -333,14 +333,14 @@ async function bookPorterDelivery({ orderId, customer, otp }) {
         },
         pickup_details: {
           address: {
-            apartment_address: "Shop 4, Gaav Curry Kitchen",
+            apartment_address: "Shop No 2, Gaav Curry Kitchen",
             street_address1: process.env.PORTER_PICKUP_ADDRESS || "Nahar Amrit Shakti Road, Chandivali, Powai",
             city: "Mumbai",
             state: "Maharashtra",
             pincode: "400072",
             country: "India",
-            lat: Number(process.env.PORTER_PICKUP_LAT) || 19.1116,
-            lng: Number(process.env.PORTER_PICKUP_LNG) || 72.8963,
+            lat: Number(process.env.PORTER_PICKUP_LAT) || 19.1149,
+            lng: Number(process.env.PORTER_PICKUP_LNG) || 72.8935,
             contact_details: {
               name: "Gaav Curry Chandivali Kitchen",
               phone_number: "+" + normalizePhone(db.config.ownerPhone)

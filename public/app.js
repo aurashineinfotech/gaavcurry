@@ -899,7 +899,9 @@ window.confirmQuickPause = async function () {
 };
 
 function updateBadges() {
-  const activeOrders = state.orders.filter((o) => o.status !== "Delivered" && o.status !== "Cancelled" && o.status !== "Rejected");
+  const activeOrders = state.orders.filter(
+    (o) => !["Delivered", "Cancelled", "Rejected", "Payment Pending", "Payment Verification Pending"].includes(o.status)
+  );
   const badgeActive = document.getElementById("badgeActiveOrders");
   if (badgeActive) badgeActive.textContent = activeOrders.length;
   const badgeActiveSidebar = document.getElementById("sidebarOrdersBadge");
@@ -931,8 +933,15 @@ function updateBadges() {
   }
 
   // Update Pulse Monitor Widget in Sidebar (hide cumulative sales from Staff)
+  const todayIstStr = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  const todayValidOrders = state.orders.filter((o) => {
+    if (["Cancelled", "Rejected", "Payment Pending", "Payment Verification Pending"].includes(o.status)) return false;
+    if (!o.createdAt) return true;
+    const ordDateStr = new Date(o.createdAt).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+    return ordDateStr === todayIstStr;
+  });
   const pulseOrders = document.getElementById("pulseTodayOrders");
-  if (pulseOrders) pulseOrders.textContent = state.orders.length;
+  if (pulseOrders) pulseOrders.textContent = todayValidOrders.length;
   const pulseQueue = document.getElementById("pulseActiveQueue");
   if (pulseQueue) pulseQueue.textContent = activeOrders.length;
   const pulseRev = document.getElementById("pulseTodayRevenue");
@@ -1130,9 +1139,6 @@ window.switchTab = function (tabName) {
   } else if (tabName === "automations") {
     document.getElementById("viewAutomations")?.classList.add("active");
     loadAutomations();
-  } else if (tabName === "whatsapp-setup") {
-    document.getElementById("viewWhatsappSetup")?.classList.add("active");
-    loadWhatsappConfig();
   } else if (tabName === "delivery-setup") {
     document.getElementById("viewDeliverySetup")?.classList.add("active");
     loadDeliveryConfig();
@@ -1367,15 +1373,19 @@ function renderOrdersTable() {
   const tbody = document.getElementById("ordersTableBody");
   if (!tbody) return;
 
+  const isScheduledPreOrder = (o) =>
+    o.orderType === "PRE_ORDER" &&
+    !["Cancelled", "Rejected", "Delivered", "Payment Pending", "Payment Verification Pending"].includes(o.status);
+
   const countAll = state.orders.length;
   const countActive = state.orders.filter(
     (o) =>
       o.status === "Order Received" ||
       o.status === "Preparing" ||
-      o.status === "Payment Pending" ||
-      o.status === "Payment Verification Pending"
+      o.status === "Partner Picked Up" ||
+      o.status === "Out for Delivery"
   ).length;
-  const countPre = state.orders.filter((o) => o.orderType === "PRE_ORDER" || (o.deliverySlot && !o.deliverySlot.toLowerCase().startsWith("now"))).length;
+  const countPre = state.orders.filter(isScheduledPreOrder).length;
   const countDelivered = state.orders.filter((o) => o.status === "Delivered").length;
   const countCancelled = state.orders.filter((o) => o.status === "Cancelled" || o.status === "Rejected").length;
 
@@ -1407,12 +1417,12 @@ function renderOrdersTable() {
       return (
         order.status === "Order Received" ||
         order.status === "Preparing" ||
-        order.status === "Payment Pending" ||
-        order.status === "Payment Verification Pending"
+        order.status === "Partner Picked Up" ||
+        order.status === "Out for Delivery"
       );
     }
     if (state.ordersFilter === "PRE_ORDER") {
-      return order.orderType === "PRE_ORDER" || (order.deliverySlot && !order.deliverySlot.toLowerCase().startsWith("now"));
+      return isScheduledPreOrder(order);
     }
     if (state.ordersFilter === "DELIVERED") {
       return order.status === "Delivered";
@@ -1446,16 +1456,16 @@ function renderOrdersTable() {
     const itemsPreview = (order.items || []).map((i) => `${i.qty}x ${i.name}`).join(", ");
 
     let payModeClass = "upi";
-    let payModeLabel = "⚡ UPI • PAID";
-    if (isVerifyPending) {
-      payModeClass = "verify";
-      payModeLabel = `🔔 VERIFY ₹${order.total}${order.payment?.utr ? ` (${escapeHtml(order.payment.utr)})` : ""}`;
-    } else if (isPaymentPending) {
-      payModeClass = "pending";
-      payModeLabel = "⏳ AWAITING UPI";
+    let payModeLabel = "⚡ CASHFREE • PAID";
+    if (payStatus === "PAY_AT_COUNTER" || order.payment?.method === "COUNTER") {
+      payModeClass = "cod";
+      payModeLabel = "💵 PAY VIA COUNTER";
     } else if (!isPaidUpi && order.payment?.method === "COD") {
       payModeClass = "cod";
       payModeLabel = "💵 COD";
+    } else if (isPaymentPending || isVerifyPending) {
+      payModeClass = "pending";
+      payModeLabel = "⏳ UNPAID";
     }
 
     let statusClass = "new";
@@ -1513,38 +1523,32 @@ function renderOrdersTable() {
           <span class="order-paymode-sub ${payModeClass}">
             ${payModeLabel}
           </span>
-          ${(isVerifyPending || isPaymentPending) && order.payUrl ? `
-            <a href="${escapeHtml(order.payUrl)}" target="_blank" style="font-size:0.7rem; color:#0284c7; font-weight:700; display:block; margin-top:3px;">🔗 Open UPI QR ↗</a>
-          ` : ""}
-          ${order.payment?.proofUrl && order.payment.proofUrl.startsWith("/") ? `
-            <a href="${escapeHtml(order.payment.proofUrl)}" target="_blank" style="font-size:0.71rem; color:#7c3aed; font-weight:800; display:block; margin-top:3px;">📷 View UPI Screenshot ↗</a>
-          ` : ""}
         </td>
         <td>
           <span class="status-badge ${statusClass}">${order.status}</span>
           ${prepWakeupLine}
-          ${order.otp ? `<span style="font-size:0.72rem; color:#64748b; display:block; margin-top:2px;">Borzo OTP: <strong>${escapeHtml(order.otp)}</strong></span>` : ""}
+          ${order.otp ? `<span style="font-size:0.72rem; color:#64748b; display:block; margin-top:2px;">Delivery OTP: <strong>${escapeHtml(order.otp)}</strong></span>` : ""}
         </td>
         <td>
           ${isBorzoScheduled ? `
             <span style="font-size:0.74rem; font-weight:800; color:#b45309; background:#fef3c7; border:1px solid #fde68a; padding:2px 7px; border-radius:6px; display:inline-block; margin-bottom:4px;">
               ⏳ Auto ${formatTime(order.borzoScheduledAt)}${borzoMinsLeft > 0 ? ` (${borzoMinsLeft}m)` : " (Due)"}
             </span>
-            <button class="btn-tbl-action" style="background:#059669; color:#fff; font-weight:700; display:block; padding:4px 8px;" onclick="acknowledgeOrderBell('${order.orderId}'); bookBorzoNow('${order.orderId}')" title="Food packed early? Book Borzo immediately!">
+            <button class="btn-tbl-action" style="background:#059669; color:#fff; font-weight:700; display:block; padding:4px 8px;" onclick="acknowledgeOrderBell('${order.orderId}'); bookBorzoNow('${order.orderId}')" title="Food packed early? Book rider immediately!">
               🚀 Book Now
             </button>
           ` : isBorzoFailed ? `
             <span style="font-size:0.74rem; font-weight:800; color:#991b1b; background:#fef2f2; border:1px solid #fecaca; padding:3px 7px; border-radius:6px; display:inline-block; margin-bottom:4px;">
-              ${isBorzoWalletLow ? "⚠️ Borzo Wallet Low — Recharge!" : "⚠️ Borzo Dispatch Failed"}
+              ${isBorzoWalletLow ? "⚠️ Delivery Wallet Low — Recharge!" : "⚠️ Dispatch Failed"}
             </span>
             ${order.status !== "Delivered" && order.status !== "Cancelled" && order.status !== "Rejected" ? `
-              <button class="btn-tbl-action" style="background:#dc2626; color:#fff; font-weight:800; display:block; padding:4px 9px;" onclick="acknowledgeOrderBell('${order.orderId}'); bookBorzoNow('${order.orderId}')" title="Top up Borzo Business wallet, then click to retry instant booking">
-                🚀 Retry Borzo
+              <button class="btn-tbl-action" style="background:#dc2626; color:#fff; font-weight:800; display:block; padding:4px 9px;" onclick="acknowledgeOrderBell('${order.orderId}'); bookBorzoNow('${order.orderId}')" title="Retry rider booking">
+                🚀 Retry Dispatch
               </button>
             ` : `<span style="font-size:0.72rem; color:#64748b; display:block;">Closed (${escapeHtml(order.status)})</span>`}
           ` : `
             <span style="font-size:0.8rem; font-weight:700; color:#0f172a; display:block;">
-              🛵 ${escapeHtml(order.partner?.name || "Borzo Fleet")}
+              ${order.orderType === "DINE_IN" || order.orderType === "TAKEAWAY" ? escapeHtml(order.partner?.name || order.orderType) : `🛵 ${escapeHtml(order.partner?.name || "Express Rider")}`}
             </span>
             <span style="font-size:0.72rem; color:#64748b;">${escapeHtml(order.partner?.bike || "2-Wheeler")}</span>
             ${isBorzoManualPending && order.status !== "Delivered" && order.status !== "Cancelled" ? `
@@ -1561,16 +1565,6 @@ function renderOrdersTable() {
         </td>
         <td>
           <div class="table-action-btns" style="flex-wrap:wrap;">
-            ${(isVerifyPending || isPaymentPending) && order.status !== "Cancelled" ? `
-              <button class="btn-tbl-action" style="background:#16a34a; color:#fff; border-color:#15803d; font-weight:800;" onclick="verifyOrderPayment('${order.orderId}', 'APPROVE')" title="Confirm ₹${order.total} received in bank/UPI & start kitchen + Borzo timer!">
-                ✅ Verify ₹${order.total} Paid
-              </button>
-              ${isVerifyPending ? `
-                <button class="btn-tbl-action" style="background:#fee2e2; color:#991b1b; border-color:#fca5a5; font-weight:700;" onclick="verifyOrderPayment('${order.orderId}', 'REJECT')" title="Payment not received yet — ask customer on WhatsApp">
-                  ❌ Unpaid
-                </button>
-              ` : ""}
-            ` : ""}
             <button class="btn-tbl-action" onclick="acknowledgeOrderBell('${order.orderId}'); openOrderDetailModal('${order.orderId}')" title="View Full Details">👁️ View</button>
             <button class="btn-tbl-action" onclick="openOrderEditModal('${order.orderId}')" title="Edit Customer Details / Slot">✏️ Edit</button>
             <button class="btn-tbl-action kot" onclick="acknowledgeOrderBell('${order.orderId}'); openKotModal('${order.orderId}')" title="Print 80mm KOT">🖨️ KOT</button>
@@ -1768,7 +1762,7 @@ window.openCreateOrderModal = function () {
     banner.style.background = "#f0fdf4";
     banner.style.borderColor = "#86efac";
     banner.style.color = "#166534";
-    banner.innerHTML = "🟢 Enter address, paste a Google Maps link, or pick a pin on the map to verify 40 km delivery eligibility.";
+    banner.innerHTML = "🟢 Enter address, paste a Google Maps link, or pick a pin on the map to verify 10 km delivery eligibility.";
   }
 
   document.getElementById("createOrderModal")?.classList.remove("hidden");
@@ -1792,10 +1786,10 @@ window.handleCreateOrderSubmit = async function (e) {
   const fallbackQty = Math.max(1, Number(document.getElementById("newOrderDishQty")?.value) || 1);
   const kitchenNotes = document.getElementById("newOrderKitchenNotes")?.value.trim() || "";
 
-  // Verify 40 km eligibility before placing order
+  // Verify 10 km eligibility before placing order
   const checkRes = await checkOrderModalLocationEligibility();
   if (checkRes && checkRes.eligible === false) {
-    alert(`❌ Delivery Not Eligible!\n\nCustomer location (${checkRes.locality} • ${checkRes.distanceKm} km) is outside our 40 km delivery radius from Chandivali Kitchen.`);
+    alert(`❌ Delivery Not Eligible!\n\nCustomer location (${checkRes.locality} • ${checkRes.distanceKm} km) is outside our 10 km delivery radius from Chandivali Kitchen.`);
     return;
   }
 
@@ -2396,12 +2390,23 @@ window.openEditDishModal = function (dishId) {
   document.getElementById("editDishName").value = dish.name || "";
   document.getElementById("editDishMarathi").value = dish.marathi || "";
   document.getElementById("editDishCategory").value = dish.category || "Thalis";
-  document.getElementById("editDishPrice").value = dish.price || 0;
+  const priceInputEl = document.getElementById("editDishPrice");
+  const stockSelectEl = document.getElementById("editDishInStock");
+  const origWasZero = Number(dish.price || 0) <= 0;
+  priceInputEl.value = dish.price || 0;
+  stockSelectEl.value = (dish.inStock !== false && !origWasZero) ? "true" : "false";
+  priceInputEl.oninput = function () {
+    const val = Number(priceInputEl.value || 0);
+    if (val <= 0) {
+      stockSelectEl.value = "false";
+    } else if (origWasZero) {
+      stockSelectEl.value = "true";
+    }
+  };
   document.getElementById("editDishQuantity").value = dish.quantity || "1 Thali (Serves 1)";
   document.getElementById("editDishDescription").value = dish.description || "";
   document.getElementById("editDishVeg").value = dish.isVeg ? "true" : "false";
   document.getElementById("editDishBadge").value = dish.badge || "";
-  document.getElementById("editDishInStock").value = dish.inStock !== false ? "true" : "false";
   const imgUrlEl = document.getElementById("editDishImageUrl");
   if (imgUrlEl) imgUrlEl.value = dish.imageUrl || "";
   const fileEl = document.getElementById("editDishPhotoFile");
@@ -2449,7 +2454,10 @@ window.handleEditDishSubmit = async function (e) {
   const description = document.getElementById("editDishDescription").value.trim();
   const isVeg = document.getElementById("editDishVeg").value === "true";
   const badge = document.getElementById("editDishBadge").value.trim();
-  const inStock = document.getElementById("editDishInStock").value === "true";
+  const origDish = state.menu.find((m) => m.id === dishId);
+  const origPrice = Number(origDish?.price || 0);
+  const rawInStock = document.getElementById("editDishInStock").value === "true";
+  const inStock = price <= 0 ? false : (origPrice <= 0 && price > 0 ? true : rawInStock);
   let imageUrl = document.getElementById("editDishImageUrl")?.value.trim() || "";
 
   try {
@@ -3028,9 +3036,9 @@ window.updatePolicyBillPreview = function () {
 
 // ================= INTERACTIVE 40 KM MAP PICKER & GEOFENCE ELIGIBILITY ENGINE =================
 
-const KITCHEN_HUB_COORDS = { lat: 19.1116, lng: 72.8963 };
-// 40 km road distance corresponds to ~30.3 km aerial radius (with 1.32x Mumbai road winding factor)
-const GEOFENCE_AERIAL_RADIUS_METERS = 30300;
+const KITCHEN_HUB_COORDS = { lat: 19.1149, lng: 72.8935 };
+// 10 km road distance corresponds to ~7.58 km aerial radius (with 1.32x Mumbai road winding factor)
+const GEOFENCE_AERIAL_RADIUS_METERS = 7575;
 
 let zonesLeafletMap = null;
 let zonesCustomerMarker = null;
@@ -3052,7 +3060,7 @@ function init40kmDeliveryMap() {
 
   zonesLeafletMap = L.map("deliveryGeofenceMap", {
     center: [KITCHEN_HUB_COORDS.lat, KITCHEN_HUB_COORDS.lng],
-    zoom: 10
+    zoom: 12
   });
 
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -3060,7 +3068,7 @@ function init40kmDeliveryMap() {
     attribution: "© OpenStreetMap"
   }).addTo(zonesLeafletMap);
 
-  // 40 km Delivery Geofence Circle
+  // 10 km Delivery Geofence Circle
   L.circle([KITCHEN_HUB_COORDS.lat, KITCHEN_HUB_COORDS.lng], {
     radius: GEOFENCE_AERIAL_RADIUS_METERS,
     color: "#16a34a",
@@ -3070,7 +3078,7 @@ function init40kmDeliveryMap() {
     dashArray: "6, 6"
   })
     .addTo(zonesLeafletMap)
-    .bindPopup("<strong>🟢 40 km Eligible Delivery Zone</strong><br/>Orders inside this boundary are eligible for delivery.");
+    .bindPopup("<strong>🟢 10 km Eligible Delivery Zone</strong><br/>Orders inside this boundary are eligible for delivery.");
 
   // Kitchen Hub Marker
   const kitchenIcon = L.divIcon({
@@ -4440,9 +4448,6 @@ window.openOrderDetailModal = function (orderId) {
 
   footer.innerHTML = `
     <button class="btn-cancel" onclick="closeOrderDetailModal()">Close</button>
-    ${needsPayVerify ? `
-      <button class="btn-tbl-action" style="background:#16a34a; color:#fff; font-weight:800;" onclick="closeOrderDetailModal(); verifyOrderPayment('${order.orderId}', 'APPROVE')">✅ Verify ₹${order.total} Paid</button>
-    ` : ""}
     <button class="btn-tbl-action" onclick="openOrderEditModal('${order.orderId}')">✏️ Edit Order</button>
     <button class="btn-tbl-action kot" onclick="openKotModal('${order.orderId}')">🖨️ Print KOT</button>
     <button class="btn-tbl-action" style="background:#0284c7; color:#fff;" onclick="openOrderInvoice('${order.orderId}')">🧾 Customer Invoice</button>
@@ -4778,9 +4783,7 @@ function renderKdsBoard() {
           ${o.payment?.proofUrl && o.payment.proofUrl.startsWith("/") ? `<a href="${escapeHtml(o.payment.proofUrl)}" target="_blank" style="font-size:0.76rem; color:#7c3aed; font-weight:800; display:inline-block; margin-bottom:8px;">📷 View UPI Screenshot ↗</a>` : ""}
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">
-          ${o.status === "Payment Verification Pending" || o.status === "Payment Pending"
-            ? `<button class="btn-tbl-action" style="flex:1; background:#16a34a; color:#fff; font-weight:800; padding:8px;" onclick="verifyOrderPayment('${o.orderId}', 'APPROVE')">✅ Verify ₹${o.total}</button>`
-            : o.status === "Order Received"
+          ${o.status === "Order Received"
             ? `<button class="btn-tbl-action" style="flex:1; background:#0284c7; color:#fff; font-weight:800; padding:8px;" onclick="quickUpdateStatus('${o.orderId}', 'Preparing')">👨‍🍳 Start Cooking</button>`
             : o.status === "Preparing"
             ? `<button class="btn-tbl-action" style="flex:1; background:#059669; color:#fff; font-weight:800; padding:8px;" onclick="quickUpdateStatus('${o.orderId}', 'Partner Picked Up')">🛵 Handed to Rider</button>`

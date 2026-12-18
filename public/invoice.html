@@ -1012,7 +1012,7 @@
       </div>
 
       <div class="header-info-strip">
-        <div class="strip-item">📍 Shop 4, Nahar Amrit Shakti, Chandivali, Powai, Mumbai - 400072</div>
+        <div class="strip-item">📍 Shop No 2, Chandivali Farm Rd, opp. Boomrang, Chandivali, Powai, Mumbai 400072</div>
         <div class="strip-item">🛡️ FSSAI Lic: <strong>21523068001243</strong></div>
         <div class="strip-item" id="headerGstin">🏛️ GSTIN: <strong>27AABCG4821M1Z5</strong></div>
       </div>
@@ -1059,9 +1059,9 @@
       <div class="card-box">
         <div class="card-box-header">
           <span class="card-label">🛵 Hyperlocal Fleet Delivery</span>
-          <span style="font-size:0.7rem; font-weight:800; color:#0284c7; background:#e0f2fe; padding:2px 8px; border-radius:12px;">Borzo Express</span>
+          <span style="font-size:0.7rem; font-weight:800; color:#0284c7; background:#e0f2fe; padding:2px 8px; border-radius:12px;">Express Delivery</span>
         </div>
-        <p style="font-size:0.86rem; font-weight:800; color:#0f172a;" id="displayRiderName">Borzo Motorbike Courier Fleet</p>
+        <p style="font-size:0.86rem; font-weight:800; color:#0f172a;" id="displayRiderName">2-Wheeler Express Delivery</p>
         <p style="font-size:0.78rem; color:#64748b;" id="displaySlotTime">Delivery Slot: Now (35–45 mins)</p>
         <a id="btnLiveMapTracker" href="#" target="_blank" class="btn-live-map" style="display:none;">
           📍 Open Live GPS Map Tracker ↗
@@ -1071,8 +1071,8 @@
       <!-- Doorstep Safe OTP (Shown ONLY when Borzo officially provides an OTP) -->
       <div class="card-box" id="doorstepOtpCard" style="display:none;">
         <div class="card-box-header">
-          <span class="card-label">🔒 Borzo Delivery OTP</span>
-          <span style="font-size:0.65rem; color:#059669; font-weight:800;">BORZO VERIFIED</span>
+          <span class="card-label">🔒 Delivery OTP</span>
+          <span style="font-size:0.65rem; color:#059669; font-weight:800;">VERIFIED</span>
         </div>
         <div class="otp-display-box">
           <div class="otp-digits" id="otpBoxContainer">
@@ -1162,7 +1162,7 @@
           <strong id="displayPackagingVal">₹20</strong>
         </div>
         <div class="calc-row" id="rowDeliveryFee">
-          <span>Borzo Express Courier:</span>
+          <span>Delivery Fee:</span>
           <strong id="displayDeliveryVal">₹35</strong>
         </div>
         <div class="calc-row gst-highlight-row" id="rowGstTax" style="display:none;">
@@ -1266,7 +1266,7 @@
       const slotTimeEl = document.getElementById("displaySlotTime");
       const liveMapBtn = document.getElementById("btnLiveMapTracker");
 
-      riderNameEl.textContent = `${order.partner?.name || "Borzo Motorbike Express"} (${order.partner?.bike || "2-Wheeler"})`;
+      riderNameEl.textContent = `${order.partner?.name || "Express Delivery"} (${order.partner?.bike || "2-Wheeler"})`;
       slotTimeEl.textContent = `Delivery Slot: ${order.deliverySlot || "Now (35–45 mins)"}`;
 
       if (order.partner?.trackingUrl) {

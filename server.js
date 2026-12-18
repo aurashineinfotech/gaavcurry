@@ -1,5 +1,18 @@
 try {
-  process.loadEnvFile();
+  const envPath = require("path").join(__dirname, ".env");
+  const parsedEnv = {};
+  const envLines = require("fs").readFileSync(envPath, "utf8").split(/\r?\n/);
+  for (const line of envLines) {
+    const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
+    if (m) {
+      parsedEnv[m[1]] = m[2].replace(/^['"]|['"]$/g, "").trim();
+    }
+  }
+  for (const [k, v] of Object.entries(parsedEnv)) {
+    if (v && (!process.env[k] || String(process.env[k]).includes("your_"))) {
+      process.env[k] = v;
+    }
+  }
 } catch (_) {}
 
 process.on("uncaughtException", (err) => {
@@ -116,6 +129,7 @@ const {
   checkRateLimit,
   computeInvoiceAccessKey,
   verifyInvoiceAccessKey,
+  verifyCustomerAccessKey,
   verifyMetaWebhookSignature,
   securityHeadersMiddleware
 } = require("./services/securityGuard");
@@ -192,7 +206,6 @@ function syncPaymentConfigToEnv() {
     if (Object.prototype.hasOwnProperty.call(cfg, k)) {
       const val = String(cfg[k] || "").trim();
       if (val) process.env[envKey] = val;
-      else delete process.env[envKey];
     }
   }
 }
@@ -682,33 +695,69 @@ app.get("/api/public/menu", (req, res) => {
   }
 
   let savedCustomer = null;
+  let customerOrders = [];
   const rawPhone = String(req.query.phone || "").trim();
+  const rawCustomerKey = String(req.query.k || "").trim();
   if (rawPhone) {
     const cleanPhone = normalizePhone(rawPhone);
-    const cust = (db.customers || []).find((c) => normalizePhone(c.phone) === cleanPhone);
-    const pastOrd = !cust
-      ? (db.orders || []).find((o) => normalizePhone(o.customer?.phone) === cleanPhone && o.customer?.address)
-      : null;
-    if (cust || pastOrd) {
-      const fallbackAddr = cust?.address || pastOrd?.customer?.address || "";
-      const list = Array.isArray(cust?.savedAddresses) && cust.savedAddresses.length > 0
-        ? cust.savedAddresses
-        : (fallbackAddr ? [{
-            id: "ADDR-DEFAULT",
-            label: "Home",
-            address: fallbackAddr,
-            areaName: cust?.areaName || pastOrd?.customer?.areaName || "",
-            distanceKm: cust?.distanceKm || pastOrd?.customer?.distanceKm || null,
-            lat: cust?.latitude || pastOrd?.customer?.latitude || null,
-            lng: cust?.longitude || pastOrd?.customer?.longitude || null
-          }] : []);
-      savedCustomer = {
-        name: cust?.name && cust.name !== "WhatsApp Customer" ? cust.name : (pastOrd?.customer?.name || ""),
-        address: fallbackAddr,
-        latitude: cust?.latitude || pastOrd?.customer?.latitude || null,
-        longitude: cust?.longitude || pastOrd?.customer?.longitude || null,
-        savedAddresses: list
-      };
+    const hasCustomerKey = verifyCustomerAccessKey(cleanPhone, rawCustomerKey, db, saveDb);
+    if (hasCustomerKey) {
+      const cust = (db.customers || []).find((c) => normalizePhone(c.phone) === cleanPhone);
+      const pastOrd = !cust
+        ? (db.orders || []).find((o) => normalizePhone(o.customer?.phone) === cleanPhone && o.customer?.address)
+        : null;
+      if (cust || pastOrd) {
+        const fallbackAddr = cust?.address || pastOrd?.customer?.address || "";
+        const list = Array.isArray(cust?.savedAddresses) && cust.savedAddresses.length > 0
+          ? cust.savedAddresses
+          : (fallbackAddr ? [{
+              id: "ADDR-DEFAULT",
+              label: "Home",
+              address: fallbackAddr,
+              areaName: cust?.areaName || pastOrd?.customer?.areaName || "",
+              distanceKm: cust?.distanceKm || pastOrd?.customer?.distanceKm || null,
+              lat: cust?.latitude || pastOrd?.customer?.latitude || null,
+              lng: cust?.longitude || pastOrd?.customer?.longitude || null
+            }] : []);
+        savedCustomer = {
+          phone: cleanPhone,
+          name: cust?.name && cust.name !== "WhatsApp Customer" ? cust.name : (pastOrd?.customer?.name || ""),
+          address: fallbackAddr,
+          latitude: cust?.latitude || pastOrd?.customer?.latitude || null,
+          longitude: cust?.longitude || pastOrd?.customer?.longitude || null,
+          savedAddresses: list
+        };
+      } else {
+        savedCustomer = { phone: cleanPhone, name: "", address: "", savedAddresses: [] };
+      }
+
+      customerOrders = (db.orders || [])
+        .filter((o) => o && o.status !== "Payment Pending" && normalizePhone(o.customer?.phone) === cleanPhone)
+        .slice(0, 30)
+        .map((o) => ({
+          orderId: o.orderId,
+          createdAt: o.createdAt,
+          status: o.status,
+          orderType: o.orderType || "LIVE",
+          tableNo: o.tableNo || null,
+          deliverySlot: o.deliverySlot || "",
+          total: o.total,
+          items: (o.items || []).map((i) => ({
+            name: i.name,
+            qty: i.qty || 1,
+            price: i.price,
+            lineTotal: i.lineTotal
+          })),
+          paymentStatus: o.payment?.status || "PENDING",
+          paymentMethod: o.payment?.method || "UPI",
+          isUpcoming: !["Delivered", "Cancelled", "Rejected"].includes(o.status),
+          trackUrl: getOrderTrackUrl(o.orderId),
+          invoiceUrl: getInvoiceUrl(o.orderId),
+          payUrl:
+            o.payment?.status === "PAID" || o.payment?.status === "PAY_AT_COUNTER"
+              ? null
+              : getDirectUpiPayUrl(o.orderId)
+        }));
     }
   }
 
@@ -723,7 +772,9 @@ app.get("/api/public/menu", (req, res) => {
     thaliSharingVegExtra: db.config?.thaliSharingVegExtra || 100,
     thaliSharingNonVegExtra: db.config?.thaliSharingNonVegExtra || 150,
     freeDeliveryThreshold: db.config?.freeDeliveryThreshold ?? 499,
-    savedCustomer
+    cashfreeEnabled: isCashfreeConfigured(),
+    savedCustomer,
+    customerOrders
   });
 });
 
@@ -840,6 +891,26 @@ app.delete("/api/public/saved-addresses/:id", (req, res) => {
   res.json({ ok: true, savedAddresses: cust?.savedAddresses || [] });
 });
 
+app.post("/api/public/cart-sync", (req, res) => {
+  const { phone = "", orderMode = "DELIVERY", items = [] } = req.body || {};
+  const cleanPhone = normalizePhone(String(phone || "").replace(/\D/g, ""));
+  if (!cleanPhone || cleanPhone.length < 10) {
+    return res.json({ ok: true, skipped: true });
+  }
+  const sess = getSession(cleanPhone);
+  sess.orderMode = String(orderMode || "DELIVERY").toUpperCase();
+  if (Array.isArray(items) && items.length > 0 && sess.orderMode === "DELIVERY") {
+    sess.cart = items.map((i) => ({ id: i.id, qty: Math.max(1, Number(i.qty) || 1) }));
+    sess.cartUpdatedAt = new Date().toISOString();
+    sess.abandonedReminderSent = false;
+  } else {
+    sess.cart = [];
+    sess.cartUpdatedAt = null;
+  }
+  saveWhatsAppSession(sess);
+  res.json({ ok: true });
+});
+
 app.post("/api/public/calculate-bill", (req, res) => {
   const info = getClientInfo(req);
   if (!checkRateLimit("pub_calc_bill", info.ip, 90, 60 * 1000).allowed) {
@@ -851,21 +922,25 @@ app.post("/api/public/calculate-bill", (req, res) => {
       ? { latitude: Number(lat), longitude: Number(lng), address }
       : address;
 
+  const isDineInOrTakeaway = orderType === "DINE_IN" || orderType === "TAKEAWAY";
   const pricing = calculateCartPricing({
     items,
-    location: orderType === "DINE_IN" ? { eligible: true, distanceKm: 0, deliveryCharge: 0 } : locInput,
-    address: orderType === "DINE_IN" ? "Dine-In" : address,
+    location: isDineInOrTakeaway ? { eligible: true, distanceKm: 0, deliveryCharge: 0 } : locInput,
+    address: orderType === "DINE_IN" ? "Dine-In" : orderType === "TAKEAWAY" ? "Takeaway" : address,
     thaliSharing: thaliSharing || null,
     couponCode: couponCode || null,
     customerPhone: phone || null
   });
 
-  if (orderType === "DINE_IN") {
+  if (isDineInOrTakeaway) {
     pricing.deliveryCharge = 0;
     pricing.baseDeliveryCharge = 0;
     pricing.isFreeDelivery = true;
-    pricing.packingCharge = 0;
-    pricing.total = Math.max(0, Math.round((pricing.subtotal - (pricing.couponDiscount || 0) + (pricing.gstAmount || 0)) * 100) / 100);
+    if (orderType === "DINE_IN") pricing.packingCharge = 0;
+    pricing.total = Math.max(
+      0,
+      Math.round((pricing.subtotal + (pricing.packingCharge || 0) - (pricing.couponDiscount || 0) + (pricing.gstAmount || 0)) * 100) / 100
+    );
   }
   res.json({ ok: true, pricing });
 });
@@ -897,27 +972,30 @@ app.post("/api/public/web-order", async (req, res) => {
     items = []
   } = req.body || {};
 
-  const isDineIn = String(orderType || "").toUpperCase() === "DINE_IN";
+  const normOrderType = String(orderType || "DELIVERY").toUpperCase();
+  const isDineIn = normOrderType === "DINE_IN";
+  const isTakeaway = normOrderType === "TAKEAWAY";
+  const isPickupOrDineIn = isDineIn || isTakeaway;
   const cleanTableLabel = isDineIn
     ? (String(tableNo || "1").trim().match(/^\d+$/) ? `Table ${String(tableNo || "1").trim()}` : String(tableNo || "Table 1").trim())
     : "";
 
   const cleanPhoneDigits = String(phone || "").replace(/\D/g, "");
-  if (!name.trim() || cleanPhoneDigits.length < 10 || (!isDineIn && !address.trim())) {
+  if (!name.trim() || cleanPhoneDigits.length < 10 || (!isPickupOrDineIn && !address.trim())) {
     return res.status(400).json({
       ok: false,
-      error: isDineIn
-        ? "Name and 10-digit mobile number are required for Dine-In order."
+      error: isPickupOrDineIn
+        ? `Name and 10-digit mobile number are required for ${isDineIn ? "Dine-In" : "Takeaway"} order.`
         : "Name, 10-digit WhatsApp number, and full delivery address are required."
     });
   }
 
   const cleanPhone = normalizePhone(cleanPhoneDigits);
   let resolvedLoc;
-  if (isDineIn) {
+  if (isPickupOrDineIn) {
     resolvedLoc = {
       eligible: true,
-      locality: `Dine-In (${cleanTableLabel})`,
+      locality: isDineIn ? `Dine-In (${cleanTableLabel})` : "Takeaway (Chandivali Kitchen)",
       distanceKm: 0,
       deliveryCharge: 0,
       latitude: null,
@@ -947,7 +1025,7 @@ app.post("/api/public/web-order", async (req, res) => {
   const pricing = calculateCartPricing({
     items,
     location: resolvedLoc,
-    address: isDineIn ? `Dine-In • ${cleanTableLabel}` : address.trim(),
+    address: isDineIn ? `Dine-In • ${cleanTableLabel}` : isTakeaway ? "Takeaway • Chandivali Kitchen" : address.trim(),
     thaliSharing: thaliSharing || null,
     couponCode: couponCode || null,
     customerPhone: cleanPhone
@@ -959,18 +1037,31 @@ app.post("/api/public/web-order", async (req, res) => {
     return res.status(400).json({ ok: false, error: pricing.couponError });
   }
 
-  if (isDineIn) {
+  if (isPickupOrDineIn) {
     pricing.deliveryCharge = 0;
     pricing.baseDeliveryCharge = 0;
     pricing.isFreeDelivery = true;
-    pricing.packingCharge = 0;
-    pricing.total = Math.max(0, Math.round((pricing.subtotal - (pricing.couponDiscount || 0) + (pricing.gstAmount || 0)) * 100) / 100);
+    if (isDineIn) pricing.packingCharge = 0;
+    pricing.total = Math.max(
+      0,
+      Math.round((pricing.subtotal + (pricing.packingCharge || 0) - (pricing.couponDiscount || 0) + (pricing.gstAmount || 0)) * 100) / 100
+    );
   }
 
-  const orderId = getNextOrderId();
+  const existingPendingIdx = (db.orders || []).findIndex(
+    (o) =>
+      o &&
+      o.status === "Payment Pending" &&
+      o.payment?.status !== "PAID" &&
+      o.payment?.status !== "PAY_AT_COUNTER" &&
+      normalizePhone(o.customer?.phone) === cleanPhone &&
+      Date.now() - new Date(o.createdAt || 0).getTime() < 60 * 60 * 1000
+  );
+  const orderId = existingPendingIdx >= 0 ? db.orders[existingPendingIdx].orderId : getNextOrderId();
   const otp = "";
-  const isPreOrder = !isDineIn && (!operatingStatus.isOpenForLive || !isLiveSlotLabel(deliverySlot));
-  const isCounterPay = isDineIn && String(paymentMode || "").toUpperCase() === "PAY_AT_COUNTER";
+  const isPreOrder = !isPickupOrDineIn && (!operatingStatus.isOpenForLive || !isLiveSlotLabel(deliverySlot));
+  const isCounterPay = isPickupOrDineIn && String(paymentMode || "").toUpperCase() === "PAY_AT_COUNTER";
+  const payKey = computeInvoiceAccessKey(orderId, db, saveDb);
   const payUrl = getDirectUpiPayUrl(orderId);
   const trackUrl = getOrderTrackUrl(orderId);
 
@@ -1015,24 +1106,40 @@ app.post("/api/public/web-order", async (req, res) => {
   const customerObj = {
     name: name.trim().slice(0, 80),
     phone: cleanPhone,
-    areaId: isDineIn ? "dine_in" : (resolvedLoc.locality || "mumbai").toLowerCase().replace(/[^a-z0-9]/g, ""),
-    areaName: isDineIn ? `🍽️ Dine-In (${cleanTableLabel})` : `${resolvedLoc.locality || "Mumbai"} (${resolvedLoc.distanceKm} km from Chandivali)`,
-    distanceKm: isDineIn ? 0 : resolvedLoc.distanceKm,
+    areaId: isDineIn ? "dine_in" : isTakeaway ? "takeaway" : (resolvedLoc.locality || "mumbai").toLowerCase().replace(/[^a-z0-9]/g, ""),
+    areaName: isDineIn
+      ? `🍽️ Dine-In (${cleanTableLabel})`
+      : isTakeaway
+      ? "🛍️ Takeaway (Chandivali Kitchen)"
+      : `${resolvedLoc.locality || "Mumbai"} (${resolvedLoc.distanceKm} km from Chandivali)`,
+    distanceKm: isPickupOrDineIn ? 0 : resolvedLoc.distanceKm,
     deliveryFee: pricing.deliveryCharge,
-    address: isDineIn ? `Dine-In • ${cleanTableLabel}` : address.trim().slice(0, 260),
-    landmark: isDineIn ? cleanTableLabel : (resolvedLoc.locality || "Mumbai"),
-    latitude: isDineIn ? null : (resolvedLoc.latitude || null),
-    longitude: isDineIn ? null : (resolvedLoc.longitude || null)
+    address: isDineIn
+      ? `Dine-In • ${cleanTableLabel}`
+      : isTakeaway
+      ? "Takeaway • Chandivali Kitchen"
+      : address.trim().slice(0, 260),
+    landmark: isDineIn ? cleanTableLabel : isTakeaway ? "Takeaway" : (resolvedLoc.locality || "Mumbai"),
+    latitude: isPickupOrDineIn ? null : (resolvedLoc.latitude || null),
+    longitude: isPickupOrDineIn ? null : (resolvedLoc.longitude || null)
   };
 
   const order = {
     orderId,
     otp,
     createdAt: new Date().toISOString(),
-    source: isDineIn ? `Dine-In QR (${cleanTableLabel})` : "Direct Web Menu (0% Commission)",
-    orderType: isDineIn ? "DINE_IN" : (isPreOrder ? "PRE_ORDER" : "LIVE"),
+    source: isDineIn
+      ? `Dine-In QR (${cleanTableLabel})`
+      : isTakeaway
+      ? "Direct Web Menu (Takeaway)"
+      : "Direct Web Menu (0% Commission)",
+    orderType: isDineIn ? "DINE_IN" : isTakeaway ? "TAKEAWAY" : (isPreOrder ? "PRE_ORDER" : "LIVE"),
     tableNo: isDineIn ? cleanTableLabel : null,
-    deliverySlot: isDineIn ? `Dine-In • ${cleanTableLabel}` : (deliverySlot || "Now (35–50 mins)"),
+    deliverySlot: isDineIn
+      ? `Dine-In • ${cleanTableLabel}`
+      : isTakeaway
+      ? "Takeaway • Ready in 20–25 mins"
+      : (deliverySlot || "Now (35–50 mins)"),
     status: isCounterPay ? "Preparing" : "Payment Pending",
     ownerDecision: "Accepted",
     items: finalItems,
@@ -1057,7 +1164,7 @@ app.post("/api/public/web-order", async (req, res) => {
     payment: isCounterPay
       ? {
           method: "COUNTER",
-          provider: "Pay at Counter (Dine-In)",
+          provider: isDineIn ? "Pay at Counter (Dine-In)" : "Pay at Counter (Takeaway)",
           status: "PAY_AT_COUNTER",
           razorpayPaymentId: null,
           razorpayLinkId: null,
@@ -1066,7 +1173,9 @@ app.post("/api/public/web-order", async (req, res) => {
         }
       : {
           method: "UPI",
-          provider: isDineIn ? "Dine-In QR UPI (0% Fee)" : "Direct Web Menu UPI QR (0% Fee)",
+          provider: isCashfreeConfigured()
+            ? "Cashfree PG"
+            : (isDineIn ? "Dine-In QR UPI (0% Fee)" : "Direct Web Menu UPI QR (0% Fee)"),
           status: "PENDING_UPI_QR",
           razorpayPaymentId: null,
           razorpayLinkId: null,
@@ -1082,11 +1191,20 @@ app.post("/api/public/web-order", async (req, res) => {
           phone: "",
           trackingUrl: ""
         }
+      : isTakeaway
+      ? {
+          provider: "TAKEAWAY",
+          bookingStatus: "TAKEAWAY",
+          name: "🛍️ Self Pickup / Takeaway",
+          bike: "Counter Pickup",
+          phone: "",
+          trackingUrl: ""
+        }
       : {
           provider: "BORZO",
           bookingStatus: "PENDING",
-          name: "Scheduled after UPI payment",
-          bike: "2-Wheeler (Borzo Express)",
+          name: "Scheduled after payment",
+          bike: "2-Wheeler (Express)",
           phone: "",
           trackingUrl: ""
         },
@@ -1094,11 +1212,17 @@ app.post("/api/public/web-order", async (req, res) => {
     feedback: null
   };
 
-  db.orders.unshift(order);
-  try {
-    deductInventoryForOrder(order);
-  } catch (invErr) {
-    console.error("Inventory deduction error (Web):", invErr.message);
+  if (existingPendingIdx >= 0) {
+    db.orders[existingPendingIdx] = order;
+  } else {
+    db.orders.unshift(order);
+  }
+  if (isCounterPay) {
+    try {
+      deductInventoryForOrder(order);
+    } catch (invErr) {
+      console.error("Inventory deduction error (Web Counter):", invErr.message);
+    }
   }
   const sess = getSession(cleanPhone);
   sess.lastOrderId = order.orderId;
@@ -1106,7 +1230,7 @@ app.post("/api/public/web-order", async (req, res) => {
   sess.address = customerObj.address;
   sess.locationInfo = resolvedLoc;
   try {
-    if (!isDineIn) {
+    if (!isPickupOrDineIn) {
       saveCustomerAddressEntry({
         phone: cleanPhone,
         name: customerObj.name,
@@ -1120,41 +1244,60 @@ app.post("/api/public/web-order", async (req, res) => {
     }
   } catch (_) {}
 
-  const itemSummary = finalItems.map((i) => `${i.name} x${i.qty}`).join(", ");
-  addOwnerNotification({
-    type: isDineIn ? "NEW_DINE_IN_ORDER" : "NEW_WEB_ORDER",
-    orderId: order.orderId,
-    title: isDineIn
-      ? `🍽️ Dine-In ${cleanTableLabel} #${order.orderId} • ₹${order.total} (${isCounterPay ? "Pay at Counter" : "Awaiting UPI"})`
-      : `🌐 New Direct Web Order #${order.orderId} • ₹${order.total} (Awaiting UPI)`,
-    message: `${customerObj.name} (+${cleanPhone}) • ${customerObj.areaName} • Items: ${itemSummary}${order.kitchenNotes ? ` • Chef Note: ${order.kitchenNotes}` : ""}`
-  });
+  if (isCounterPay) {
+    const itemSummary = finalItems.map((i) => `${i.name} x${i.qty}`).join(", ");
+    addOwnerNotification({
+      type: isDineIn ? "NEW_DINE_IN_ORDER" : "NEW_TAKEAWAY_ORDER",
+      orderId: order.orderId,
+      title: isDineIn
+        ? `🍽️ Dine-In ${cleanTableLabel} #${order.orderId} • ₹${order.total} (Pay via Counter)`
+        : `🛍️ Takeaway #${order.orderId} • ₹${order.total} (Pay via Counter)`,
+      message: `${customerObj.name} (+${cleanPhone}) • ${customerObj.areaName} • Items: ${itemSummary}${order.kitchenNotes ? ` • Chef Note: ${order.kitchenNotes}` : ""}`
+    });
+  }
 
-  // Send WhatsApp UPI link if customer has an open 24h chat window
-  const thread = db.chatThreads?.[cleanPhone];
-  const canMessageCust =
-    thread &&
-    Array.isArray(thread.messages) &&
-    thread.messages.some(
-      (m) => m.direction === "incoming" && Date.now() - new Date(m.timestamp || 0).getTime() <= 24 * 60 * 60 * 1000
-    );
-  if (canMessageCust) {
+  // Send ONLY ONE clean "Your order is confirmed" message when confirmed immediately (Pay via Counter).
+  // For online Cashfree payments, the single confirmation message is sent automatically upon Cashfree payment verification.
+  if (isCounterPay) {
+    const modeLabel = isDineIn ? `🍽️ Dine-In (${cleanTableLabel})` : "🛍️ Takeaway";
     await sendWhatsAppMessage(cleanPhone, {
-      type: "interactive",
-      interactive: {
-        type: "button",
-        header: { type: "text", text: `💳 Pay ₹${order.total} (#${order.orderId})` },
-        body: {
-          text:
-            `Thank you ${customerObj.name}! Complete your *₹${order.total}* UPI payment to start cooking:\n` +
-            `👉 ${payUrl}\n\n` +
-            `Tap *✅ I Have Paid* once done:`
-        },
-        action: {
-          buttons: [{ type: "reply", reply: { id: `CUST_PAID_${order.orderId}`, title: "✅ I Have Paid" } }]
-        }
+      type: "text",
+      text: {
+        body:
+          `✅ *Your order is confirmed! (#${order.orderId})*\n` +
+          `• ${modeLabel}\n` +
+          `• Total: *₹${order.total}* (Pay via Counter)\n` +
+          `• Invoice: ${getInvoiceUrl(order.orderId)}`
       }
     });
+  }
+
+  let cashfreeSession = null;
+  if (!isCounterPay && isCashfreeConfigured()) {
+    try {
+      const pubBase = (global.LIVE_PUBLIC_BASE_URL || process.env.PUBLIC_INVOICE_BASE_URL || "https://gaavcurry.aurafam.in").replace(/\/$/, "");
+      const cfKey = computeInvoiceAccessKey(order.orderId, db, saveDb);
+      const cfReturnUrl = `${pubBase}/pay/${encodeURIComponent(order.orderId)}?k=${cfKey}&cf_order={order_id}`;
+      const cfNotifyUrl = `${pubBase}/api/webhooks/cashfree`;
+      const cfRes = await createCashfreeOrderSession({
+        orderId: order.orderId,
+        amount: order.total,
+        customerName: customerObj.name,
+        customerPhone: customerObj.phone,
+        returnUrl: cfReturnUrl,
+        notifyUrl: cfNotifyUrl
+      });
+      if (cfRes && cfRes.ok && cfRes.paymentSessionId) {
+        order.payment.cashfreeOrderId = cfRes.cfOrderId;
+        cashfreeSession = {
+          env: cfRes.env || "production",
+          cfOrderId: cfRes.cfOrderId,
+          paymentSessionId: cfRes.paymentSessionId
+        };
+      }
+    } catch (cfErr) {
+      console.error("Cashfree direct session error:", cfErr.message);
+    }
   }
 
   saveDb(db);
@@ -1165,8 +1308,10 @@ app.post("/api/public/web-order", async (req, res) => {
     tableNo: order.tableNo,
     paymentMode: isCounterPay ? "PAY_AT_COUNTER" : "UPI_NOW",
     total: order.total,
+    payKey,
     payUrl,
-    trackUrl
+    trackUrl,
+    cashfreeSession
   });
 });
 
@@ -1219,7 +1364,7 @@ app.get("/api/invoices/:orderId", async (req, res) => {
       restaurant: {
         name: db.config.name || "Gaav Curry • Chav Maharashtrachi",
         tagline: db.config.tagline || "Gavran chav, ghar sarkha!",
-        address: db.config.kitchenAddress || "Shop 4, Nahar Amrit Shakti Road, Chandivali, Powai, Mumbai - 400072",
+        address: db.config.kitchenAddress || "Shop No 2, Chandivali Farm Rd, opp. Boomrang, Chandivali, Powai, Mumbai, Maharashtra 400072",
         fssai: "21523068001243",
         gstin: db.config.gstNumber || "27AABCG4821M1Z5",
         phone: db.config.ownerPhone || "+91 98336 28782"
@@ -1283,86 +1428,17 @@ app.get("/api/pay/:orderId", async (req, res) => {
   });
 });
 
-app.post("/api/pay/:orderId/confirm-paid", async (req, res) => {
-  const info = getClientInfo(req);
-  if (!checkRateLimit("pay_confirm_paid", info.ip, 12, 10 * 60 * 1000).allowed) {
-    return res.status(429).json({ ok: false, error: "Too many confirmation attempts. Please wait a few minutes." });
-  }
-
-  const { orderId } = req.params;
-  const order = (db.orders || []).find((o) => o.orderId === orderId);
-  if (!order) return res.status(404).json({ ok: false, error: "Order not found." });
-
-  const hasValidKey = verifyInvoiceAccessKey(order.orderId, req.query.k, db, saveDb);
-  const hasOwnerSession = !!getValidSession(extractOwnerToken(req));
-  if (!hasValidKey && !hasOwnerSession) {
-    return res.status(403).json({
-      ok: false,
-      code: "PAY_KEY_REQUIRED",
-      error: "Valid payment link is required."
-    });
-  }
-
-  const utr = String(req.body?.utr || "").trim().slice(0, 32);
-  const result = await notifyCustomerMarkedUpiPaid(order, utr);
-  if (!result.ok) {
-    return res.status(400).json(result);
-  }
-
-  res.json({
-    ok: true,
-    alreadyPaid: !!result.alreadyPaid,
-    paymentStatus: result.paymentStatus,
-    trackUrl: getOrderTrackUrl(order.orderId)
+app.post("/api/pay/:orderId/confirm-paid", (req, res) => {
+  return res.status(410).json({
+    ok: false,
+    error: "Manual payment confirmation is disabled. All online payments are verified automatically via Cashfree."
   });
 });
 
-app.post("/api/pay/:orderId/upload-proof", upload.single("proof"), async (req, res) => {
-  const info = getClientInfo(req);
-  if (!checkRateLimit("pay_upload_proof", info.ip, 8, 10 * 60 * 1000).allowed) {
-    return res.status(429).json({ ok: false, error: "Too many upload attempts. Please wait a few minutes." });
-  }
-
-  const { orderId } = req.params;
-  const order = (db.orders || []).find((o) => o.orderId === orderId);
-  if (!order) return res.status(404).json({ ok: false, error: "Order not found." });
-
-  const hasValidKey = verifyInvoiceAccessKey(order.orderId, req.query.k, db, saveDb);
-  const hasOwnerSession = !!getValidSession(extractOwnerToken(req));
-  if (!hasValidKey && !hasOwnerSession) {
-    return res.status(403).json({ ok: false, error: "Valid payment link is required." });
-  }
-
-  if (!req.file || !req.file.buffer) {
-    return res.status(400).json({ ok: false, error: "Please select a valid screenshot image." });
-  }
-  const mime = String(req.file.mimetype || "").toLowerCase();
-  const extMap = { "image/jpeg": "jpg", "image/jpg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" };
-  const ext = extMap[mime];
-  if (!ext) {
-    return res.status(400).json({ ok: false, error: "Only JPG, PNG, or WEBP screenshot images are allowed." });
-  }
-
-  const safeOrderId = String(order.orderId).replace(/[^a-zA-Z0-9_-]/g, "");
-  const fileName = `proof-${safeOrderId}-${Date.now()}.${ext}`;
-  fs.writeFileSync(path.join(UPLOADS_PROOFS_DIR, fileName), req.file.buffer);
-  const publicProofUrl = `/uploads/proofs/${fileName}`;
-  const utr = String(req.body?.utr || "").trim().slice(0, 32);
-
-  logChatMessage({
-    phone: order.customer.phone,
-    name: order.customer.name || "Customer",
-    direction: "incoming",
-    text: `[📷 Payment Screenshot Uploaded for #${order.orderId}] ${publicProofUrl}${utr ? ` • Ref: ${utr}` : ""}`,
-    orderId: order.orderId
-  });
-
-  const result = await notifyCustomerMarkedUpiPaid(order, utr || "SCREENSHOT", publicProofUrl);
-  res.json({
-    ok: true,
-    proofUrl: publicProofUrl,
-    paymentStatus: result.paymentStatus || "AWAITING_OWNER_VERIFY",
-    trackUrl: getOrderTrackUrl(order.orderId)
+app.post("/api/pay/:orderId/upload-proof", (req, res) => {
+  return res.status(410).json({
+    ok: false,
+    error: "Manual payment screenshot upload is disabled. All online payments are verified automatically via Cashfree."
   });
 });
 
@@ -1551,7 +1627,7 @@ function computeKpis() {
       : "4.8";
 
   return {
-    totalOrders: db.orders.length,
+    totalOrders: validOrders.length,
     activeValidOrders: validOrders.length,
     cancelledOrdersCount: cancelledOrders.length,
     totalSales,
@@ -1590,13 +1666,15 @@ app.get("/api/bootstrap", (req, res) => {
     kpis.avgOrderValue = null;
   }
 
-  const enrichedOrders = (db.orders || []).map((o) => ({
-    ...o,
-    otp: o.partner?.borzoOtp || "",
-    invoiceKey: computeInvoiceAccessKey(o.orderId, db, saveDb),
-    payUrl: getDirectUpiPayUrl(o.orderId),
-    trackUrl: getOrderTrackUrl(o.orderId)
-  }));
+  const enrichedOrders = (db.orders || [])
+    .filter((o) => o && o.status !== "Payment Pending")
+    .map((o) => ({
+      ...o,
+      otp: o.partner?.borzoOtp || "",
+      invoiceKey: computeInvoiceAccessKey(o.orderId, db, saveDb),
+      payUrl: getDirectUpiPayUrl(o.orderId),
+      trackUrl: getOrderTrackUrl(o.orderId)
+    }));
 
   const walletSnap = getCachedBorzoWalletSnapshot();
   const borzoWallet = isStaff ? { ...walletSnap, balance: null } : walletSnap;
@@ -1808,8 +1886,8 @@ app.get("/api/admin/delivery-config", requireAdmin, (req, res) => {
       pickupName: String(d.pickupName || process.env.BORZO_PICKUP_NAME || db.config?.name || ""),
       pickupPhone: String(d.pickupPhone || process.env.BORZO_PICKUP_PHONE || db.config?.ownerPhone || ""),
       pickupAddress: String(d.pickupAddress || process.env.BORZO_PICKUP_ADDRESS || db.config?.kitchenAddress || ""),
-      pickupLat: String(d.pickupLat || process.env.BORZO_PICKUP_LAT || "19.1116"),
-      pickupLng: String(d.pickupLng || process.env.BORZO_PICKUP_LNG || "72.8963")
+      pickupLat: String(d.pickupLat || process.env.BORZO_PICKUP_LAT || "19.1149"),
+      pickupLng: String(d.pickupLng || process.env.BORZO_PICKUP_LNG || "72.8935")
     }
   });
 });
@@ -1841,8 +1919,8 @@ app.post("/api/admin/delivery-config", requireAdmin, (req, res) => {
     pickupName: String(b.pickupName ?? existing.pickupName ?? "").trim(),
     pickupPhone: String(b.pickupPhone ?? existing.pickupPhone ?? "").trim(),
     pickupAddress: String(b.pickupAddress ?? existing.pickupAddress ?? "").trim(),
-    pickupLat: String(b.pickupLat ?? existing.pickupLat ?? "19.1116").trim(),
-    pickupLng: String(b.pickupLng ?? existing.pickupLng ?? "72.8963").trim(),
+    pickupLat: String(b.pickupLat ?? existing.pickupLat ?? "19.1149").trim(),
+    pickupLng: String(b.pickupLng ?? existing.pickupLng ?? "72.8935").trim(),
     updatedAt: new Date().toISOString()
   };
 
@@ -1897,8 +1975,8 @@ app.delete("/api/admin/delivery-config", requireAdmin, (req, res) => {
     pickupName: db.config?.name || "",
     pickupPhone: db.config?.ownerPhone || "",
     pickupAddress: db.config?.kitchenAddress || "",
-    pickupLat: "19.1116",
-    pickupLng: "72.8963",
+    pickupLat: "19.1149",
+    pickupLng: "72.8935",
     updatedAt: new Date().toISOString()
   };
   syncDeliveryConfigToEnv();
@@ -2416,27 +2494,21 @@ app.post("/api/orders", async (req, res) => {
 
   if (sendUpiLinkMode) {
     await sendWhatsAppMessage(order.customer.phone, {
-      type: "interactive",
-      interactive: {
-        type: "button",
-        header: { type: "text", text: `💳 Pay ₹${order.total} (#${order.orderId})` },
-        body: {
-          text:
-            `Namaskar ${order.customer.name}! Your Gaav Curry order *#${order.orderId}* (${itemSummary}) is ready for confirmation.\n\n` +
-            `👉 *Pay ₹${order.total} via UPI QR / GPay / PhonePe:*\n${directPayUrl}\n\n` +
-            `🧾 *Bill Preview:* ${invoiceUrl}\n\n` +
-            `Tap *✅ I Have Paid* once completed:`
-        },
-        action: {
-          buttons: [{ type: "reply", reply: { id: `CUST_PAID_${order.orderId}`, title: "✅ I Have Paid" } }]
-        }
+      type: "text",
+      text: {
+        body:
+          `Namaskar ${order.customer.name}! Complete your *₹${order.total}* payment via Cashfree for Order *#${order.orderId}*:\n` +
+          `👉 ${directPayUrl}`
       }
     });
   } else {
     await sendWhatsAppMessage(order.customer.phone, {
       type: "text",
       text: {
-        body: `✅ *Gaav Curry Order Confirmed (${order.orderId})*\nSlot: ${order.deliverySlot}\nTotal Paid: ₹${order.total} (${order.payment.provider})\nDispatch: ${order.partner?.name || `Borzo auto-books at ${borzoSchedStr}`}${order.otp ? `\nBorzo OTP: *${order.otp}*` : ""}\n\n🧾 *View & Download Tax Invoice:* ${invoiceUrl}`
+        body:
+          `✅ *Your order is confirmed! (#${order.orderId})*\n` +
+          `• Amount: *₹${order.total}*\n` +
+          `• Invoice: ${invoiceUrl}`
       }
     });
   }
@@ -3445,11 +3517,27 @@ app.patch("/api/menu/:itemId", (req, res) => {
     "imageUrl"
   ];
 
+  const prevPrice = Number(item.price) || 0;
   updatable.forEach((field) => {
     if (req.body[field] !== undefined) {
       item[field] = field === "price" ? Number(req.body[field]) : req.body[field];
     }
   });
+
+  const nextPrice = Number(item.price) || 0;
+  if (nextPrice <= 0) {
+    item.price = 0;
+    item.inStock = false;
+    if (req.body.inStock === true && req.body.price === undefined) {
+      return res.status(400).json({
+        ok: false,
+        error: "Set a price greater than ₹0 first to enable this dish for ordering."
+      });
+    }
+  } else if (prevPrice <= 0 && req.body.price !== undefined) {
+    // Automatically re-enable ordering when price changes from 0 to > 0
+    item.inStock = true;
+  }
 
   if (Array.isArray(req.body?.recipeItems)) {
     try {
@@ -3497,7 +3585,7 @@ app.post("/api/menu", requireAdmin, (req, res) => {
     quantity: String(quantity || "1 Portion").trim(),
     description: description.trim(),
     badge: badge.trim(),
-    inStock: true,
+    inStock: (Number(price) || 0) > 0,
     isThali: !!isThali || category.toLowerCase().includes("thali"),
     thaliType: isVeg ? "veg" : "nonveg",
     isAPS: !!isAPS,
@@ -4505,30 +4593,7 @@ app.post("/api/webhooks/whatsapp", async (req, res) => {
         wamid: incomingWamid
       });
 
-      // If customer had an unpaid order waiting for UPI, automatically attach screenshot & alert Kitchen!
-      if (pendingOrder && (incomingMediaObj.kind === "image" || incomingMediaObj.kind === "document")) {
-        await notifyCustomerMarkedUpiPaid(
-          pendingOrder,
-          incomingMediaObj.caption || "WA_SCREENSHOT",
-          savedMediaUrl || "WHATSAPP_MEDIA"
-        );
-        const trackUrl = getOrderTrackUrl(pendingOrder.orderId);
-        await sendWhatsAppMessage(fromPhone, {
-          type: "text",
-          text: {
-            body:
-              `✅ *Payment Screenshot Received (#${pendingOrder.orderId})!*\n` +
-              `Thank you ${pendingOrder.customer?.name || ""}! Our kitchen team is verifying your *₹${pendingOrder.total}* UPI transfer and starting your fresh Gavran meal right away. 🍛\n\n` +
-              `📍 *Track Live Order Status:*\n${trackUrl}`
-          }
-        });
-        return res.status(200).json({
-          ok: true,
-          mediaHandled: true,
-          paymentVerificationTriggered: pendingOrder.orderId,
-          proofUrl: savedMediaUrl
-        });
-      }
+      // Manual payment screenshot auto-claim intentionally removed — all online payments are verified automatically via Cashfree.
 
       // Otherwise if image had a text caption, process caption; else notify Dashboard CRM
       if (!incomingMediaObj.caption) {

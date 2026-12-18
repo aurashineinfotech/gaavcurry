@@ -55,13 +55,13 @@ function isBorzoConfigured() {
  */
 function getPickupLocationConfig() {
   return {
-    address: process.env.BORZO_PICKUP_ADDRESS || "Shop 4, Nahar Amrit Shakti Road, Chandivali, Powai, Mumbai - 400072",
+    address: process.env.BORZO_PICKUP_ADDRESS || "Shop No 2, Chandivali Farm Rd, opp. Boomrang, Chandivali, Powai, Mumbai, Maharashtra 400072",
     contact_person: {
       name: process.env.BORZO_PICKUP_NAME || "Gaav Curry Kitchen Chandivali",
       phone: normalizePhoneDigits(process.env.BORZO_PICKUP_PHONE || db.config.ownerPhone || "919820112233")
     },
-    latitude: Number(process.env.BORZO_PICKUP_LAT) || 19.1116,
-    longitude: Number(process.env.BORZO_PICKUP_LNG) || 72.8963
+    latitude: Number(process.env.BORZO_PICKUP_LAT) || 19.1149,
+    longitude: Number(process.env.BORZO_PICKUP_LNG) || 72.8935
   };
 }
 
@@ -169,7 +169,7 @@ async function calculateBorzoPrice({ dropoffAddress, dropoffPhone, dropoffName, 
       locality: loc.locality,
       message: loc.eligible
         ? `Borzo Express Mumbai Delivery (${loc.distanceKm} km • ${loc.locality})`
-        : `Location exceeds 40 km delivery radius (${loc.distanceKm} km)`
+        : `Location exceeds ${MAX_DELIVERY_RADIUS_KM} km delivery radius (${loc.distanceKm} km)`
     };
   }
 
@@ -213,7 +213,7 @@ async function calculateBorzoPrice({ dropoffAddress, dropoffPhone, dropoffName, 
       locality: loc.locality,
       message: loc.eligible
         ? `Borzo Express Mumbai Delivery (${loc.distanceKm} km • ${loc.locality})`
-        : `Location exceeds 40 km delivery radius (${loc.distanceKm} km)`
+        : `Location exceeds ${MAX_DELIVERY_RADIUS_KM} km delivery radius (${loc.distanceKm} km)`
     };
   }
 }

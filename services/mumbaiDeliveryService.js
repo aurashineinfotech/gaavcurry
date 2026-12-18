@@ -1,22 +1,22 @@
 /**
- * Mumbai Metropolitan Region (MMR) 40 km Delivery & Geocoding Service
+ * Mumbai Metropolitan Region (MMR) 10 km Delivery & Geocoding Service
  * For Gaav Curry (Chandivali Kitchen, Powai, Mumbai)
- * Covers: Mumbai City, Mumbai Suburban, Thane, Navi Mumbai, Mira-Bhayandar (Up to 40 km)
+ * Covers: Local Mumbai Suburban & Powai/Chandivali zones (Up to 10 km)
  */
 
 const KITCHEN_COORDS = {
-  lat: 19.1116,
-  lng: 72.8963,
-  address: "Shop 4, Nahar Amrit Shakti Road, Chandivali, Powai, Mumbai - 400072",
+  lat: 19.1149,
+  lng: 72.8935,
+  address: "Shop No 2, Chandivali Farm Rd, opp. Boomrang, Chandivali, Powai, Mumbai, Maharashtra 400072",
   landmark: "Near Nahar Medical Centre, Chandivali"
 };
 
-const MAX_DELIVERY_RADIUS_KM = 40.0;
+const MAX_DELIVERY_RADIUS_KM = 10.0;
 
 // Comprehensive locality mapping across Mumbai MMR & surrounding regions with coordinates and road distance from Chandivali
 const MUMBAI_LOCALITIES = [
   // 0 - 3 km (Immediate Local)
-  { id: "chandivali", name: "Chandivali", lat: 19.1116, lng: 72.8963, distanceKm: 1.0, pincodes: ["400072"], keywords: ["chandivali", "nahar", "amrit shakti", "sangharsh nagar", "mhada chandivali"] },
+  { id: "chandivali", name: "Chandivali", lat: 19.1149, lng: 72.8935, distanceKm: 1.0, pincodes: ["400072"], keywords: ["chandivali", "nahar", "amrit shakti", "sangharsh nagar", "mhada chandivali"] },
   { id: "powai", name: "Powai", lat: 19.1176, lng: 72.9060, distanceKm: 2.5, pincodes: ["400076"], keywords: ["powai", "hiranandani", "iit bombay", "iit powai", "rambaug", "lake homes", "central avenue"] },
 
   // 3 - 6 km
@@ -100,12 +100,7 @@ function getDistanceSlabLabel(km) {
   if (km <= 3) return "0–3 km";
   if (km <= 6) return "3–6 km";
   if (km <= 10) return "6–10 km";
-  if (km <= 15) return "10–15 km";
-  if (km <= 20) return "15–20 km";
-  if (km <= 25) return "20–25 km";
-  if (km <= 30) return "25–30 km";
-  if (km <= 40) return "30–40 km";
-  return "Outside 40 km Limit";
+  return "Outside 10 km Limit";
 }
 
 /**
@@ -245,7 +240,7 @@ function extractCoordsFromText(rawText) {
 
 /**
  * Resolves an address string, Google Maps URL, pin code, or GPS location across Mumbai MMR
- * Enforces strict <= 40 km delivery eligibility radius.
+ * Enforces strict <= 10 km delivery eligibility radius.
  */
 function resolveMumbaiLocation(input, subtotal = 0, options = {}) {
   const maxRadiusKm = Number(options.maxDeliveryRadiusKm) || MAX_DELIVERY_RADIUS_KM;
@@ -339,7 +334,7 @@ function resolveMumbaiLocation(input, subtotal = 0, options = {}) {
         maxRadiusKm,
         locality: city.charAt(0).toUpperCase() + city.slice(1),
         distanceKm: 180,
-        slab: "Outside 40 km Limit",
+        slab: "Outside 10 km Limit",
         deliveryCharge: 0,
         isFreeDelivery: false,
         standardCharge: 0,
@@ -386,7 +381,7 @@ function resolveMumbaiLocation(input, subtotal = 0, options = {}) {
         locality: `Outer MMR (Pincode ${pin})`,
         pincode: pin,
         distanceKm: 48,
-        slab: "Outside 40 km Limit",
+        slab: "Outside 10 km Limit",
         deliveryCharge: 0,
         isFreeDelivery: false,
         standardCharge: 0,
@@ -403,7 +398,7 @@ function resolveMumbaiLocation(input, subtotal = 0, options = {}) {
         locality: `Pincode ${pin}`,
         pincode: pin,
         distanceKm: 120,
-        slab: "Outside 40 km Limit",
+        slab: "Outside 10 km Limit",
         deliveryCharge: 0,
         isFreeDelivery: false,
         standardCharge: 0,

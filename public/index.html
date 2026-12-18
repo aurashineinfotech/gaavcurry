@@ -91,10 +91,10 @@
 
       <!-- Right: Action Pills, Master Controls, Alerts & Admin -->
       <div class="topbar-right">
-        <!-- Live Borzo Courier Wallet Balance Pill (Admin Only) -->
-        <button id="borzoWalletPill" class="borzo-wallet-pill admin-only-el desktop-only" onclick="refreshBorzoWallet(true)" title="Live Borzo Courier Wallet Balance (Click to refresh)">
+        <!-- Courier Wallet Pill Hidden -->
+        <button id="borzoWalletPill" class="borzo-wallet-pill admin-only-el desktop-only" style="display:none !important;" onclick="refreshBorzoWallet(true)">
           <span>🛵</span>
-          <span id="borzoWalletText">Borzo: Checking...</span>
+          <span id="borzoWalletText">Fleet</span>
         </button>
 
         <!-- Loud Kitchen Order Bell / Siren Toggle -->
@@ -200,7 +200,7 @@
     </div>
   </div>
 
-  <!-- ================= WHATSAPP NOT CONNECTED WARNING BANNER (ADMIN ONLY) ================= -->
+  <!-- Hidden per owner request: WhatsApp API configured directly on server
   <div id="whatsappNotConnectedBanner" class="pause-banner hidden" style="background:#fef2f2; border-bottom:1.5px solid #ef4444;">
     <div class="pause-banner-inner">
       <div style="display:flex; align-items:center; gap:12px;">
@@ -213,6 +213,7 @@
       <button class="btn-resume-now" style="background:#dc2626;" onclick="switchTab('whatsapp-setup')">⚙️ Setup WhatsApp Now →</button>
     </div>
   </div>
+  -->
 
   <!-- ================= TEMPORARY KITCHEN PAUSE ALERT BANNER ================= -->
   <div id="pauseAlertBanner" class="pause-banner hidden">
@@ -372,7 +373,7 @@
               <strong class="pulse-stat-value text-amber" id="pulseActiveQueue">0</strong>
             </div>
             <div class="pulse-stat-item">
-              <span class="pulse-stat-label">BORZO FLEET</span>
+              <span class="pulse-stat-label">DELIVERY ZONE</span>
               <strong class="pulse-stat-value text-green">10km OK</strong>
             </div>
             <div class="pulse-stat-item">
@@ -395,7 +396,7 @@
       </div>
 
       <!-- Collapsed Mini Pulse Indicator -->
-      <div class="sidebar-collapsed-pulse" title="Mumbai 10km Borzo Fleet & WhatsApp Bot Live">
+      <div class="sidebar-collapsed-pulse" title="10km Delivery Zone & WhatsApp Bot Live">
         <span class="pulse-indicator online"></span>
         <span class="collapsed-pulse-text">10KM</span>
       </div>
@@ -604,7 +605,7 @@
     <div class="menu-control-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
       <div>
         <h2 class="view-title">📦 Live Orders &amp; Kitchen Dispatch (CRUD)</h2>
-        <span class="view-subtitle">Real-time order processing, chef ticket status, and Borzo rider dispatch</span>
+        <span class="view-subtitle">Real-time order processing, Dine-In / Takeaway KOTs, and express dispatch</span>
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
         <button type="button" class="btn-action-primary" onclick="openRapidPosModal()" style="padding:9px 14px; font-size:0.82rem; background:#0f172a;">⌨️ New Bill (F2)</button>
@@ -628,7 +629,7 @@
       <div class="section-kpi-chip">
         <span class="kpi-chip-label">DELIVERED ORDERS</span>
         <strong class="kpi-chip-val text-green" id="ordersKpiDelivered">0</strong>
-        <span class="kpi-chip-sub">Delivered via Borzo / Pickup</span>
+        <span class="kpi-chip-sub">Completed (Dine-In / Takeaway / Delivery)</span>
       </div>
       <div class="section-kpi-chip">
         <span class="kpi-chip-label">FLEET COVERAGE</span>
@@ -668,7 +669,7 @@
             <th>ITEMS &amp; NOTES</th>
             <th>BILL TOTAL &amp; MODE</th>
             <th>KITCHEN STATUS</th>
-            <th>BORZO RIDER</th>
+            <th>ORDER TYPE / DISPATCH</th>
             <th>ACTIONS</th>
           </tr>
         </thead>
@@ -681,11 +682,8 @@
   <section id="viewChat" class="dashboard-view">
     <div id="waNotSetupBanner" style="display:none; margin-bottom:12px; padding:12px 16px; border-radius:10px; background:#fef2f2; border:1px solid #fecaca; color:#991b1b; display:none; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
       <div style="font-size:0.86rem; font-weight:700;">
-        ⚠️ WhatsApp API is not set up — incoming/outgoing live WhatsApp messages are disabled until you enter your Meta credentials.
+        ⚠️ WhatsApp API is not set up — incoming/outgoing live WhatsApp messages are currently inactive.
       </div>
-      <button type="button" class="btn-action-primary admin-only-el" onclick="switchTab('whatsapp-setup')" style="padding:7px 14px; font-size:0.8rem;">
-        🔌 Configure WhatsApp API →
-      </button>
     </div>
     <div class="whatsapp-inbox-container">
       <div class="chat-sidebar">
@@ -906,7 +904,7 @@
           <button class="filter-pill" data-cust-filter="VIP" onclick="setCustomerSegment('VIP')">⭐ VIPs (<span id="custCountVip">0</span>)</button>
           <button class="filter-pill" data-cust-filter="REPEAT" onclick="setCustomerSegment('REPEAT')">🔁 Frequent 2+ (<span id="custCountRepeat">0</span>)</button>
           <button class="filter-pill" data-cust-filter="POWAI" onclick="setCustomerSegment('POWAI')">📍 Powai / Chandivali</button>
-          <button class="filter-pill" data-cust-filter="EXTENDED" onclick="setCustomerSegment('EXTENDED')">🛵 10km Borzo Fleet</button>
+          <button class="filter-pill" data-cust-filter="EXTENDED" onclick="setCustomerSegment('EXTENDED')">🛵 Extended Zone</button>
         </div>
         <div class="table-search-inline">
           <input type="text" id="custSearchInput" placeholder="🔍 Search by name, phone, or address..." oninput="filterCustomersTable(this.value)" />
@@ -1050,7 +1048,7 @@
             <div id="deliveryGeofenceMap" style="width:100%; height:260px; background:#e2e8f0;"></div>
             <div style="background:#0f172a; color:#f8fafc; font-size:0.72rem; padding:5px 10px; display:flex; justify-content:space-between; align-items:center;">
               <span>👆 <strong>Click anywhere on the map</strong> or drag the pin to check 10 km eligibility</span>
-              <span id="mapLiveCoordBadge" style="color:#38bdf8; font-family:monospace;">19.1116, 72.8963</span>
+              <span id="mapLiveCoordBadge" style="color:#38bdf8; font-family:monospace;">19.1149, 72.8935</span>
             </div>
           </div>
 
@@ -1417,85 +1415,7 @@
     <div class="slots-timeline-grid" id="slotsTimelineGrid"></div>
   </section>
 
-  <!-- ================= VIEW 10: WHATSAPP CLOUD API SETUP ================= -->
-  <section id="viewWhatsappSetup" class="dashboard-view">
-    <div class="schedule-header">
-      <div>
-        <h2 class="view-title">🔌 WhatsApp Cloud API Setup</h2>
-        <span class="view-subtitle">Enter, update, test, or clear your Meta WhatsApp Business API credentials anytime from one place</span>
-      </div>
-      <button type="button" class="btn-refresh-schedule" onclick="loadWhatsappConfig()">🔄 Refresh Status</button>
-    </div>
-
-    <div id="waSetupStatusBanner" style="margin-bottom:16px; padding:14px 18px; border-radius:12px; border:1px solid #fecaca; background:#fef2f2; color:#991b1b; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
-      <div>
-        <strong id="waSetupStatusTitle" style="font-size:0.98rem;">⚠️ WhatsApp API is not set up</strong>
-        <div id="waSetupStatusSub" style="font-size:0.8rem; margin-top:2px; opacity:0.9;">Add your Phone Number ID, Access Token, and other Meta credentials below to activate live WhatsApp automation.</div>
-      </div>
-      <span id="waSetupStatusBadge" style="padding:5px 12px; border-radius:999px; font-size:0.75rem; font-weight:800; background:#fee2e2; color:#991b1b;">NOT CONFIGURED</span>
-    </div>
-
-    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:14px 18px; margin-bottom:16px;">
-      <div style="font-size:0.78rem; font-weight:800; color:#334155; margin-bottom:6px;">🌐 Meta Webhook Callback URL</div>
-      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-        <input type="text" id="waSetupCallbackUrl" readonly style="flex:1; min-width:240px; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; background:#fff; font-family:monospace; font-size:0.82rem; color:#0f172a;" />
-        <button type="button" class="btn-action-secondary" onclick="copyWhatsappCallbackUrl()" style="padding:9px 14px; font-size:0.8rem; border:1px solid #cbd5e1; border-radius:8px; background:#fff; cursor:pointer; font-weight:700;">📋 Copy URL</button>
-      </div>
-    </div>
-
-    <form id="waSetupForm" onsubmit="saveWhatsappConfig(event)" style="background:#fff; border:1px solid #e2e8f0; border-radius:14px; padding:20px;">
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:14px;">
-        <div>
-          <label style="display:block; font-size:0.78rem; font-weight:800; color:#1e293b; margin-bottom:5px;">Bot WhatsApp Number (Display)</label>
-          <input type="text" id="waInputBotNumber" placeholder="+1 555 181 7008 or +91 98..." style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem;" />
-        </div>
-        <div>
-          <label style="display:block; font-size:0.78rem; font-weight:800; color:#1e293b; margin-bottom:5px;">Phone Number ID *</label>
-          <input type="text" id="waInputPhoneId" placeholder="e.g. 1533304543191568" style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem; font-family:monospace;" />
-        </div>
-        <div>
-          <label style="display:block; font-size:0.78rem; font-weight:800; color:#1e293b; margin-bottom:5px;">WABA / Messaging Account ID</label>
-          <input type="text" id="waInputWabaId" placeholder="e.g. 1042727592184682" style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem; font-family:monospace;" />
-        </div>
-        <div>
-          <label style="display:block; font-size:0.78rem; font-weight:800; color:#1e293b; margin-bottom:5px;">Meta App ID</label>
-          <input type="text" id="waInputAppId" placeholder="e.g. 2003314557718594" style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem; font-family:monospace;" />
-        </div>
-        <div>
-          <label style="display:block; font-size:0.78rem; font-weight:800; color:#1e293b; margin-bottom:5px;">Meta App Secret</label>
-          <div style="display:flex; gap:6px;">
-            <input type="password" id="waInputAppSecret" placeholder="Leave blank to keep existing" style="flex:1; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem; font-family:monospace;" />
-            <button type="button" onclick="toggleInputVisibility('waInputAppSecret', this)" style="padding:0 10px; border:1px solid #cbd5e1; border-radius:8px; background:#f8fafc; cursor:pointer;">👁️</button>
-          </div>
-          <small id="waAppSecretHint" style="font-size:0.72rem; color:#64748b;"></small>
-        </div>
-        <div>
-          <label style="display:block; font-size:0.78rem; font-weight:800; color:#1e293b; margin-bottom:5px;">Webhook Verify Token</label>
-          <input type="text" id="waInputVerifyToken" placeholder="e.g. gaavcurry-whatsapp-verify-2026" style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem; font-family:monospace;" />
-        </div>
-        <div style="grid-column: 1 / -1;">
-          <label style="display:block; font-size:0.78rem; font-weight:800; color:#1e293b; margin-bottom:5px;">WhatsApp Access Token *</label>
-          <div style="display:flex; gap:6px;">
-            <input type="password" id="waInputAccessToken" placeholder="Paste Meta WhatsApp Access Token (EAA...)" style="flex:1; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem; font-family:monospace;" />
-            <button type="button" onclick="toggleInputVisibility('waInputAccessToken', this)" style="padding:0 10px; border:1px solid #cbd5e1; border-radius:8px; background:#f8fafc; cursor:pointer;">👁️</button>
-          </div>
-          <small id="waAccessTokenHint" style="font-size:0.72rem; color:#64748b;"></small>
-        </div>
-        <div>
-          <label style="display:block; font-size:0.78rem; font-weight:800; color:#1e293b; margin-bottom:5px;">Meta Graph API Version</label>
-          <input type="text" id="waInputApiVersion" value="v21.0" placeholder="v21.0" style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem; font-family:monospace;" />
-        </div>
-      </div>
-
-      <div id="waSetupFeedback" style="display:none; margin-top:14px; padding:10px 14px; border-radius:8px; font-size:0.84rem; font-weight:700;"></div>
-
-      <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:18px;">
-        <button type="submit" class="btn-action-primary" style="padding:10px 18px; font-size:0.85rem;">💾 Save &amp; Activate WhatsApp API</button>
-        <button type="button" onclick="testWhatsappConnection()" style="padding:10px 16px; font-size:0.85rem; border:1px solid #0284c7; color:#0369a1; background:#e0f2fe; border-radius:8px; font-weight:700; cursor:pointer;">🧪 Test Connection</button>
-        <button type="button" onclick="clearWhatsappConfig()" style="padding:10px 16px; font-size:0.85rem; border:1px solid #fca5a5; color:#991b1b; background:#fef2f2; border-radius:8px; font-weight:700; cursor:pointer; margin-left:auto;">🗑️ Clear / Disconnect API</button>
-      </div>
-    </form>
-  </section>
+  <!-- VIEW 10: WHATSAPP CLOUD API SETUP removed from UI per owner request (configured directly on server) -->
 
   <!-- ================= VIEW 13: DELIVERY PARTNER SETUP (OPTION A) ================= -->
   <section id="viewDeliverySetup" class="dashboard-view">
@@ -2385,7 +2305,7 @@
             <div id="orderModalGeofenceMap" style="width:100%; height:210px; background:#e2e8f0;"></div>
             <div style="background:#0f172a; color:#f8fafc; font-size:0.72rem; padding:4px 10px; display:flex; justify-content:space-between;">
               <span>👆 Click on map to drop customer delivery pin (Green circle = 10 km eligible zone)</span>
-              <span id="orderModalCoordLabel" style="color:#38bdf8; font-family:monospace;">19.1116, 72.8963</span>
+              <span id="orderModalCoordLabel" style="color:#38bdf8; font-family:monospace;">19.1149, 72.8935</span>
             </div>
           </div>
 
@@ -2472,6 +2392,7 @@
               <option value="Non-Veg Main">Non-Veg Main</option>
               <option value="Veg Main">Veg Main</option>
               <option value="Biryani &amp; Rice">Biryani &amp; Rice</option>
+              <option value="Chinese">Chinese</option>
               <option value="Breads">Breads &amp; Roti</option>
               <option value="Snacks &amp; Fasting">Snacks &amp; Fasting</option>
               <option value="Tandoori &amp; Starters">Tandoori &amp; Starters</option>
@@ -2554,6 +2475,7 @@
               <option value="Non-Veg Main">Non-Veg Main</option>
               <option value="Veg Main">Veg Main</option>
               <option value="Biryani &amp; Rice">Biryani &amp; Rice</option>
+              <option value="Chinese">Chinese</option>
               <option value="Breads">Breads &amp; Roti</option>
               <option value="Snacks &amp; Fasting">Snacks &amp; Fasting</option>
               <option value="Tandoori &amp; Starters">Tandoori &amp; Starters</option>
