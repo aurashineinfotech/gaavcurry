@@ -216,8 +216,8 @@ function syncPaymentConfigToEnv() {
     cfg.gstNumber = "27ABBFP6763D1Z6";
     saveDb(db);
   }
-  if (!cfg.merchantUpiId || cfg.merchantUpiId === "gaavcurry@upi") {
-    cfg.merchantUpiId = process.env.MERCHANT_UPI_ID || "gaavcurry01@okhdfcbank";
+  if (!cfg.merchantUpiId || cfg.merchantUpiId === "gaavcurry@upi" || cfg.merchantUpiId === "gaavcurry01@okhdfcbank") {
+    cfg.merchantUpiId = process.env.MERCHANT_UPI_ID || "paytmqr6vnxny@ptys";
     saveDb(db);
   }
   if (!cfg.bankDetails || !cfg.bankDetails.accountNumber) {
@@ -916,7 +916,7 @@ app.get("/api/public/menu", (req, res) => {
     thaliSharingNonVegExtra: db.config?.thaliSharingNonVegExtra || 150,
     freeDeliveryThreshold: db.config?.freeDeliveryThreshold ?? 499,
     checkoutPaymentMode: db.config?.checkoutPaymentMode || "BOTH",
-    merchantUpiId: db.config?.merchantUpiId || process.env.MERCHANT_UPI_ID || "gaavcurry01@okhdfcbank",
+    merchantUpiId: db.config?.merchantUpiId || process.env.MERCHANT_UPI_ID || "paytmqr6vnxny@ptys",
     bankDetails: db.config?.bankDetails || {
       accountName: "Parampara Foods",
       accountNumber: "59209833628782",
@@ -1390,7 +1390,7 @@ app.post("/api/public/web-order", async (req, res) => {
           razorpayPaymentId: null,
           razorpayLinkId: null,
           shortUrl: payUrl,
-          upiId: db.config?.merchantUpiId || process.env.MERCHANT_UPI_ID || "gaavcurry01@okhdfcbank"
+          upiId: db.config?.merchantUpiId || process.env.MERCHANT_UPI_ID || "paytmqr6vnxny@ptys"
         }
       : {
           method: "UPI",
@@ -1401,7 +1401,7 @@ app.post("/api/public/web-order", async (req, res) => {
           razorpayPaymentId: null,
           razorpayLinkId: null,
           shortUrl: payUrl,
-          upiId: db.config?.merchantUpiId || process.env.MERCHANT_UPI_ID || "gaavcurry01@okhdfcbank"
+          upiId: db.config?.merchantUpiId || process.env.MERCHANT_UPI_ID || "paytmqr6vnxny@ptys"
         },
     partner: isDineIn
       ? {
@@ -1528,7 +1528,7 @@ app.post("/api/public/web-order", async (req, res) => {
     orderType: order.orderType,
     tableNo: order.tableNo,
     paymentMode: isCounterPay ? "PAY_AT_COUNTER" : "UPI_NOW",
-    merchantUpiId: db.config?.merchantUpiId || process.env.MERCHANT_UPI_ID || "gaavcurry01@okhdfcbank",
+    merchantUpiId: db.config?.merchantUpiId || process.env.MERCHANT_UPI_ID || "paytmqr6vnxny@ptys",
     bankDetails: db.config?.bankDetails || {
       accountName: "Parampara Foods",
       accountNumber: "59209833628782",
@@ -1688,7 +1688,7 @@ app.get("/api/pay/:orderId", async (req, res) => {
     });
   }
 
-  const upiId = String(db.config?.merchantUpiId || process.env.MERCHANT_UPI_ID || "gaavcurry01@okhdfcbank").trim();
+  const upiId = String(db.config?.merchantUpiId || process.env.MERCHANT_UPI_ID || "paytmqr6vnxny@ptys").trim();
   const payeeName = String(db.config?.merchantPayeeName || "Gaav Curry Chandivali").trim();
   const amountFixed = Number(order.total || 0).toFixed(2);
   const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payeeName)}&am=${amountFixed}&cu=INR&tn=${encodeURIComponent("GaavCurry " + order.orderId)}`;
@@ -2745,7 +2745,7 @@ app.post("/api/orders", async (req, res) => {
           razorpayPaymentId: null,
           razorpayLinkId: null,
           shortUrl: directPayUrl,
-          upiId: db.config?.merchantUpiId || process.env.MERCHANT_UPI_ID || "gaavcurry01@okhdfcbank"
+          upiId: db.config?.merchantUpiId || process.env.MERCHANT_UPI_ID || "paytmqr6vnxny@ptys"
         }
       : {
           method: "UPI",
@@ -4205,7 +4205,7 @@ app.get("/api/delivery-areas", (req, res) => {
     gstRate: db.config.gstRate !== undefined ? db.config.gstRate : 5,
     gstType: db.config.gstType || "EXCLUSIVE",
     gstNumber: db.config.gstNumber || "27ABBFP6763D1Z6",
-    merchantUpiId: db.config.merchantUpiId || process.env.MERCHANT_UPI_ID || "gaavcurry01@okhdfcbank",
+    merchantUpiId: db.config.merchantUpiId || process.env.MERCHANT_UPI_ID || "paytmqr6vnxny@ptys",
     merchantPayeeName: db.config.merchantPayeeName || "Gaav Curry Chandivali",
     paymentMode: db.config.paymentMode || "AUTO"
   });
