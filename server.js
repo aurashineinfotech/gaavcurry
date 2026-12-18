@@ -329,9 +329,15 @@ function classifyDishCuisineAndSubCat(item) {
       item.category = "Starters";
       menuPriceUpdated = true;
     }
-    if (seafoodThaliDefaults[item.id] && (!item.price || Number(item.price) === 0)) {
-      item.price = seafoodThaliDefaults[item.id];
-      menuPriceUpdated = true;
+    if (seafoodThaliDefaults[item.id]) {
+      if (!item.price || Number(item.price) === 0) {
+        item.price = seafoodThaliDefaults[item.id];
+        menuPriceUpdated = true;
+      }
+      if (!item.inStock && Number(item.price) > 0 && !item._manualSoldOut) {
+        item.inStock = true;
+        menuPriceUpdated = true;
+      }
     }
     const cls = classifyDishCuisineAndSubCat(item);
     if (item.cuisine !== cls.cuisine || item.subCategory !== cls.subCategory) {
