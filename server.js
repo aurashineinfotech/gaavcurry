@@ -1128,7 +1128,7 @@ app.post("/api/public/calculate-bill", async (req, res) => {
     pricing.deliveryCharge = 0;
     pricing.baseDeliveryCharge = 0;
     pricing.isFreeDelivery = true;
-    if (orderType === "DINE_IN") pricing.packingCharge = 0;
+    pricing.packingCharge = 0;
     pricing.total = Math.max(
       0,
       Math.round((pricing.subtotal + (pricing.packingCharge || 0) - (pricing.couponDiscount || 0) + (pricing.gstAmount || 0)) * 100) / 100
@@ -1235,7 +1235,7 @@ app.post("/api/public/web-order", async (req, res) => {
     pricing.deliveryCharge = 0;
     pricing.baseDeliveryCharge = 0;
     pricing.isFreeDelivery = true;
-    if (isDineIn) pricing.packingCharge = 0;
+    pricing.packingCharge = 0;
     pricing.total = Math.max(
       0,
       Math.round((pricing.subtotal + (pricing.packingCharge || 0) - (pricing.couponDiscount || 0) + (pricing.gstAmount || 0)) * 100) / 100
@@ -2605,7 +2605,7 @@ app.post("/api/orders", async (req, res) => {
     pricing.deliveryCharge = 0;
     pricing.baseDeliveryCharge = 0;
     pricing.isFreeDelivery = true;
-    if (isDineInPos) pricing.packingCharge = 0;
+    pricing.packingCharge = 0;
     pricing.total = Math.max(0, Math.round((pricing.subtotal - (pricing.couponDiscount || 0) + (pricing.packingCharge || 0) + (pricing.gstAmount || 0)) * 100) / 100);
   } else if (!pricing.deliveryEligible) {
     const dist = pricing.resolvedLoc?.distanceKm || ">10";

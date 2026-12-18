@@ -585,6 +585,12 @@
           </div>
         </div>
 
+        <!-- Quick Switch to Takeaway at Address Step -->
+        <div id="checkoutDeliveryTakeawaySwitch" style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:9px; padding:7px 10px; margin-bottom:10px; font-size:0.74rem;">
+          <span style="color:#1e3a8a; font-weight:700;">🛵 Delivery selected</span>
+          <button type="button" onclick="setOrderMode('TAKEAWAY')" style="background:#1d4ed8; color:#fff; border:none; border-radius:6px; padding:4px 9px; font-size:0.72rem; font-weight:800; cursor:pointer; white-space:nowrap;">🛍️ Switch to Takeaway (₹0 Charges)</button>
+        </div>
+
         <!-- Saved Address Summary & Picker -->
         <div id="savedAddressSummaryBox" style="display:none; background:#f0fdf4; border:1.5px solid #86efac; border-radius:10px; padding:10px 12px; margin-bottom:10px;">
           <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
@@ -947,6 +953,7 @@
       const addrEd = document.getElementById("addressEditorBox");
       const sumBox = document.getElementById("savedAddressSummaryBox");
       const pickBox = document.getElementById("savedAddressPickerBox");
+      const delivSw = document.getElementById("checkoutDeliveryTakeawaySwitch");
       const stickySub = document.getElementById("stickySubtotalText");
 
       const packRow = document.getElementById("billPackingRow");
@@ -967,32 +974,35 @@
         if (addrEd) addrEd.style.display = "none";
         if (sumBox) sumBox.style.display = "none";
         if (pickBox) pickBox.style.display = "none";
+        if (delivSw) delivSw.style.display = "none";
         if (stickySub) stickySub.textContent = "Dine-In • Pay via Counter or Cashfree";
       } else if (webState.isTakeaway) {
-        if (heroSub) heroSub.textContent = "Takeaway / Self-Pickup • Chandivali Kitchen • Pay via Counter or Cashfree";
+        if (heroSub) heroSub.textContent = "Takeaway / Self-Pickup • Chandivali Kitchen • ₹0 Delivery";
         if (heroBadge) { heroBadge.style.display = "inline-block"; heroBadge.textContent = "🛍️ Takeaway"; }
         if (diBanner) diBanner.style.display = "block";
-        if (diText) diText.innerHTML = "🛍️ Takeaway / Self-Pickup &bull; Chandivali Kitchen";
+        if (diText) diText.innerHTML = `🛍️ Takeaway / Self-Pickup &bull; ₹0 Charges <button type="button" onclick="setOrderMode('DELIVERY')" style="margin-left:8px; background:#fff; border:1px solid #d97706; color:#92400e; border-radius:6px; padding:2px 8px; font-size:0.7rem; font-weight:800; cursor:pointer;">🛵 Switch to Delivery</button>`;
         if (diTableWrap) diTableWrap.style.display = "none";
-        if (diPay) diPay.style.display = "block";
+        if (diPay) syncOwnerPaymentModeUI();
         if (slotGrp) slotGrp.style.display = "none";
-        if (packRow) packRow.style.display = "flex";
+        if (packRow) packRow.style.display = "none";
         if (delivRow) delivRow.style.display = "none";
         if (addrEl) addrEl.removeAttribute("required");
         if (topBar) topBar.style.display = "none";
         if (addrEd) addrEd.style.display = "none";
         if (sumBox) sumBox.style.display = "none";
         if (pickBox) pickBox.style.display = "none";
-        if (stickySub) stickySub.textContent = "Takeaway • Pay via Counter or Cashfree";
+        if (delivSw) delivSw.style.display = "none";
+        if (stickySub) stickySub.textContent = "Takeaway • ₹0 Delivery Charges";
       } else {
-        if (heroSub) heroSub.textContent = "Chandivali Kitchen, Powai • Direct Delivery (Cashfree Online Payment)";
+        if (heroSub) heroSub.textContent = "Chandivali Kitchen, Powai • Direct 2-Wheeler Delivery";
         if (heroBadge) heroBadge.style.display = "none";
         if (diBanner) diBanner.style.display = "none";
-        if (diPay) diPay.style.display = "none";
+        if (diPay) syncOwnerPaymentModeUI();
         if (slotGrp) slotGrp.style.display = "block";
         if (packRow) packRow.style.display = "flex";
         if (delivRow) delivRow.style.display = "flex";
         if (topBar) topBar.style.display = "block";
+        if (delivSw) delivSw.style.display = "flex";
         if (webState.savedAddresses.length > 0 && webState.selectedAddressId) {
           if (sumBox) sumBox.style.display = "block";
           if (addrEd) addrEd.style.display = "none";
@@ -1416,7 +1426,7 @@
       } else {
         setOrderMode("DELIVERY");
         const modeModal = document.getElementById("orderModeModal");
-        if (modeModal) modeModal.style.display = "flex";
+        if (modeModal) modeModal.style.display = "none";
       }
 
       if (webState.isPickupOrDineIn) {
