@@ -235,7 +235,10 @@ function syncPaymentConfigToEnv() {
     "THA-022": 399, // Bangda Thali
     "THA-023": 399, // Bombil Thali
     "THA-024": 399, // Prawns Thali
-    "THA-025": 220  // Jawla (Sukat) Bhakari Thali
+    "THA-025": 220, // Jawla (Sukat) Bhakari Thali
+    "TAN-070": 550, // Pomfret Tava / Rava Fry
+    "TAN-071": 399, // Bombil Rava Fry
+    "TAN-072": 399  // Bangda Tava / Rava Fry
   };
   let menuPriceUpdated = false;
   if (Array.isArray(db.categories)) {
