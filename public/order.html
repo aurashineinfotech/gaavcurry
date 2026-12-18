@@ -475,11 +475,11 @@
 
   <div class="cats-strip" id="categoryStrip"></div>
 
-  <!-- Order Mode Switcher Bar (Delivery / Dine-In / Takeaway) -->
-  <div style="max-width:980px; margin:10px auto 0; padding:0 14px;">
-    <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; background:#f1f5f9; padding:5px; border-radius:12px; border:1px solid #e2e8f0;">
+  <!-- Order Mode Switcher Bar (Delivery / Takeaway; Dine-In auto-selected via Table QR) -->
+  <div id="orderModeBarWrap" style="max-width:980px; margin:10px auto 0; padding:0 14px;">
+    <div id="orderModeGrid" style="display:grid; grid-template-columns:repeat(2, 1fr); gap:8px; background:#f1f5f9; padding:5px; border-radius:12px; border:1px solid #e2e8f0;">
       <button type="button" id="modePillDelivery" onclick="setOrderMode('DELIVERY')" style="border:none; border-radius:9px; padding:8px 6px; font-size:0.78rem; font-weight:800; cursor:pointer; background:#065f46; color:#fff;">🛵 Delivery</button>
-      <button type="button" id="modePillDineIn" onclick="setOrderMode('DINE_IN')" style="border:none; border-radius:9px; padding:8px 6px; font-size:0.78rem; font-weight:800; cursor:pointer; background:transparent; color:#334155;">🍽️ Dine-In</button>
+      <button type="button" id="modePillDineIn" onclick="setOrderMode('DINE_IN')" style="display:none; border:none; border-radius:9px; padding:8px 6px; font-size:0.78rem; font-weight:800; cursor:pointer; background:transparent; color:#334155;">🍽️ Dine-In</button>
       <button type="button" id="modePillTakeaway" onclick="setOrderMode('TAKEAWAY')" style="border:none; border-radius:9px; padding:8px 6px; font-size:0.78rem; font-weight:800; cursor:pointer; background:transparent; color:#334155;">🛍️ Takeaway</button>
     </div>
   </div>
@@ -748,28 +748,18 @@
         <p style="font-size:0.8rem; color:#64748b;">Choose your order type to see exact pricing &amp; payment options</p>
       </div>
       <div style="display:flex; flex-direction:column; gap:10px;">
-        <button type="button" onclick="chooseOrderModeFromModal('DELIVERY')" style="display:flex; align-items:center; justify-content:space-between; gap:12px; text-align:left; background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:12px; padding:12px 14px; cursor:pointer;">
-          <div style="display:flex; align-items:center; gap:12px;">
-            <span style="font-size:1.5rem;">🛵</span>
-            <div>
-              <div style="font-size:0.92rem; font-weight:800; color:#334155;">Delivery</div>
-              <div style="font-size:0.74rem; color:#64748b;">Doorstep delivery • Direct Cashfree Payment</div>
-            </div>
-          </div>
-          <span style="background:#fef3c7; color:#92400e; font-size:0.68rem; font-weight:800; padding:3px 8px; border-radius:999px; white-space:nowrap;">Coming Soon</span>
-        </button>
-        <button type="button" onclick="chooseOrderModeFromModal('DINE_IN')" style="display:flex; align-items:center; gap:12px; text-align:left; background:#fffbeb; border:1.5px solid #f59e0b; border-radius:12px; padding:12px 14px; cursor:pointer;">
-          <span style="font-size:1.5rem;">🍽️</span>
+        <button type="button" onclick="chooseOrderModeFromModal('DELIVERY')" style="display:flex; align-items:center; gap:12px; text-align:left; background:#f0fdf4; border:1.5px solid #16a34a; border-radius:12px; padding:12px 14px; cursor:pointer;">
+          <span style="font-size:1.5rem;">🛵</span>
           <div>
-            <div style="font-size:0.92rem; font-weight:800; color:#92400e;">Dine-In</div>
-            <div style="font-size:0.74rem; color:#475569;">Eat at restaurant • Pay via Counter or Cashfree</div>
+            <div style="font-size:0.92rem; font-weight:800; color:#065f46;">Delivery</div>
+            <div style="font-size:0.74rem; color:#475569;">Doorstep 2-wheeler instant delivery • Online / Manual Pay</div>
           </div>
         </button>
         <button type="button" onclick="chooseOrderModeFromModal('TAKEAWAY')" style="display:flex; align-items:center; gap:12px; text-align:left; background:#eff6ff; border:1.5px solid #3b82f6; border-radius:12px; padding:12px 14px; cursor:pointer;">
           <span style="font-size:1.5rem;">🛍️</span>
           <div>
             <div style="font-size:0.92rem; font-weight:800; color:#1e40af;">Takeaway</div>
-            <div style="font-size:0.74rem; color:#475569;">Self-pickup from kitchen • Pay via Counter or Cashfree</div>
+            <div style="font-size:0.74rem; color:#475569;">Self-pickup from kitchen • Online / Counter Pay</div>
           </div>
         </button>
       </div>
@@ -927,11 +917,7 @@
     };
 
     window.setOrderMode = function (mode) {
-      if (mode === "DELIVERY") {
-        alert("🛵 Delivery is Coming Soon! Please choose Dine-In or Takeaway for now.");
-        return;
-      }
-      const norm = ["DINE_IN", "TAKEAWAY"].includes(mode) ? mode : "DINE_IN";
+      const norm = ["DELIVERY", "DINE_IN", "TAKEAWAY"].includes(mode) ? mode : "DELIVERY";
       webState.orderMode = norm;
       webState.isDineIn = norm === "DINE_IN";
       webState.isTakeaway = norm === "TAKEAWAY";
@@ -1020,10 +1006,6 @@
     };
 
     window.chooseOrderModeFromModal = function (mode) {
-      if (mode === "DELIVERY") {
-        alert("🛵 Delivery is Coming Soon! Please choose Dine-In or Takeaway for now.");
-        return;
-      }
       const m = document.getElementById("orderModeModal");
       if (m) m.style.display = "none";
       setOrderMode(mode);
@@ -1425,10 +1407,14 @@
       }
 
       if (qTable || qMode === "dinein") {
+        const diPill = document.getElementById("modePillDineIn");
+        const modeGrid = document.getElementById("orderModeGrid");
+        if (diPill) diPill.style.display = "block";
+        if (modeGrid) modeGrid.style.gridTemplateColumns = "repeat(3, 1fr)";
         onDineInTableChange(qTable || "Table 1");
         setOrderMode("DINE_IN");
       } else {
-        setOrderMode("DINE_IN");
+        setOrderMode("DELIVERY");
         const modeModal = document.getElementById("orderModeModal");
         if (modeModal) modeModal.style.display = "flex";
       }

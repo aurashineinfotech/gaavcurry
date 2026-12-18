@@ -86,7 +86,7 @@ function buildViewMenuReply(session) {
         text:
           `Namaskar${firstName}! 🙏 Welcome to *Gaav Curry*\n` +
           `_Gavran chav, ghar sarkha!_\n\n` +
-          `🍽️ *Dine-In • Takeaway*\n` +
+          `🛍️ *Takeaway • Self-Pickup*\n` +
           `🛵 *Delivery up to 10 km • Schedule Order*\n\n` +
           `Tap *View Menu* below to order & view your previous & upcoming orders:\n👉 ${webOrderUrl}`
       },
