@@ -1062,7 +1062,7 @@
           <span style="font-size:0.7rem; font-weight:800; color:#0284c7; background:#e0f2fe; padding:2px 8px; border-radius:12px;">Express Delivery</span>
         </div>
         <p style="font-size:0.86rem; font-weight:800; color:#0f172a;" id="displayRiderName">2-Wheeler Express Delivery</p>
-        <p style="font-size:0.78rem; color:#64748b;" id="displaySlotTime">Delivery Slot: Now (35–45 mins)</p>
+        <p style="font-size:0.78rem; color:#64748b;" id="displaySlotTime">Delivery Slot: Deliver Now</p>
         <a id="btnLiveMapTracker" href="#" target="_blank" class="btn-live-map" style="display:none;">
           📍 Open Live GPS Map Tracker ↗
         </a>
@@ -1267,7 +1267,7 @@
       const liveMapBtn = document.getElementById("btnLiveMapTracker");
 
       riderNameEl.textContent = `${order.partner?.name || "Express Delivery"} (${order.partner?.bike || "2-Wheeler"})`;
-      slotTimeEl.textContent = `Delivery Slot: ${order.deliverySlot || "Now (35–45 mins)"}`;
+      slotTimeEl.textContent = `Delivery Slot: ${order.deliverySlot || "Deliver Now"}`;
 
       if (order.partner?.trackingUrl) {
         liveMapBtn.href = order.partner.trackingUrl;

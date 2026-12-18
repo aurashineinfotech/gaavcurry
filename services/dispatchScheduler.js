@@ -195,8 +195,8 @@ function getAvailableTimeSlots(now = new Date()) {
   if (op.isOpenForLive) {
     options.push({
       id: "SLOT_NOW",
-      label: "Now (35–50 mins)",
-      shortTitle: "⚡ Deliver Now (35–50m)",
+      label: "Deliver Now",
+      shortTitle: "⚡ Deliver Now",
       description: "Freshly cooked immediately • Express delivery",
       isPreOrder: false,
       slotStartIso: null

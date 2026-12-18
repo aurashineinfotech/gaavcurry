@@ -1168,7 +1168,7 @@ app.post("/api/public/web-order", async (req, res) => {
     address = "",
     lat,
     lng,
-    deliverySlot = "Now (35–50 mins)",
+    deliverySlot = "Deliver Now",
     couponCode = "",
     thaliSharing = null,
     kitchenNotes = "",
@@ -1360,7 +1360,7 @@ app.post("/api/public/web-order", async (req, res) => {
       ? `Dine-In • ${cleanTableLabel}`
       : isTakeaway
       ? "Takeaway • Ready in 20–25 mins"
-      : (deliverySlot || "Now (35–50 mins)"),
+      : (deliverySlot || "Deliver Now"),
     status: isCounterPay ? "Preparing" : "Payment Pending",
     ownerDecision: "Accepted",
     items: finalItems,
@@ -2592,7 +2592,7 @@ app.post("/api/orders", async (req, res) => {
     areaId = "chandivali",
     thaliSharing = null,
     customer = {},
-    deliverySlot = "Now (35–45 mins)",
+    deliverySlot = "Deliver Now",
     paymentMethod = "UPI",
     paymentProvider = "Direct UPI",
     paymentModeChoice = "ALREADY_PAID",
@@ -2718,7 +2718,7 @@ app.post("/api/orders", async (req, res) => {
     source: isCounterPos ? "Keyboard POS" : "Admin Manual Order",
     orderType: isDineInPos ? "DINE_IN" : isTakeawayPos ? "TAKEAWAY" : (isPreOrder ? "PRE_ORDER" : "LIVE"),
     tableNo: isDineInPos ? cleanTableLbl : null,
-    deliverySlot: isDineInPos ? `Dine-In • ${cleanTableLbl}` : isTakeawayPos ? "Counter Takeaway" : (deliverySlot || (isPreOrder ? operatingStatus.availableSlots[0] : "Now (35–45 mins)")),
+    deliverySlot: isDineInPos ? `Dine-In • ${cleanTableLbl}` : isTakeawayPos ? "Counter Takeaway" : (deliverySlot || (isPreOrder ? operatingStatus.availableSlots[0] : "Deliver Now")),
     status: sendUpiLinkMode ? "Payment Pending" : (isCounterPos ? "Preparing" : "Order Received"),
     ownerDecision: "Accepted",
     items: finalItems,

@@ -987,8 +987,8 @@ function getOperatingStatus(config = db.config) {
       isOpenForLive: true,
       allowPreOrder: true,
       badgeText: "OPEN • LUNCH (11:30 AM – 4:00 PM)",
-      bannerMessage: "Open now for Lunch! Delivering fresh in 35–50 mins (up to 10 km), or pre-order for evening.",
-      availableSlots: ["Now (35–50 mins)", ...config.timings.eveningSlots]
+      bannerMessage: "Open now for Lunch! Deliver Now (up to 10 km), or pre-order for evening.",
+      availableSlots: ["Deliver Now", ...config.timings.eveningSlots]
     };
   }
 
@@ -998,8 +998,8 @@ function getOperatingStatus(config = db.config) {
       isOpenForLive: true,
       allowPreOrder: true,
       badgeText: "OPEN • DINNER (7:30 PM – 11:30 PM)",
-      bannerMessage: "Open now for Dinner! Delivering fresh in 35–50 mins (up to 10 km), or pre-order for tomorrow lunch.",
-      availableSlots: ["Now (35–50 mins)", ...config.timings.eveningSlots, ...config.timings.nextDayLunchSlots]
+      bannerMessage: "Open now for Dinner! Deliver Now (up to 10 km), or pre-order for tomorrow lunch.",
+      availableSlots: ["Deliver Now", ...config.timings.eveningSlots, ...config.timings.nextDayLunchSlots]
     };
   }
 

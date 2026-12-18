@@ -4485,7 +4485,7 @@ function renderScheduleView() {
 
   const slotMap = {};
   state.orders.forEach((order) => {
-    const slot = order.deliverySlot || "Now (35–45 mins)";
+    const slot = order.deliverySlot || "Deliver Now";
     if (!slotMap[slot]) slotMap[slot] = [];
     slotMap[slot].push(order);
   });

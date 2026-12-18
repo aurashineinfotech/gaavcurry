@@ -150,7 +150,7 @@ function getSession(phone) {
       address: "",
       locationInfo: null,
       customerName: "WhatsApp Customer",
-      deliverySlot: "Now (35–50 mins)",
+      deliverySlot: "Deliver Now",
       kitchenNotes: "",
       pendingSavedAddress: null,
       pendingVerifiedLoc: null,
@@ -328,7 +328,7 @@ function ensureValidDeliverySlot(session) {
       session.deliverySlot = slots[0].label;
     }
   }
-  return session.deliverySlot || "Now (35–50 mins)";
+  return session.deliverySlot || "Deliver Now";
 }
 
 /**
@@ -621,7 +621,7 @@ async function createOrderFromWhatsAppSession(session, paymentMethod = "UPI") {
   session.couponCode = null;
   session.selectedFreeDish = null;
   session.kitchenNotes = "";
-  session.deliverySlot = "Now (35–50 mins)";
+  session.deliverySlot = "Deliver Now";
   session.step = "IDLE";
   saveWhatsAppSession(session);
 
@@ -2108,7 +2108,7 @@ async function _handleIncomingWhatsAppMessageCore({
   if (rawInput.startsWith("SLOT_")) {
     const slotOptions = getAvailableTimeSlots();
     const matched = slotOptions.find((s) => s.id === rawInput);
-    session.deliverySlot = matched ? matched.label : "Now (35–50 mins)";
+    session.deliverySlot = matched ? matched.label : "Deliver Now";
 
     if (session.cart.length > 0 && session.locationInfo && session.locationInfo.eligible) {
       session.step = "AWAITING_PAYMENT";
