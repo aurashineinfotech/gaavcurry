@@ -225,6 +225,22 @@ function syncPaymentConfigToEnv() {
     };
     saveDb(db);
   }
+  const seafoodThaliDefaults = {
+    "THA-020": 550, // Surmai Thali
+    "THA-021": 550, // Pomfret Thali
+    "THA-022": 399, // Bangda Thali
+    "THA-023": 399, // Bombil Thali
+    "THA-024": 399, // Prawns Thali
+    "THA-025": 220  // Jawla (Sukat) Bhakari Thali
+  };
+  let menuPriceUpdated = false;
+  for (const item of db.menu || []) {
+    if (seafoodThaliDefaults[item.id] && (!item.price || Number(item.price) === 0)) {
+      item.price = seafoodThaliDefaults[item.id];
+      menuPriceUpdated = true;
+    }
+  }
+  if (menuPriceUpdated) saveDb(db);
 }
 
 syncPaymentConfigToEnv();
