@@ -208,6 +208,10 @@ function syncPaymentConfigToEnv() {
       if (val) process.env[envKey] = val;
     }
   }
+  if (!cfg.gstNumber || cfg.gstNumber === "27AABCG4821M1Z5") {
+    cfg.gstNumber = "27ABBFP6763D1Z6";
+    saveDb(db);
+  }
   if (!cfg.merchantUpiId || cfg.merchantUpiId === "gaavcurry@upi") {
     cfg.merchantUpiId = process.env.MERCHANT_UPI_ID || "gaavcurry01@okhdfcbank";
     saveDb(db);
@@ -1523,8 +1527,8 @@ app.get("/api/invoices/:orderId", async (req, res) => {
         name: db.config.name || "Gaav Curry • Chav Maharashtrachi",
         tagline: db.config.tagline || "Gavran chav, ghar sarkha!",
         address: db.config.kitchenAddress || "Shop No 2, Chandivali Farm Rd, opp. Boomrang, Chandivali, Powai, Mumbai, Maharashtra 400072",
-        fssai: "21523068001243",
-        gstin: db.config.gstNumber || "27AABCG4821M1Z5",
+        fssai: "11522013000289",
+        gstin: db.config.gstNumber || "27ABBFP6763D1Z6",
         phone: db.config.ownerPhone || "+91 98336 28782"
       }
     }
@@ -3228,7 +3232,7 @@ app.get("/api/analytics/export-excel", requireAdmin, async (req, res) => {
       to: req.query.to || ""
     });
 
-    const gstin = db.config?.gstNumber || "27AABCG4821M1Z5";
+    const gstin = db.config?.gstNumber || "27ABBFP6763D1Z6";
     const periodLabel = ds.timeframe === "custom" ? `${req.query.from || ""} to ${req.query.to || "Today"}` : String(ds.timeframe).toUpperCase();
     const generatedIst = `${toIstDateKey(new Date().toISOString())} ${formatIstTimeOnly(new Date().toISOString())} IST`;
 
@@ -4060,7 +4064,7 @@ app.get("/api/delivery-areas", (req, res) => {
     gstEnabled: !!db.config.gstEnabled,
     gstRate: db.config.gstRate !== undefined ? db.config.gstRate : 5,
     gstType: db.config.gstType || "EXCLUSIVE",
-    gstNumber: db.config.gstNumber || "27AABCG4821M1Z5",
+    gstNumber: db.config.gstNumber || "27ABBFP6763D1Z6",
     merchantUpiId: db.config.merchantUpiId || process.env.MERCHANT_UPI_ID || "gaavcurry01@okhdfcbank",
     merchantPayeeName: db.config.merchantPayeeName || "Gaav Curry Chandivali",
     paymentMode: db.config.paymentMode || "AUTO"

@@ -692,7 +692,11 @@
               <span style="line-height:1.25;">💵 Manual Payment (Counter / Cash / UPI)</span>
             </label>
           </div>
-          <div id="manualUpiInfoBox" style="display:none; margin-top:8px; background:#fffbeb; border:1px solid #fcd34d; border-radius:8px; padding:8px 10px; font-size:0.76rem; color:#78350f;">
+          <div id="manualUpiInfoBox" style="display:none; margin-top:8px; background:#fffbeb; border:1px solid #fcd34d; border-radius:8px; padding:10px; font-size:0.76rem; color:#78350f;">
+            <div style="text-align:center; margin-bottom:8px;">
+              <img src="/manual-upi-qr.png" alt="Scan to Pay QR" style="width:160px; height:160px; background:#fff; padding:6px; border-radius:10px; border:1.5px solid #065f46; display:inline-block;" />
+              <div style="font-size:0.72rem; font-weight:800; color:#065f46; margin-top:4px;">Scan QR with any UPI App (GPay / PhonePe / Paytm)</div>
+            </div>
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
               <span>🏦 <strong>Manual UPI ID:</strong> <code id="manualUpiIdText" style="font-weight:800; color:#065f46; background:#ecfdf5; padding:2px 6px; border-radius:4px;">gaavcurry01@okhdfcbank</code></span>
               <button type="button" onclick="copyManualUpiId()" style="border:1px solid #d97706; background:#fff; color:#92400e; border-radius:6px; padding:2px 8px; font-size:0.72rem; font-weight:800; cursor:pointer;">📋 Copy UPI</button>

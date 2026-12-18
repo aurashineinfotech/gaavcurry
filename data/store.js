@@ -362,7 +362,7 @@ function loadLegacySeedOrJson() {
         data: {
           config: { ...RESTAURANT_CONFIG, ...(parsed.config || {}) },
           categories: Array.isArray(parsed.categories) && parsed.categories.length > 0 ? parsed.categories : [...CATEGORIES],
-          menu: Array.isArray(parsed.menu) && parsed.menu.length > 0 ? parsed.menu : [...INITIAL_MENU],
+          menu: Array.isArray(parsed.menu) ? parsed.menu : [],
           orders: Array.isArray(parsed.orders) ? parsed.orders : [...INITIAL_ORDERS],
           ownerNotifications: Array.isArray(parsed.ownerNotifications) ? parsed.ownerNotifications : [],
           chatThreads: parsed.chatThreads && typeof parsed.chatThreads === "object" ? parsed.chatThreads : {},
@@ -380,7 +380,7 @@ function loadLegacySeedOrJson() {
     data: {
       config: { ...RESTAURANT_CONFIG },
       categories: [...CATEGORIES],
-      menu: [...INITIAL_MENU],
+      menu: [],
       orders: [...INITIAL_ORDERS],
       ownerNotifications: [
         {
@@ -717,7 +717,7 @@ function hydrateFromSqlite() {
   return {
     config,
     categories,
-    menu: menu.length > 0 ? menu : [...INITIAL_MENU],
+    menu,
     orders,
     ownerNotifications,
     chatThreads,
@@ -987,7 +987,7 @@ function getOperatingStatus(config = db.config) {
       isOpenForLive: true,
       allowPreOrder: true,
       badgeText: "OPEN • LUNCH (11:30 AM – 4:00 PM)",
-      bannerMessage: "Open now for Lunch! Delivering fresh in 35–50 mins across Mumbai (up to 40 km via Borzo Express), or pre-order for evening.",
+      bannerMessage: "Open now for Lunch! Delivering fresh in 35–50 mins (up to 10 km), or pre-order for evening.",
       availableSlots: ["Now (35–50 mins)", ...config.timings.eveningSlots]
     };
   }
@@ -998,7 +998,7 @@ function getOperatingStatus(config = db.config) {
       isOpenForLive: true,
       allowPreOrder: true,
       badgeText: "OPEN • DINNER (7:30 PM – 11:30 PM)",
-      bannerMessage: "Open now for Dinner! Delivering fresh in 35–50 mins across Mumbai (up to 40 km via Borzo Express), or pre-order for tomorrow lunch.",
+      bannerMessage: "Open now for Dinner! Delivering fresh in 35–50 mins (up to 10 km), or pre-order for tomorrow lunch.",
       availableSlots: ["Now (35–50 mins)", ...config.timings.eveningSlots, ...config.timings.nextDayLunchSlots]
     };
   }
@@ -1042,7 +1042,15 @@ function calculateCartPricing({
   let hasThali = false;
   let hasNonVegThali = false;
 
-  const enrichedItems = items.map((cartItem) => {
+  const validCartItems = items.filter((cartItem) => {
+    const menuItem = db.menu.find((m) => m.id === cartItem.id);
+    if (menuItem) {
+      return Boolean(menuItem.inStock && Number(menuItem.price) > 0);
+    }
+    return Number(cartItem.price) > 0;
+  });
+
+  const enrichedItems = validCartItems.map((cartItem) => {
     const menuItem = db.menu.find((m) => m.id === cartItem.id) || cartItem;
     const price = Number(menuItem.price) || 0;
     const qty = Math.max(1, Number(cartItem.qty) || 1);
@@ -1197,7 +1205,7 @@ function calculateCartPricing({
   const gstEnabled = !!config.gstEnabled;
   const gstRate = typeof config.gstRate === "number" ? config.gstRate : (Number(config.gstRate) || 5);
   const gstType = (config.gstType || "EXCLUSIVE").toUpperCase();
-  const gstNumber = config.gstNumber || "27AABCG4821M1Z5";
+  const gstNumber = config.gstNumber || "27ABBFP6763D1Z6";
 
   let gstAmount = 0;
   const taxableAmount = discountedSubtotal + packingCharge;
@@ -1211,13 +1219,13 @@ function calculateCartPricing({
   }
 
   const total = discountedSubtotal + deliveryCharge + packingCharge + (gstType === "EXCLUSIVE" ? gstAmount : 0);
-  const freeSolkadhiEligible = !!(config.firstMonthOfferActive && hasThali);
+  const freeSolkadhiEligible = false;
 
   const area = {
     id: locFinal.locality ? locFinal.locality.toLowerCase().replace(/[^a-z0-9]/g, "") : "chandivali",
     name: locFinal.locality || "Chandivali",
     distanceKm: locFinal.distanceKm,
-    slab: `${locFinal.distanceKm} km (Borzo 40km)`,
+    slab: `${locFinal.distanceKm} km`,
     charge: baseDeliveryCharge
   };
 
@@ -1519,8 +1527,8 @@ function markProcessedWamid(wamid) {
 }
 
 function getNextOrderId() {
-  let maxNum = Number(getKvMeta("lastOrderSeq") || 1041);
-  if (isNaN(maxNum) || maxNum < 1041) maxNum = 1041;
+  let maxNum = Number(getKvMeta("lastOrderSeq") || 1000);
+  if (isNaN(maxNum) || maxNum < 1000) maxNum = 1000;
   for (const o of db.orders || []) {
     const m = String(o?.orderId || "").match(/^GC-(\d+)$/i);
     if (m) {

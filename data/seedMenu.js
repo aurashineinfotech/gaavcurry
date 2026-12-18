@@ -9,7 +9,7 @@ const RESTAURANT_CONFIG = {
   kitchenAddress: "Shop No 2, Chandivali Farm Rd, opp. Boomrang, Chandivali, Powai, Mumbai, Maharashtra 400072",
   deliveryRadiusKm: 10,
   deliveryCoverage: "Within 10 km of Chandivali, Powai (Borzo Express Bike)",
-  gstNumber: "27AABCG4821M1Z5",
+  gstNumber: "27ABBFP6763D1Z6",
   ownerPhone: "+91 98201 12233",
   ownerPin: "4821",
   staffPin: "1234",
