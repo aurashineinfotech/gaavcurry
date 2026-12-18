@@ -14,7 +14,7 @@ const RESTAURANT_CONFIG = {
   ownerPin: "4821",
   staffPin: "1234",
   staffLoginEnabled: true,
-  merchantUpiId: "gaavcurry@upi",
+  merchantUpiId: "gaavcurry01@okhdfcbank",
   merchantPayeeName: "Gaav Curry Chandivali",
   paymentMode: "AUTO", // "AUTO" (Razorpay if live keys set, else Direct UPI QR) | "DIRECT_UPI_QR" | "RAZORPAY"
   botWhatsappNumber: "",

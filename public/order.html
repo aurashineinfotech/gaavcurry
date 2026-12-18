@@ -692,6 +692,13 @@
               <span style="line-height:1.25;">💵 Manual Payment (Counter / Cash / UPI)</span>
             </label>
           </div>
+          <div id="manualUpiInfoBox" style="display:none; margin-top:8px; background:#fffbeb; border:1px solid #fcd34d; border-radius:8px; padding:8px 10px; font-size:0.76rem; color:#78350f;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span>🏦 <strong>Manual UPI ID:</strong> <code id="manualUpiIdText" style="font-weight:800; color:#065f46; background:#ecfdf5; padding:2px 6px; border-radius:4px;">gaavcurry01@okhdfcbank</code></span>
+              <button type="button" onclick="copyManualUpiId()" style="border:1px solid #d97706; background:#fff; color:#92400e; border-radius:6px; padding:2px 8px; font-size:0.72rem; font-weight:800; cursor:pointer;">📋 Copy UPI</button>
+            </div>
+            <div style="margin-top:4px; font-size:0.72rem; color:#92400e;">Pay via GPay / PhonePe / Paytm to this UPI ID or pay Cash at Counter.</div>
+          </div>
         </div>
 
         <div class="form-group">
@@ -798,6 +805,16 @@
       return orderCashfreeSdk;
     }
 
+    window.copyManualUpiId = async function () {
+      const upi = webState.merchantUpiId || "gaavcurry01@okhdfcbank";
+      try {
+        await navigator.clipboard.writeText(upi);
+        alert("📋 Manual UPI ID copied: " + upi);
+      } catch (_) {
+        prompt("Copy Manual UPI ID:", upi);
+      }
+    };
+
     window.syncOwnerPaymentModeUI = function () {
       const cfg = String(webState.checkoutPaymentMode || "BOTH").toUpperCase();
       const diPay = document.getElementById("dineInPaymentBox");
@@ -832,6 +849,8 @@
           : (document.querySelector('input[name="dineInPayMode"]:checked')?.value || "UPI_NOW");
       const onlineCard = document.getElementById("payOptOnlineCard");
       const counterCard = document.getElementById("payOptCounterCard");
+      const manualBox = document.getElementById("manualUpiInfoBox");
+      if (manualBox) manualBox.style.display = mode === "PAY_AT_COUNTER" ? "block" : "none";
       if (onlineCard && counterCard) {
         onlineCard.style.borderColor = mode === "UPI_NOW" ? "#16a34a" : "#cbd5e1";
         onlineCard.style.background = mode === "UPI_NOW" ? "#f0fdf4" : "#fff";
@@ -1339,6 +1358,9 @@
       webState.slots = data.slots || [];
       webState.customerOrders = Array.isArray(data.customerOrders) ? data.customerOrders : [];
       webState.checkoutPaymentMode = data.checkoutPaymentMode || "BOTH";
+      webState.merchantUpiId = data.merchantUpiId || "gaavcurry01@okhdfcbank";
+      const upiTxtEl = document.getElementById("manualUpiIdText");
+      if (upiTxtEl) upiTxtEl.textContent = webState.merchantUpiId;
       if (data.cashfreeEnabled) getOrderCashfreeSdk("production");
       renderCustomerOrdersUi();
       webState.vegShareExtra = data.thaliSharingVegExtra || 100;
@@ -1913,8 +1935,9 @@
             renderMenu();
             updateCartBar();
             closeCartSheet();
-            const lbl = webState.isDineIn ? `Dine-In (${data.tableNo || webState.tableNo})` : "Takeaway";
-            alert(`✅ ${lbl} Order #${data.orderId} Placed!\nTotal: ₹${data.total} (Pay via Counter)\nKitchen has received your order!`);
+            const lbl = webState.isDineIn ? `Dine-In (${data.tableNo || webState.tableNo})` : (webState.isTakeaway ? "Takeaway" : "Order");
+            const upiId = data.merchantUpiId || webState.merchantUpiId || "gaavcurry01@okhdfcbank";
+            alert(`✅ ${lbl} Order #${data.orderId} Placed!\nTotal: ₹${data.total}\n\n💵 Manual Payment:\n• UPI ID: ${upiId}\n• Ya Counter par Cash pay karein.\nKitchen has received your order!`);
             if (data.trackUrl) window.location.href = data.trackUrl;
             return;
           }

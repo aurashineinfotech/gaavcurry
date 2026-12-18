@@ -208,6 +208,10 @@ function syncPaymentConfigToEnv() {
       if (val) process.env[envKey] = val;
     }
   }
+  if (!cfg.merchantUpiId || cfg.merchantUpiId === "gaavcurry@upi") {
+    cfg.merchantUpiId = process.env.MERCHANT_UPI_ID || "gaavcurry01@okhdfcbank";
+    saveDb(db);
+  }
 }
 
 syncPaymentConfigToEnv();
@@ -773,6 +777,7 @@ app.get("/api/public/menu", (req, res) => {
     thaliSharingNonVegExtra: db.config?.thaliSharingNonVegExtra || 150,
     freeDeliveryThreshold: db.config?.freeDeliveryThreshold ?? 499,
     checkoutPaymentMode: db.config?.checkoutPaymentMode || "BOTH",
+    merchantUpiId: db.config?.merchantUpiId || process.env.MERCHANT_UPI_ID || "gaavcurry01@okhdfcbank",
     cashfreeEnabled: isCashfreeConfigured(),
     savedCustomer,
     customerOrders
@@ -1176,7 +1181,7 @@ app.post("/api/public/web-order", async (req, res) => {
           razorpayPaymentId: null,
           razorpayLinkId: null,
           shortUrl: payUrl,
-          upiId: db.config?.merchantUpiId || process.env.MERCHANT_UPI_ID || "gaavcurry@upi"
+          upiId: db.config?.merchantUpiId || process.env.MERCHANT_UPI_ID || "gaavcurry01@okhdfcbank"
         }
       : {
           method: "UPI",
@@ -1187,7 +1192,7 @@ app.post("/api/public/web-order", async (req, res) => {
           razorpayPaymentId: null,
           razorpayLinkId: null,
           shortUrl: payUrl,
-          upiId: db.config?.merchantUpiId || process.env.MERCHANT_UPI_ID || "gaavcurry@upi"
+          upiId: db.config?.merchantUpiId || process.env.MERCHANT_UPI_ID || "gaavcurry01@okhdfcbank"
         },
     partner: isDineIn
       ? {
@@ -1314,6 +1319,7 @@ app.post("/api/public/web-order", async (req, res) => {
     orderType: order.orderType,
     tableNo: order.tableNo,
     paymentMode: isCounterPay ? "PAY_AT_COUNTER" : "UPI_NOW",
+    merchantUpiId: db.config?.merchantUpiId || process.env.MERCHANT_UPI_ID || "gaavcurry01@okhdfcbank",
     total: order.total,
     payKey,
     payUrl,
@@ -1467,7 +1473,7 @@ app.get("/api/pay/:orderId", async (req, res) => {
     });
   }
 
-  const upiId = String(db.config?.merchantUpiId || process.env.MERCHANT_UPI_ID || "gaavcurry@upi").trim();
+  const upiId = String(db.config?.merchantUpiId || process.env.MERCHANT_UPI_ID || "gaavcurry01@okhdfcbank").trim();
   const payeeName = String(db.config?.merchantPayeeName || "Gaav Curry Chandivali").trim();
   const amountFixed = Number(order.total || 0).toFixed(2);
   const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payeeName)}&am=${amountFixed}&cu=INR&tn=${encodeURIComponent("GaavCurry " + order.orderId)}`;
@@ -2511,7 +2517,7 @@ app.post("/api/orders", async (req, res) => {
           razorpayPaymentId: null,
           razorpayLinkId: null,
           shortUrl: directPayUrl,
-          upiId: db.config?.merchantUpiId || process.env.MERCHANT_UPI_ID || "gaavcurry@upi"
+          upiId: db.config?.merchantUpiId || process.env.MERCHANT_UPI_ID || "gaavcurry01@okhdfcbank"
         }
       : {
           method: "UPI",
@@ -3964,7 +3970,7 @@ app.get("/api/delivery-areas", (req, res) => {
     gstRate: db.config.gstRate !== undefined ? db.config.gstRate : 5,
     gstType: db.config.gstType || "EXCLUSIVE",
     gstNumber: db.config.gstNumber || "27AABCG4821M1Z5",
-    merchantUpiId: db.config.merchantUpiId || process.env.MERCHANT_UPI_ID || "gaavcurry@upi",
+    merchantUpiId: db.config.merchantUpiId || process.env.MERCHANT_UPI_ID || "gaavcurry01@okhdfcbank",
     merchantPayeeName: db.config.merchantPayeeName || "Gaav Curry Chandivali",
     paymentMode: db.config.paymentMode || "AUTO"
   });

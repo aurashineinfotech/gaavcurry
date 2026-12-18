@@ -39,7 +39,7 @@ const {
   isLiveSlotLabel
 } = require("./dispatchScheduler");
 
-const { computeInvoiceAccessKey } = require("./securityGuard");
+const { computeInvoiceAccessKey, computeCustomerAccessKey } = require("./securityGuard");
 
 function getPublicBaseUrl() {
   const base = global.LIVE_PUBLIC_BASE_URL || process.env.PUBLIC_INVOICE_BASE_URL || "https://gaavcurry.aurafam.in";
@@ -68,7 +68,37 @@ function getCustomerMapUrl(phone) {
 
 function getQuickWebMenuUrl(phone) {
   const clean = normalizePhone(phone);
-  return `${getPublicBaseUrl()}/order?phone=${encodeURIComponent(clean)}`;
+  const k = computeCustomerAccessKey(clean, db, saveDb);
+  return `${getPublicBaseUrl()}/order?phone=${encodeURIComponent(clean)}&k=${encodeURIComponent(k)}`;
+}
+
+function buildViewMenuReply(session) {
+  const webOrderUrl = getQuickWebMenuUrl(session.phone);
+  const firstName =
+    session.customerName && session.customerName !== "WhatsApp Customer"
+      ? ` ${String(session.customerName).split(" ")[0]}`
+      : "";
+  return {
+    type: "interactive",
+    interactive: {
+      type: "cta_url",
+      body: {
+        text:
+          `Namaskar${firstName}! 🙏 Welcome to *Gaav Curry*\n` +
+          `_Gavran chav, ghar sarkha!_\n\n` +
+          `🍽️ *Dine-In • Takeaway*\n` +
+          `🛵 *Delivery up to 10 km • Schedule Order*\n\n` +
+          `Tap *View Menu* below to order & view your previous & upcoming orders:\n👉 ${webOrderUrl}`
+      },
+      action: {
+        name: "cta_url",
+        parameters: {
+          display_text: "🍽️ View Menu",
+          url: webOrderUrl
+        }
+      }
+    }
+  };
 }
 
 function getLastRepeatOrder(phone) {
@@ -506,7 +536,7 @@ async function createOrderFromWhatsAppSession(session, paymentMethod = "UPI") {
         razorpayPaymentId: null,
         razorpayLinkId: null,
         shortUrl: getDirectUpiPayUrl(orderId),
-        upiId: db.config?.merchantUpiId || process.env.MERCHANT_UPI_ID || "gaavcurry@upi"
+        upiId: db.config?.merchantUpiId || process.env.MERCHANT_UPI_ID || "gaavcurry01@okhdfcbank"
       };
     } else {
       initialStatus = "Order Received";
@@ -656,6 +686,12 @@ async function approveOrderUpiPayment(orderId, approvedBy = "Owner") {
     order.payment.razorpayPaymentId = order.payment.utr ? `UPI_${order.payment.utr}` : `UPI_VERIFIED_${Date.now()}`;
   }
 
+  try {
+    deductInventoryForOrder(order);
+  } catch (invErr) {
+    console.error("Inventory deduction error (Paid):", invErr.message);
+  }
+
   scheduleOrderAfterPayment(order);
   saveDb(db);
 
@@ -663,40 +699,38 @@ async function approveOrderUpiPayment(orderId, approvedBy = "Owner") {
   const trackUrl = getOrderTrackUrl(order.orderId);
   const prepDelayMins = Number(db.config?.borzoPrepDelayMins ?? 15);
   const borzoTimeStr = order.borzoScheduledAt ? formatTimeIST(order.borzoScheduledAt) : `in ${prepDelayMins} mins`;
+  const isDineInOrder = order.orderType === "DINE_IN";
+  const isTakeawayOrder = order.orderType === "TAKEAWAY";
 
   addOwnerNotification({
     type: "PAYMENT_CONFIRMED",
     orderId: order.orderId,
     title: `✅ ₹${order.total} Verified (${approvedBy}) • #${order.orderId}`,
-    message:
-      order.orderType === "PRE_ORDER" && order.status === "Scheduled"
-        ? `Scheduled for ${order.deliverySlot}! Kitchen wakeup at ${formatTimeIST(order.prepStartAt)} • Borzo at ${borzoTimeStr}`
-        : order.orderType === "PRE_ORDER"
-          ? `Slot Order (${order.deliverySlot}) cooking now! Borzo auto-books at ${borzoTimeStr}`
-          : `Cooking started! Borzo auto-books at ${borzoTimeStr}`
+    message: isDineInOrder
+      ? `🍽️ Dine-In (${order.tableNo || "Table 1"}) — Paid! Kitchen cooking started.`
+      : isTakeawayOrder
+        ? "🛍️ Takeaway — Paid! Kitchen cooking started."
+        : order.orderType === "PRE_ORDER" && order.status === "Scheduled"
+          ? `Scheduled for ${order.deliverySlot}! Kitchen wakeup at ${formatTimeIST(order.prepStartAt)} • Dispatch at ${borzoTimeStr}`
+          : order.orderType === "PRE_ORDER"
+            ? `Slot Order (${order.deliverySlot}) cooking now! Dispatch at ${borzoTimeStr}`
+            : `Cooking started! Rider auto-books at ${borzoTimeStr}`
   });
 
-  const custTimelineMsg =
-    order.orderType === "PRE_ORDER" && order.status === "Scheduled"
-      ? `📅 *Scheduled Slot:* ${order.deliverySlot}\n⏰ *Kitchen Prep Starts:* ${formatTimeIST(order.prepStartAt)} (1 hr before slot)\n🛵 *Borzo Auto-Dispatch:* ${borzoTimeStr}`
-      : order.orderType === "PRE_ORDER"
-        ? `📅 *Delivery Slot:* ${order.deliverySlot}\n👨‍🍳 *Kitchen Status:* Cooking Fresh Now for Your Slot!\n🛵 *Borzo Rider Auto-Books:* ${borzoTimeStr}`
-        : `👨‍🍳 *Kitchen Status:* Cooking Fresh Meal Now!\n🛵 *Borzo Rider Auto-Books:* ${borzoTimeStr} (in ~${prepDelayMins} mins once packed)`;
+  const confirmLine = isDineInOrder
+    ? `• 🍽️ Dine-In (${order.tableNo || "Table 1"})`
+    : isTakeawayOrder
+      ? "• 🛍️ Takeaway"
+      : `• 🛵 Delivery: ${order.customer.address}`;
 
   await sendWhatsAppMessage(order.customer.phone, {
     type: "text",
     text: {
       body:
-        `✅ *Payment Confirmed! Order #${order.orderId}*\n` +
-        `────────────────────────\n` +
+        `✅ *Your order is confirmed! (#${order.orderId})*\n` +
+        `${confirmLine}\n` +
         `• Amount Paid: *₹${order.total}*\n` +
-        `• Deliver To: ${order.customer.address}\n` +
-        (order.otp ? `• Borzo OTP: *${order.otp}*\n` : "") +
-        `────────────────────────\n` +
-        `${custTimelineMsg}\n\n` +
-        `🧾 *Tax Invoice:* ${invoiceUrl}\n` +
-        `📍 *Live Order Status:* ${trackUrl}\n` +
-        `📲 Live Borzo GPS tracking link will also be shared automatically upon rider assignment! 🙏`
+        `• Invoice: ${invoiceUrl}`
     }
   });
 
@@ -824,8 +858,8 @@ async function _handleIncomingWhatsAppMessageCore({
       return { session, reply };
     }
 
-    // "rate surmai 450" / "price pomfret thali 520"
-    const rateMatch = rawInput.match(/^(?:rate|price)\s+(.+?)\s+(\d{2,4})$/i);
+    // "rate surmai 450" / "price pomfret thali 0"
+    const rateMatch = rawInput.match(/^(?:rate|price)\s+(.+?)\s+(\d{1,4})$/i);
     if (rateMatch) {
       const query = rateMatch[1].trim().toLowerCase();
       const newPrice = Number(rateMatch[2]);
@@ -839,12 +873,12 @@ async function _handleIncomingWhatsAppMessageCore({
       }
       const oldPrice = item.price;
       item.price = newPrice;
-      item.inStock = true;
+      item.inStock = newPrice > 0;
       saveDb(db);
       const reply = {
         type: "text",
         text: {
-          body: `💰 *Daily Rate Updated!* ✅\n• Dish: *${item.name}*\n• Old Price: ₹${oldPrice} → *New Price: ₹${newPrice}*\n• Status: 🟢 In Stock`
+          body: `💰 *Daily Rate Updated!* ✅\n• Dish: *${item.name}*\n• Old Price: ₹${oldPrice} → *New Price: ₹${newPrice}*\n• Status: ${item.inStock ? "🟢 Enabled" : "🔴 Disabled (₹0)"}`
         }
       };
       await sendWhatsAppMessage(session.phone, reply);
@@ -872,25 +906,11 @@ async function _handleIncomingWhatsAppMessageCore({
     }
   }
 
-  // ================= 0B. CUSTOMER "I HAVE PAID" UPI CONFIRMATION BUTTON =================
-  if (rawInput.startsWith("CUST_PAID_") || ((lower === "paid" || lower === "i have paid" || lower === "payment done") && session.lastOrderId)) {
-    const targetOrderId = rawInput.startsWith("CUST_PAID_")
-      ? rawInput.replace("CUST_PAID_", "").trim()
-      : session.lastOrderId;
-    const ord = db.orders.find((o) => o.orderId === targetOrderId);
-    if (ord) {
-      await notifyCustomerMarkedUpiPaid(ord);
-      const reply = {
-        type: "text",
-        text: {
-          body:
-            `⏳ *Payment Confirmation Sent to Kitchen (#${ord.orderId})*\n\n` +
-            `Thank you! Our team is verifying your *₹${ord.total}* UPI transfer and starting your fresh meal. You will receive your confirmed Tax Invoice & cooking status here shortly! 🙏`
-        }
-      };
-      await sendWhatsAppMessage(session.phone, reply);
-      return { session, reply };
-    }
+  // Manual "I Have Paid" / CUST_PAID_ removed — all online payments are auto-verified via Cashfree
+
+  // WhatsApp Bot Automation Disabled Toggle (for now)
+  if (db.config?.whatsappBotEnabled === false || db.config?.automations?.whatsappBotEnabled === false) {
+    return { session, reply: null, botDisabled: true };
   }
 
   // Kitchen Closed Toggle
@@ -898,15 +918,21 @@ async function _handleIncomingWhatsAppMessageCore({
     const reply = {
       type: "text",
       text: {
-        body: "Namaskar! 🙏 Gaav Curry (Chandivali, Powai) kitchen is currently closed today. We look forward to serving you soon!"
+        body: "Namaskar! 🙏 Kitchen is currently closed right now. We look forward to serving you soon!"
       }
     };
     await sendWhatsAppMessage(session.phone, reply);
     return { session, reply };
   }
 
-  // ================= 1. POST-DELIVERY RATING =================
-  if (rawInput.startsWith("RATE_") || session.step === "AWAITING_FEEDBACK") {
+  // All customer incoming messages receive ONLY the clean personalized View Menu link
+  session.step = "IDLE";
+  const viewMenuOnlyReply = buildViewMenuReply(session);
+  await sendWhatsAppMessage(session.phone, viewMenuOnlyReply);
+  return { session, reply: viewMenuOnlyReply };
+
+  // ================= LEGACY FLOWS DISABLED BELOW =================
+  if (false && (rawInput.startsWith("RATE_") || session.step === "AWAITING_FEEDBACK")) {
     const ratingNum = rawInput.startsWith("RATE_") ? Number(rawInput.replace("RATE_", "")) : 5;
     const targetOrder =
       db.orders.find((o) => o.orderId === session.lastOrderId) ||
@@ -1036,40 +1062,21 @@ async function _handleIncomingWhatsAppMessageCore({
     return { session, reply };
   }
 
-  // ================= 5. GREETING ("Hi", "Hello", "Namaskar", "Start") & 2-TAP REPEAT ORDER =================
-  if (lower === "hi" || lower === "hello" || lower === "namaskar" || lower === "start") {
+  // ================= 5. GREETING / VIEW MENU ONLY (DIRECT PERSONALIZED LINK) =================
+  if (
+    rawInput === "BTN_VIEW_MENU" ||
+    lower === "hi" ||
+    lower === "hii" ||
+    lower === "hey" ||
+    lower === "hello" ||
+    lower === "namaskar" ||
+    lower === "start" ||
+    lower === "menu" ||
+    lower === "view menu" ||
+    lower === "order"
+  ) {
     session.step = "IDLE";
-    const repeatCandidate = getLastRepeatOrder(session.phone);
-    const webOrderUrl = getQuickWebMenuUrl(session.phone);
-    const repeatHint = repeatCandidate
-      ? `\n🔁 *Last Order:* ${repeatCandidate.validItems.map((i) => `${i.qty || 1}x ${i.name}`).join(", ")}\n`
-      : "";
-
-    const greetingButtons = [
-      { type: "reply", reply: { id: "BTN_VIEW_MENU", title: "🍽️ View Menu" } },
-      { type: "reply", reply: { id: "BTN_QUICK_THALIS", title: "🍱 Popular Thalis" } },
-      repeatCandidate
-        ? { type: "reply", reply: { id: "BTN_REPEAT_LAST_ORDER", title: "🔁 Repeat Last Order" } }
-        : { type: "reply", reply: { id: "BTN_TRACK_ORDER", title: "🛵 Track Order" } }
-    ];
-
-    const reply = {
-      type: "interactive",
-      interactive: {
-        type: "button",
-        header: { type: "text", text: "Gaav Curry • Chav Maharashtrachi" },
-        body: {
-          text:
-            `Namaskar! 🙏 Welcome to *Gaav Curry — Chav Maharashtrachi*\n_Gavran chav, ghar sarkha!_\n\n` +
-            `🚚 *Delivery:* Up to 40 km via Borzo Express\n` +
-            `🕒 *Kitchen:* ${op.bannerMessage}${repeatHint}\n` +
-            `⚡ *Ordering 3+ items?* Use our 10-sec Visual Menu:\n👉 ${webOrderUrl}\n\n` +
-            `Or tap below to order directly on WhatsApp:`
-        },
-        footer: { text: "100% Authentic Gavran Kitchen • Chandivali" },
-        action: { buttons: greetingButtons }
-      }
-    };
+    const reply = buildViewMenuReply(session, op);
     await sendWhatsAppMessage(session.phone, reply);
     return { session, reply };
   }
@@ -2367,7 +2374,7 @@ async function _handleIncomingWhatsAppMessageCore({
             text:
               `Complete your *₹${order.total}* payment via GPay / PhonePe / Paytm (0% Extra Fee):\n\n` +
               `👉 *Open UPI App / Scan QR:*\n${order.payment.shortUrl}\n\n` +
-              `🏦 *UPI ID:* ${order.payment.upiId || "gaavcurry@upi"}\n` +
+              `🏦 *UPI ID:* ${order.payment.upiId || "gaavcurry01@okhdfcbank"}\n` +
               `📍 *Deliver To:* ${order.customer.address}\n` +
               `${dispatchNote}\n` +
               `🧾 *Invoice:* ${invoiceUrl}\n\n` +
@@ -2427,24 +2434,8 @@ async function _handleIncomingWhatsAppMessageCore({
     return { session, order, reply };
   }
 
-  // ================= 14. DEFAULT FALLBACK / HELP =================
-  const reply = {
-    type: "interactive",
-    interactive: {
-      type: "button",
-      header: { type: "text", text: "Gaav Curry • Fast Ordering" },
-      body: {
-        text: `Namaskar! 🙏 How can we help you today?\n\n• Tap *View Menu* to browse all dishes\n• Tap *Track Order* to check live delivery\n• Or type any dish name (e.g. _"Chicken Thali"_, _"Surmai"_, _"Bhakari"_):`
-      },
-      action: {
-        buttons: [
-          { type: "reply", reply: { id: "BTN_VIEW_MENU", title: "🍽️ View Menu" } },
-          { type: "reply", reply: { id: "BTN_QUICK_THALIS", title: "🍱 Popular Thalis" } },
-          { type: "reply", reply: { id: "BTN_TALK_OWNER", title: "💬 Talk to Owner" } }
-        ]
-      }
-    }
-  };
+  // ================= 14. DEFAULT FALLBACK -> VIEW MENU ONLY =================
+  const reply = buildViewMenuReply(session, op);
   await sendWhatsAppMessage(session.phone, reply);
   return { session, reply };
 }
