@@ -15,6 +15,12 @@ const RESTAURANT_CONFIG = {
   staffPin: "1234",
   staffLoginEnabled: true,
   merchantUpiId: "gaavcurry01@okhdfcbank",
+  bankDetails: {
+    accountName: "Parampara Foods",
+    accountNumber: "59209833628782",
+    ifscCode: "HDFC0000182",
+    branch: "Thakur Complex"
+  },
   merchantPayeeName: "Gaav Curry Chandivali",
   paymentMode: "AUTO", // "AUTO" (Razorpay if live keys set, else Direct UPI QR) | "DIRECT_UPI_QR" | "RAZORPAY"
   botWhatsappNumber: "",

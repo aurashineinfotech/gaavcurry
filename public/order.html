@@ -697,7 +697,11 @@
               <span>🏦 <strong>Manual UPI ID:</strong> <code id="manualUpiIdText" style="font-weight:800; color:#065f46; background:#ecfdf5; padding:2px 6px; border-radius:4px;">gaavcurry01@okhdfcbank</code></span>
               <button type="button" onclick="copyManualUpiId()" style="border:1px solid #d97706; background:#fff; color:#92400e; border-radius:6px; padding:2px 8px; font-size:0.72rem; font-weight:800; cursor:pointer;">📋 Copy UPI</button>
             </div>
-            <div style="margin-top:4px; font-size:0.72rem; color:#92400e;">Pay via GPay / PhonePe / Paytm to this UPI ID or pay Cash at Counter.</div>
+            <div id="manualBankInfoRow" style="margin-top:6px; padding-top:6px; border-top:1px dashed #fcd34d; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; font-size:0.72rem; color:#78350f;">
+              <span id="manualBankText">🏛️ <strong>Parampara Foods</strong> • A/C: <code>59209833628782</code> • IFSC: <code>HDFC0000182</code> (Thakur Complex)</span>
+              <button type="button" onclick="copyManualBankDetails()" style="border:1px solid #d97706; background:#fff; color:#92400e; border-radius:6px; padding:2px 8px; font-size:0.7rem; font-weight:800; cursor:pointer;">📋 Copy Bank</button>
+            </div>
+            <div style="margin-top:4px; font-size:0.71rem; color:#92400e;">Pay via GPay / PhonePe / Paytm / Bank Transfer or Cash at Counter.</div>
           </div>
         </div>
 
@@ -812,6 +816,17 @@
         alert("📋 Manual UPI ID copied: " + upi);
       } catch (_) {
         prompt("Copy Manual UPI ID:", upi);
+      }
+    };
+
+    window.copyManualBankDetails = async function () {
+      const b = webState.bankDetails || { accountName: "Parampara Foods", accountNumber: "59209833628782", ifscCode: "HDFC0000182", branch: "Thakur Complex" };
+      const txt = `Account Name: ${b.accountName}\nAccount Number: ${b.accountNumber}\nIFSC: ${b.ifscCode}\nBranch: ${b.branch}`;
+      try {
+        await navigator.clipboard.writeText(txt);
+        alert("📋 Bank details copied!");
+      } catch (_) {
+        prompt("Copy Bank Details:", txt);
       }
     };
 
@@ -1359,8 +1374,13 @@
       webState.customerOrders = Array.isArray(data.customerOrders) ? data.customerOrders : [];
       webState.checkoutPaymentMode = data.checkoutPaymentMode || "BOTH";
       webState.merchantUpiId = data.merchantUpiId || "gaavcurry01@okhdfcbank";
+      webState.bankDetails = data.bankDetails || { accountName: "Parampara Foods", accountNumber: "59209833628782", ifscCode: "HDFC0000182", branch: "Thakur Complex" };
       const upiTxtEl = document.getElementById("manualUpiIdText");
       if (upiTxtEl) upiTxtEl.textContent = webState.merchantUpiId;
+      const bankTxtEl = document.getElementById("manualBankText");
+      if (bankTxtEl && webState.bankDetails) {
+        bankTxtEl.innerHTML = `🏛️ <strong>${esc(webState.bankDetails.accountName)}</strong> • A/C: <code>${esc(webState.bankDetails.accountNumber)}</code> • IFSC: <code>${esc(webState.bankDetails.ifscCode)}</code> (${esc(webState.bankDetails.branch)})`;
+      }
       if (data.cashfreeEnabled) getOrderCashfreeSdk("production");
       renderCustomerOrdersUi();
       webState.vegShareExtra = data.thaliSharingVegExtra || 100;

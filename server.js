@@ -212,6 +212,15 @@ function syncPaymentConfigToEnv() {
     cfg.merchantUpiId = process.env.MERCHANT_UPI_ID || "gaavcurry01@okhdfcbank";
     saveDb(db);
   }
+  if (!cfg.bankDetails || !cfg.bankDetails.accountNumber) {
+    cfg.bankDetails = {
+      accountName: "Parampara Foods",
+      accountNumber: "59209833628782",
+      ifscCode: "HDFC0000182",
+      branch: "Thakur Complex"
+    };
+    saveDb(db);
+  }
 }
 
 syncPaymentConfigToEnv();
@@ -778,6 +787,12 @@ app.get("/api/public/menu", (req, res) => {
     freeDeliveryThreshold: db.config?.freeDeliveryThreshold ?? 499,
     checkoutPaymentMode: db.config?.checkoutPaymentMode || "BOTH",
     merchantUpiId: db.config?.merchantUpiId || process.env.MERCHANT_UPI_ID || "gaavcurry01@okhdfcbank",
+    bankDetails: db.config?.bankDetails || {
+      accountName: "Parampara Foods",
+      accountNumber: "59209833628782",
+      ifscCode: "HDFC0000182",
+      branch: "Thakur Complex"
+    },
     cashfreeEnabled: isCashfreeConfigured(),
     savedCustomer,
     customerOrders
@@ -1320,6 +1335,12 @@ app.post("/api/public/web-order", async (req, res) => {
     tableNo: order.tableNo,
     paymentMode: isCounterPay ? "PAY_AT_COUNTER" : "UPI_NOW",
     merchantUpiId: db.config?.merchantUpiId || process.env.MERCHANT_UPI_ID || "gaavcurry01@okhdfcbank",
+    bankDetails: db.config?.bankDetails || {
+      accountName: "Parampara Foods",
+      accountNumber: "59209833628782",
+      ifscCode: "HDFC0000182",
+      branch: "Thakur Complex"
+    },
     total: order.total,
     payKey,
     payUrl,
