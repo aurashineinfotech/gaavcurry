@@ -3319,6 +3319,12 @@ function buildAnalyticsDataset({ timeframe = "today", from = "", to = "" } = {})
       paidOnlineTotal,
       codCount: codOrders.length,
       codTotal,
+      dineInCount: activeValid.filter((o) => o.orderType === "DINE_IN").length,
+      dineInTotal: Math.round(activeValid.filter((o) => o.orderType === "DINE_IN").reduce((s, o) => s + (Number(o.total) || 0), 0) * 100) / 100,
+      takeawayCount: activeValid.filter((o) => o.orderType === "TAKEAWAY").length,
+      takeawayTotal: Math.round(activeValid.filter((o) => o.orderType === "TAKEAWAY").reduce((s, o) => s + (Number(o.total) || 0), 0) * 100) / 100,
+      deliveryCount: activeValid.filter((o) => o.orderType !== "DINE_IN" && o.orderType !== "TAKEAWAY").length,
+      deliveryTotal: Math.round(activeValid.filter((o) => o.orderType !== "DINE_IN" && o.orderType !== "TAKEAWAY").reduce((s, o) => s + (Number(o.total) || 0), 0) * 100) / 100,
       cancelledCount: filteredOrders.filter((o) => o.status === "Cancelled" || o.status === "Rejected").length
     }
   };

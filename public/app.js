@@ -1244,6 +1244,23 @@ async function loadAnalytics(period = "today", from = "", to = "") {
     document.getElementById("kpiCodTotal").textContent = `₹${(summary.codTotal || 0).toLocaleString("en-IN")}`;
     document.getElementById("kpiCodCount").textContent = `${summary.codCount || 0} COD orders`;
 
+    const elDiTot = document.getElementById("kpiDineInTotal");
+    if (elDiTot) elDiTot.textContent = `₹${(summary.dineInTotal || 0).toLocaleString("en-IN")}`;
+    const elDiCnt = document.getElementById("kpiDineInCount");
+    if (elDiCnt) elDiCnt.textContent = `${summary.dineInCount || 0} Dine-In orders`;
+    const elTkTot = document.getElementById("kpiTakeawayTotal");
+    if (elTkTot) elTkTot.textContent = `₹${(summary.takeawayTotal || 0).toLocaleString("en-IN")}`;
+    const elTkCnt = document.getElementById("kpiTakeawayCount");
+    if (elTkCnt) elTkCnt.textContent = `${summary.takeawayCount || 0} Takeaway orders`;
+    const elDlTot = document.getElementById("kpiDeliveryTypeTotal");
+    if (elDlTot) elDlTot.textContent = `₹${(summary.deliveryTotal || 0).toLocaleString("en-IN")}`;
+    const elDlCnt = document.getElementById("kpiDeliveryTypeCount");
+    if (elDlCnt) elDlCnt.textContent = `${summary.deliveryCount || 0} Delivery orders`;
+    const elAllTot = document.getElementById("kpiAllTypeTotal");
+    if (elAllTot) elAllTot.textContent = `₹${(summary.totalSales || 0).toLocaleString("en-IN")}`;
+    const elAllCnt = document.getElementById("kpiAllTypeCount");
+    if (elAllCnt) elAllCnt.textContent = `${summary.orderCount || 0} Total orders`;
+
     const elDelivCol = document.getElementById("kpiDelivCollected");
     if (elDelivCol) elDelivCol.textContent = `₹${(summary.deliveryCollected || 0).toLocaleString("en-IN")}`;
     const elBorzoSpent = document.getElementById("kpiBorzoSpent");
@@ -1524,10 +1541,17 @@ function renderOrdersTable() {
         ? `<span style="font-size:0.7rem; color:#6d28d9; font-weight:700; display:block; margin-top:2px;">⏰ Prep at ${formatTime(order.prepStartAt)}</span>`
         : "";
 
+    const orderTypeTag = order.orderType === "DINE_IN"
+      ? `<span style="display:inline-block; margin-top:3px; padding:2px 7px; border-radius:999px; font-size:0.68rem; font-weight:800; background:#fef3c7; color:#92400e; border:1px solid #fcd34d;">🍽️ DINE-IN${order.tableNo ? " • " + escapeHtml(order.tableNo) : ""}</span>`
+      : order.orderType === "TAKEAWAY"
+        ? `<span style="display:inline-block; margin-top:3px; padding:2px 7px; border-radius:999px; font-size:0.68rem; font-weight:800; background:#dbeafe; color:#1e40af; border:1px solid #93c5fd;">🛍️ TAKEAWAY</span>`
+        : `<span style="display:inline-block; margin-top:3px; padding:2px 7px; border-radius:999px; font-size:0.68rem; font-weight:800; background:#dcfce7; color:#166534; border:1px solid #86efac;">🛵 DELIVERY</span>`;
+
     return `
       <tr>
         <td>
           <span class="order-id-badge">#${order.orderId}</span>
+          <div>${orderTypeTag}</div>
           <span class="order-slot-sub">🕒 ${escapeHtml(order.deliverySlot || "Now")}</span>
           <span style="font-size:0.7rem; color:#94a3b8; display:block;">${formatDateTime(order.createdAt)}</span>
         </td>

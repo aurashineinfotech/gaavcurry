@@ -139,6 +139,7 @@ function buildMoneyReport({ db, ds, toIstDateKey }) {
       customerName: o.customer?.name || "Customer",
       customerPhone: o.customer?.phone || "",
       source: o.source || "WhatsApp",
+      orderType: o.orderType === "DINE_IN" ? `Dine-In${o.tableNo ? " (" + o.tableNo + ")" : ""}` : o.orderType === "TAKEAWAY" ? "Takeaway" : "Delivery",
       status: o.status,
       paymentMethod: payMethod,
       paymentStatus: o.payment?.status || "PENDING",
