@@ -580,6 +580,7 @@ async function fetchBootstrap(silent = false) {
     }
 
     updateStoreStatusUI();
+    syncOwnerPaymentModeDropdown();
     renderWhatsappSetupStatus();
     updateBadges();
     evaluateKitchenBellQueue();
@@ -5942,9 +5943,43 @@ window.renderFullItemReportTables = function () {
 };
 
 // ================= DINE-IN TABLE QR GENERATOR =================
+let dineInBulkTablesCache = [];
+
+function syncOwnerPaymentModeDropdown() {
+  const mode = String(state.config?.checkoutPaymentMode || "BOTH").toUpperCase();
+  const s1 = document.getElementById("ownerPaymentModeSelect");
+  const s2 = document.getElementById("ordersPaymentModeSelect");
+  if (s1) s1.value = mode;
+  if (s2) s2.value = mode;
+}
+
+window.setOwnerCheckoutPaymentMode = async function (mode) {
+  try {
+    const res = await fetch("/api/admin/payment-mode", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ checkoutPaymentMode: mode })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) return alert("⚠️ " + (data.error || "Failed to update payment mode"));
+    state.config = state.config || {};
+    state.config.checkoutPaymentMode = data.checkoutPaymentMode;
+    syncOwnerPaymentModeDropdown();
+    const labelMap = {
+      BOTH: "Both (Cashfree + Manual Payment)",
+      CASHFREE: "Cashfree Online Only",
+      MANUAL: "Manual Payment Only (Counter / Cash / UPI)"
+    };
+    showDashboardToast("💳 Payment Mode Updated", labelMap[data.checkoutPaymentMode] || data.checkoutPaymentMode, "💳", 4000);
+  } catch (err) {
+    alert("⚠️ Payment mode error: " + err.message);
+  }
+};
+
 window.openDineInQrModal = function () {
   document.getElementById("dineInQrModal").classList.remove("hidden");
   generateDineInQr(document.getElementById("dineInTableInput")?.value || "1");
+  loadBulkDineInTables();
 };
 
 window.generateDineInQr = async function (tableOverride) {
@@ -5956,11 +5991,122 @@ window.generateDineInQr = async function (tableOverride) {
     const data = await res.json();
     if (!res.ok || !data.ok) return alert("⚠️ " + (data.error || "Failed to generate QR"));
     document.getElementById("dineInQrTitle").textContent = `🍽️ ${data.tableLabel} — Scan to Order`;
+    document.getElementById("dineInQrTitle").dataset.tableLabel = data.tableLabel;
     document.getElementById("dineInQrImg").src = data.qrDataUrl;
     document.getElementById("dineInQrUrlInput").value = data.url;
   } catch (err) {
     alert("⚠️ QR error: " + err.message);
   }
+};
+
+window.loadBulkDineInTables = async function () {
+  try {
+    const res = await fetch("/api/admin/dine-in-tables");
+    const data = await res.json();
+    if (res.ok && data.ok && Array.isArray(data.tables)) {
+      dineInBulkTablesCache = data.tables;
+      const cntEl = document.getElementById("dineInBulkCountInput");
+      if (cntEl) cntEl.value = data.tables.length;
+      renderBulkDineInGrid(data.tables);
+    }
+  } catch (_) {}
+};
+
+window.saveBulkDineInTables = async function () {
+  const cnt = Math.min(60, Math.max(1, Number(document.getElementById("dineInBulkCountInput")?.value || 10)));
+  try {
+    const res = await fetch("/api/admin/dine-in-tables", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ count: cnt })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) return alert("⚠️ " + (data.error || "Failed to generate tables"));
+    dineInBulkTablesCache = data.tables || [];
+    renderBulkDineInGrid(dineInBulkTablesCache);
+    showDashboardToast("🪑 Table QRs Ready", `${dineInBulkTablesCache.length} Dine-In Table QRs generated`, "🪑", 3500);
+  } catch (err) {
+    alert("⚠️ Error: " + err.message);
+  }
+};
+
+function renderBulkDineInGrid(tables) {
+  const grid = document.getElementById("dineInBulkGrid");
+  if (!grid) return;
+  grid.innerHTML = (tables || []).map((t, idx) => `
+    <div style="background:#fff; border:1px solid #cbd5e1; border-radius:10px; padding:10px; text-align:center; display:flex; flex-direction:column; align-items:center; gap:6px;">
+      <strong style="font-size:0.84rem; color:#065f46;">🍽️ ${escapeHtml(t.table)}</strong>
+      <img src="${t.qrDataUrl}" alt="${escapeHtml(t.table)}" style="width:110px; height:110px; border-radius:6px;" />
+      <button type="button" class="btn-outline" style="font-size:0.72rem; padding:4px 8px; width:100%;" onclick="downloadDineInQrPngFromIndex(${idx})">🖼️ PNG</button>
+    </div>
+  `).join("");
+}
+
+window.downloadDineInQrPngFromIndex = function (idx) {
+  const t = dineInBulkTablesCache[idx];
+  if (!t) return;
+  downloadDineInQrPng(t.table, t.qrDataUrl, t.url);
+};
+
+window.downloadDineInQrPng = function (tableOverride, imgSrcOverride, urlOverride) {
+  const tableLabel = tableOverride || document.getElementById("dineInQrTitle")?.dataset.tableLabel || "Table 1";
+  const imgSrc = imgSrcOverride || document.getElementById("dineInQrImg")?.src || "";
+  const url = urlOverride || document.getElementById("dineInQrUrlInput")?.value || "";
+  if (!imgSrc) return alert("Generate a QR code first.");
+
+  const canvas = document.createElement("canvas");
+  canvas.width = 800;
+  canvas.height = 1040;
+  const ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Header band
+  ctx.fillStyle = "#065f46";
+  ctx.fillRect(0, 0, canvas.width, 190);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 44px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("GAAV CURRY", 400, 88);
+  ctx.fillStyle = "#d1fae5";
+  ctx.font = "bold 24px sans-serif";
+  ctx.fillText("CHAV MAHARASHTRACHI • CHANDIVALI", 400, 138);
+
+  // Table badge
+  ctx.fillStyle = "#fef3c7";
+  ctx.fillRect(180, 225, 440, 76);
+  ctx.strokeStyle = "#f59e0b";
+  ctx.lineWidth = 4;
+  ctx.strokeRect(180, 225, 440, 76);
+  ctx.fillStyle = "#92400e";
+  ctx.font = "bold 40px sans-serif";
+  ctx.fillText(`🍽️ ${tableLabel.toUpperCase()}`, 400, 278);
+
+  const qrImg = new Image();
+  qrImg.crossOrigin = "anonymous";
+  qrImg.onload = () => {
+    ctx.strokeStyle = "#065f46";
+    ctx.lineWidth = 6;
+    ctx.strokeRect(160, 336, 480, 480);
+    ctx.drawImage(qrImg, 180, 356, 440, 440);
+
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "bold 30px sans-serif";
+    ctx.fillText("Scan QR to View Menu & Order", 400, 880);
+    ctx.fillStyle = "#475569";
+    ctx.font = "22px sans-serif";
+    ctx.fillText("Pay Online (Cashfree) or at Counter", 400, 924);
+    ctx.fillStyle = "#64748b";
+    ctx.font = "18px monospace";
+    ctx.fillText(url.slice(0, 62), 400, 985);
+
+    const a = document.createElement("a");
+    a.href = canvas.toDataURL("image/png");
+    a.download = `GaavCurry-${tableLabel.replace(/[^a-zA-Z0-9_-]/g, "-")}-QR.png`;
+    a.click();
+  };
+  qrImg.src = imgSrc;
 };
 
 window.copyDineInQrUrl = async function () {
@@ -5979,17 +6125,48 @@ window.printDineInQrCard = function () {
   const title = document.getElementById("dineInQrTitle")?.textContent || "Table 1";
   const imgSrc = document.getElementById("dineInQrImg")?.src || "";
   const url = document.getElementById("dineInQrUrlInput")?.value || "";
-  const w = window.open("", "_blank", "width=420,height=560");
+  const w = window.open("", "_blank", "width=460,height=620");
   if (!w) return;
   w.document.write(`
-    <html><head><title>${title}</title></head>
+    <html><head><title>${title} — Gaav Curry</title></head>
     <body style="font-family:sans-serif; text-align:center; padding:30px;">
-      <img src="/gaavcurry-logo.png" style="height:48px; margin-bottom:10px;" />
-      <h2 style="margin:4px 0;">Gaav Curry • Chav Maharashtrachi</h2>
-      <div style="font-size:1.3rem; font-weight:800; color:#065f46; margin:10px 0;">${title}</div>
-      <img src="${imgSrc}" style="width:240px; height:240px; border:2px solid #065f46; border-radius:12px; padding:8px;" />
-      <p style="font-size:0.85rem; color:#334155; margin-top:12px;">Scan QR to view menu, order directly &amp; pay via UPI or at Counter</p>
-      <div style="font-size:0.7rem; color:#64748b; word-break:break-all;">${url}</div>
+      <img src="/gaavcurry-logo.png" style="height:52px; margin-bottom:10px;" />
+      <h2 style="margin:4px 0; color:#065f46;">Gaav Curry • Chav Maharashtrachi</h2>
+      <div style="font-size:1.35rem; font-weight:800; color:#92400e; background:#fef3c7; display:inline-block; padding:8px 22px; border-radius:999px; margin:12px 0;">${title}</div>
+      <div><img src="${imgSrc}" style="width:260px; height:260px; border:3px solid #065f46; border-radius:14px; padding:10px;" /></div>
+      <p style="font-size:0.9rem; color:#0f172a; font-weight:700; margin-top:14px;">Scan QR to view menu, order directly &amp; pay Online or at Counter</p>
+      <div style="font-size:0.72rem; color:#64748b; word-break:break-all;">${url}</div>
+      <script>window.onload = () => { window.print(); };<\/script>
+    </body></html>
+  `);
+  w.document.close();
+};
+
+window.exportAllDineInPdf = function () {
+  if (!dineInBulkTablesCache || dineInBulkTablesCache.length === 0) {
+    return alert("Wait for tables to load or click Generate All first.");
+  }
+  const cardsHtml = dineInBulkTablesCache.map((t) => `
+    <div style="border:2px solid #065f46; border-radius:14px; padding:16px; text-align:center; page-break-inside:avoid; background:#fff;">
+      <div style="font-weight:900; font-size:1rem; color:#065f46;">GAAV CURRY • CHAV MAHARASHTRACHI</div>
+      <div style="display:inline-block; background:#fef3c7; color:#92400e; font-weight:900; font-size:1.15rem; padding:4px 16px; border-radius:999px; margin:8px 0;">🍽️ ${t.table}</div>
+      <div><img src="${t.qrDataUrl}" style="width:190px; height:190px;" /></div>
+      <div style="font-size:0.8rem; font-weight:700; color:#334155; margin-top:6px;">Scan to Order &amp; Pay (Online / Counter)</div>
+      <div style="font-size:0.62rem; color:#64748b; word-break:break-all; margin-top:4px;">${t.url}</div>
+    </div>
+  `).join("");
+
+  const w = window.open("", "_blank", "width=900,height=700");
+  if (!w) return;
+  w.document.write(`
+    <html><head><title>Gaav Curry — All Dine-In Table QRs (PDF)</title>
+    <style>
+      @media print { body { margin: 8mm; } }
+      body { font-family: sans-serif; margin: 16px; background: #fff; }
+      .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+    </style></head>
+    <body>
+      <div class="grid">${cardsHtml}</div>
       <script>window.onload = () => { window.print(); };<\/script>
     </body></html>
   `);

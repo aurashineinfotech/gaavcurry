@@ -599,6 +599,17 @@
             <button class="btn-quick-action" onclick="openPauseSchedulerModal()">
               <span>⏱️</span> Pause &amp; Auto-Open
             </button>
+            <button class="btn-quick-action admin-only-el" onclick="openDineInQrModal()">
+              <span>🪑</span> Dine-In Table QRs (PDF/PNG)
+            </button>
+            <div class="admin-only-el" style="display:inline-flex; align-items:center; gap:6px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:5px 10px;">
+              <span style="font-size:0.76rem; font-weight:800; color:#334155;">💳 Payment Mode:</span>
+              <select id="ownerPaymentModeSelect" onchange="setOwnerCheckoutPaymentMode(this.value)" style="border:none; background:transparent; font-size:0.78rem; font-weight:800; color:#065f46; cursor:pointer; outline:none;">
+                <option value="BOTH">🤝 Both (Cashfree + Manual)</option>
+                <option value="CASHFREE">⚡ Cashfree Online Only</option>
+                <option value="MANUAL">💵 Manual Payment Only</option>
+              </select>
+            </div>
           </div>
         </div>
       </div>
@@ -615,7 +626,12 @@
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
         <button type="button" class="btn-action-primary" onclick="openRapidPosModal()" style="padding:9px 14px; font-size:0.82rem; background:#0f172a;">⌨️ New Bill (F2)</button>
         <button type="button" class="btn-action-primary admin-only-el" onclick="openCreateCustomerModal()" style="padding:9px 14px; font-size:0.82rem; background:#0369a1;">👥 + Customer (F3)</button>
-        <!-- <button type="button" class="btn-action-primary admin-only-el" onclick="openDineInQrModal()" style="padding:9px 14px; font-size:0.82rem;">🪑 Dine-In Table QRs</button> -->
+        <button type="button" class="btn-action-primary admin-only-el" onclick="openDineInQrModal()" style="padding:9px 14px; font-size:0.82rem; background:#065f46;">🪑 Dine-In Table QRs</button>
+        <select id="ordersPaymentModeSelect" class="admin-only-el" onchange="setOwnerCheckoutPaymentMode(this.value)" title="Customer Checkout Payment Choice" style="padding:8px 10px; border:1.5px solid #065f46; border-radius:8px; font-size:0.8rem; font-weight:800; background:#ecfdf5; color:#065f46; cursor:pointer;">
+          <option value="BOTH">💳 Pay: Cashfree + Manual</option>
+          <option value="CASHFREE">⚡ Pay: Cashfree Only</option>
+          <option value="MANUAL">💵 Pay: Manual Only</option>
+        </select>
       </div>
     </div>
 
@@ -1798,15 +1814,15 @@
     </div>
   </div>
 
-  <!-- Dine-In Table QR Generator Modal -->
+  <!-- Dine-In Table QR Generator Modal (PNG + PDF Standees) -->
   <div id="dineInQrModal" class="modal-backdrop hidden">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-lg" style="max-width:780px;">
       <div class="modal-header">
-        <h3>🪑 Dine-In Table QR Code</h3>
+        <h3>🪑 Dine-In Table QR Studio (PNG &amp; PDF)</h3>
         <button class="modal-close" onclick="closeModal('dineInQrModal')">✕</button>
       </div>
-      <div class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
-        <div style="font-size:0.82rem; color:#475569;">Select or enter a Table Number. Customers scan this QR to order directly for their table (Pay UPI Now or Pay at Counter).</div>
+      <div class="modal-body" style="display:flex; flex-direction:column; gap:14px; max-height:78vh; overflow-y:auto;">
+        <div style="font-size:0.82rem; color:#475569;">Har table ke liye alag QR code generate karein — PNG card ya print-ready PDF download karein. Customer scan karte hi seedha us table ke Dine-In menu par pahunch jayega.</div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <button type="button" class="filter-pill" onclick="generateDineInQr('1')">Table 1</button>
           <button type="button" class="filter-pill" onclick="generateDineInQr('2')">Table 2</button>
@@ -1815,20 +1831,34 @@
           <button type="button" class="filter-pill" onclick="generateDineInQr('5')">Table 5</button>
           <button type="button" class="filter-pill" onclick="generateDineInQr('6')">Table 6</button>
         </div>
-        <div style="display:flex; gap:8px;">
-          <input type="text" id="dineInTableInput" value="1" placeholder="e.g. 1, 2, VIP-1" style="flex:1; padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px; font-weight:700;" />
-          <button type="button" class="btn-action-primary" onclick="generateDineInQr()">Generate QR</button>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <input type="text" id="dineInTableInput" value="1" placeholder="e.g. 1, 2, VIP-1" style="flex:1; min-width:160px; padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px; font-weight:700;" />
+          <button type="button" class="btn-action-primary" onclick="generateDineInQr()">Generate Single QR</button>
         </div>
         <div id="dineInQrPreviewBox" style="text-align:center; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:16px;">
           <div id="dineInQrTitle" style="font-weight:800; font-size:1rem; color:#0f172a; margin-bottom:8px;">Table 1</div>
-          <img id="dineInQrImg" src="" alt="Table QR" style="width:210px; height:210px; background:#fff; padding:8px; border-radius:10px; border:1px solid #cbd5e1;" />
+          <img id="dineInQrImg" src="" alt="Table QR" style="width:200px; height:200px; background:#fff; padding:8px; border-radius:10px; border:1px solid #cbd5e1;" />
           <div style="margin-top:8px;">
             <input type="text" id="dineInQrUrlInput" readonly style="width:100%; padding:7px 10px; border:1px solid #cbd5e1; border-radius:6px; font-family:monospace; font-size:0.76rem; text-align:center;" />
           </div>
           <div style="display:flex; gap:8px; justify-content:center; margin-top:10px; flex-wrap:wrap;">
             <button type="button" class="btn-outline" onclick="copyDineInQrUrl()">📋 Copy Link</button>
-            <button type="button" class="btn-action-primary" onclick="printDineInQrCard()">🖨️ Print Table QR Card</button>
+            <button type="button" class="btn-action-primary" style="background:#0369a1;" onclick="downloadDineInQrPng()">🖼️ Download PNG Card</button>
+            <button type="button" class="btn-action-primary" style="background:#065f46;" onclick="printDineInQrCard()">📄 Download / Print PDF</button>
           </div>
+        </div>
+
+        <div style="border-top:1px solid #e2e8f0; padding-top:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <strong style="font-size:0.9rem; color:#0f172a;">📚 Bulk All-Tables QR Generator (PDF / PNG)</strong>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <label style="font-size:0.78rem; font-weight:700; color:#475569;">Tables Count:</label>
+              <input type="number" id="dineInBulkCountInput" min="1" max="60" value="10" style="width:68px; padding:6px 8px; border:1px solid #cbd5e1; border-radius:6px; font-weight:700;" />
+              <button type="button" class="btn-outline" onclick="saveBulkDineInTables()">🔄 Generate All</button>
+              <button type="button" class="btn-action-primary" style="background:#065f46;" onclick="exportAllDineInPdf()">📄 Export All as PDF</button>
+            </div>
+          </div>
+          <div id="dineInBulkGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:10px;"></div>
         </div>
       </div>
     </div>

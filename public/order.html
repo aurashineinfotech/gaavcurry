@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
   <style>
     :root {
       --primary: #065f46;
@@ -450,7 +451,8 @@
           <p id="heroSubText">Chandivali Kitchen, Powai • Direct 10 km Mumbai Delivery (0% App Fee)</p>
         </div>
       </div>
-      <div style="display:flex; gap:6px; align-items:center;">
+      <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; justify-content:flex-end;">
+        <button type="button" id="btnMyOrders" onclick="openMyOrdersModal()" style="display:none; background:#fff; color:#065f46; border:1.5px solid #a7f3d0; padding:5px 10px; border-radius:999px; font-size:0.75rem; font-weight:800; cursor:pointer;">📦 My Orders (<span id="myOrdersCount">0</span>)</button>
         <span id="dineInHeroBadge" style="display:none; background:#fef3c7; color:#92400e; padding:4px 10px; border-radius:999px; font-size:0.74rem; font-weight:800;">🍽️ Dine-In</span>
         <span id="storeStatusPill" class="status-pill">🟢 Open</span>
       </div>
@@ -462,6 +464,25 @@
   </header>
 
   <div class="cats-strip" id="categoryStrip"></div>
+
+  <!-- Order Mode Switcher Bar (Delivery / Dine-In / Takeaway) -->
+  <div style="max-width:980px; margin:10px auto 0; padding:0 14px;">
+    <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; background:#f1f5f9; padding:5px; border-radius:12px; border:1px solid #e2e8f0;">
+      <button type="button" id="modePillDelivery" onclick="setOrderMode('DELIVERY')" style="border:none; border-radius:9px; padding:8px 6px; font-size:0.78rem; font-weight:800; cursor:pointer; background:#065f46; color:#fff;">🛵 Delivery</button>
+      <button type="button" id="modePillDineIn" onclick="setOrderMode('DINE_IN')" style="border:none; border-radius:9px; padding:8px 6px; font-size:0.78rem; font-weight:800; cursor:pointer; background:transparent; color:#334155;">🍽️ Dine-In</button>
+      <button type="button" id="modePillTakeaway" onclick="setOrderMode('TAKEAWAY')" style="border:none; border-radius:9px; padding:8px 6px; font-size:0.78rem; font-weight:800; cursor:pointer; background:transparent; color:#334155;">🛍️ Takeaway</button>
+    </div>
+  </div>
+
+  <!-- Customer Upcoming Order Quick Banner -->
+  <div id="upcomingOrderBanner" style="display:none; max-width:980px; margin:8px auto 0; padding:0 14px;">
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; background:#eff6ff; border:1.5px solid #93c5fd; border-radius:10px; padding:9px 12px; font-size:0.78rem;">
+      <div id="upcomingOrderSummaryText" style="font-weight:700; color:#1e3a8a;"></div>
+      <div style="display:flex; gap:6px;">
+        <button type="button" onclick="openMyOrdersModal()" style="background:#1d4ed8; color:#fff; border:none; border-radius:7px; padding:5px 10px; font-size:0.74rem; font-weight:800; cursor:pointer;">View All Orders →</button>
+      </div>
+    </div>
+  </div>
 
   <div id="topDeliverToBar" style="max-width:980px; margin:8px auto 0; padding:0 14px;">
     <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:8px 12px; font-size:0.78rem;">
@@ -475,7 +496,7 @@
 
   <main class="container">
     <div class="promo-strip" id="promoBanner">
-      🎁 Free Konkani Solkadhi with Thali • Free Delivery within 6 km on ₹499+ • Use <strong>GAAV50</strong> or <strong>FIRSTFREE</strong>!
+      🍛 100% Fresh Authentic Kitchen &bull; Dine-In &amp; Takeaway Open Now &bull; Zero App Commission
     </div>
     <div class="sort-bar">
       <div class="sort-pills" id="sortPillsBar">
@@ -620,9 +641,29 @@
           </div>
         </div>
 
-        <!-- Dine-In Table Banner -->
+        <!-- Dine-In / Takeaway Banner -->
         <div id="dineInCheckoutBanner" style="display:none; background:#fffbeb; border:1.5px solid #fcd34d; color:#92400e; border-radius:10px; padding:10px 12px; margin-bottom:10px; font-size:0.82rem; font-weight:800;">
-          🍽️ Dine-In Order — <span id="dineInCheckoutTableLabel">Table 1</span> &bull; ₹0 Delivery &amp; Packing
+          <div id="dineInCheckoutText">🍽️ Dine-In Order — <span id="dineInCheckoutTableLabel">Table 1</span> &bull; ₹0 Delivery &amp; Packing</div>
+          <div id="dineInTableInputWrap" style="margin-top:8px; display:flex; align-items:center; gap:8px;">
+            <label style="font-size:0.74rem; margin:0; white-space:nowrap;">Table No:</label>
+            <select id="dineInTableInput" onchange="onDineInTableChange(this.value)" style="padding:5px 9px; border:1px solid #f59e0b; border-radius:7px; font-size:0.78rem; max-width:150px; background:#fff; font-weight:700;">
+              <option value="Table 1">Table 1</option>
+              <option value="Table 2">Table 2</option>
+              <option value="Table 3">Table 3</option>
+              <option value="Table 4">Table 4</option>
+              <option value="Table 5">Table 5</option>
+              <option value="Table 6">Table 6</option>
+              <option value="Table 7">Table 7</option>
+              <option value="Table 8">Table 8</option>
+              <option value="Table 9">Table 9</option>
+              <option value="Table 10">Table 10</option>
+              <option value="Table 11">Table 11</option>
+              <option value="Table 12">Table 12</option>
+              <option value="Table 13">Table 13</option>
+              <option value="Table 14">Table 14</option>
+              <option value="Table 15">Table 15</option>
+            </select>
+          </div>
         </div>
 
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
@@ -640,15 +681,15 @@
         </div>
 
         <div id="dineInPaymentBox" class="form-group" style="display:none; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:10px 12px;">
-          <label style="margin-bottom:6px; display:block;">💳 How would you like to pay?</label>
+          <label style="margin-bottom:8px; display:block;">💳 How would you like to pay?</label>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-            <label style="display:flex; align-items:center; gap:6px; background:#fff; border:1.5px solid #16a34a; border-radius:8px; padding:8px 10px; cursor:pointer; font-size:0.78rem; font-weight:800;">
-              <input type="radio" name="dineInPayMode" value="UPI_NOW" checked onchange="updateDineInSubmitLabel()" />
-              <span>📱 Pay UPI Now</span>
+            <label id="payOptOnlineCard" style="display:flex; align-items:center; justify-content:flex-start; gap:8px; background:#f0fdf4; border:1.5px solid #16a34a; border-radius:9px; padding:10px 12px; cursor:pointer; font-size:0.78rem; font-weight:800; color:#0f172a; margin:0;">
+              <input type="radio" name="dineInPayMode" value="UPI_NOW" checked onchange="updateDineInSubmitLabel()" style="width:17px !important; height:17px; margin:0; padding:0; flex-shrink:0; accent-color:#16a34a;" />
+              <span style="line-height:1.25;">⚡ Pay Online (Cashfree)</span>
             </label>
-            <label style="display:flex; align-items:center; gap:6px; background:#fff; border:1.5px solid #cbd5e1; border-radius:8px; padding:8px 10px; cursor:pointer; font-size:0.78rem; font-weight:800;">
-              <input type="radio" name="dineInPayMode" value="PAY_AT_COUNTER" onchange="updateDineInSubmitLabel()" />
-              <span>💵 Pay at Counter</span>
+            <label id="payOptCounterCard" style="display:flex; align-items:center; justify-content:flex-start; gap:8px; background:#fff; border:1.5px solid #cbd5e1; border-radius:9px; padding:10px 12px; cursor:pointer; font-size:0.78rem; font-weight:800; color:#0f172a; margin:0;">
+              <input type="radio" name="dineInPayMode" value="PAY_AT_COUNTER" onchange="updateDineInSubmitLabel()" style="width:17px !important; height:17px; margin:0; padding:0; flex-shrink:0; accent-color:#16a34a;" />
+              <span style="line-height:1.25;">💵 Manual Payment (Counter / Cash / UPI)</span>
             </label>
           </div>
         </div>
@@ -662,14 +703,65 @@
           <div class="bill-line"><span>Items Subtotal</span><strong id="billSubtotal">₹0</strong></div>
           <div class="bill-line" id="billSharingRow" style="display:none; color:#92400e;"><span>Thali Sharing Extra</span><strong id="billSharing">+₹0</strong></div>
           <div class="bill-line" id="billDiscountRow" style="display:none; color:#16a34a;"><span>Coupon Benefit</span><strong id="billDiscount">-₹0</strong></div>
-          <div class="bill-line"><span>Hygiene Packing</span><strong id="billPacking">₹0</strong></div>
-          <div class="bill-line"><span id="billDeliveryLabel">Borzo Delivery Fee</span><strong id="billDelivery">₹35</strong></div>
+          <div class="bill-line" id="billPackingRow"><span>Hygiene Packing</span><strong id="billPacking">₹0</strong></div>
+          <div class="bill-line" id="billDeliveryRow"><span id="billDeliveryLabel">Delivery Fee</span><strong id="billDelivery">₹35</strong></div>
           <div class="bill-line" id="billGstRow" style="display:none;"><span>GST</span><strong id="billGst">₹0</strong></div>
           <div class="bill-total"><span>Total Payable</span><span id="billGrandTotal">₹0</span></div>
         </div>
 
-        <button type="submit" id="btnSubmitWebOrder" class="btn-place-order">💳 Proceed to UPI QR Payment</button>
+        <button type="submit" id="btnSubmitWebOrder" class="btn-place-order">💳 Proceed to Cashfree Payment</button>
       </form>
+    </div>
+  </div>
+
+  <!-- Order Mode Selection Prompt Modal -->
+  <div id="orderModeModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.7); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+    <div style="background:#fff; border-radius:18px; max-width:420px; width:100%; padding:22px; box-shadow:0 20px 50px rgba(0,0,0,0.28);">
+      <div style="text-align:center; margin-bottom:16px;">
+        <div style="font-size:1.6rem; margin-bottom:4px;">🍛</div>
+        <h2 style="font-size:1.15rem; font-weight:800; color:#0f172a; margin-bottom:4px;">How would you like to order?</h2>
+        <p style="font-size:0.8rem; color:#64748b;">Choose your order type to see exact pricing &amp; payment options</p>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <button type="button" onclick="chooseOrderModeFromModal('DELIVERY')" style="display:flex; align-items:center; justify-content:space-between; gap:12px; text-align:left; background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:12px; padding:12px 14px; cursor:pointer;">
+          <div style="display:flex; align-items:center; gap:12px;">
+            <span style="font-size:1.5rem;">🛵</span>
+            <div>
+              <div style="font-size:0.92rem; font-weight:800; color:#334155;">Delivery</div>
+              <div style="font-size:0.74rem; color:#64748b;">Doorstep delivery • Direct Cashfree Payment</div>
+            </div>
+          </div>
+          <span style="background:#fef3c7; color:#92400e; font-size:0.68rem; font-weight:800; padding:3px 8px; border-radius:999px; white-space:nowrap;">Coming Soon</span>
+        </button>
+        <button type="button" onclick="chooseOrderModeFromModal('DINE_IN')" style="display:flex; align-items:center; gap:12px; text-align:left; background:#fffbeb; border:1.5px solid #f59e0b; border-radius:12px; padding:12px 14px; cursor:pointer;">
+          <span style="font-size:1.5rem;">🍽️</span>
+          <div>
+            <div style="font-size:0.92rem; font-weight:800; color:#92400e;">Dine-In</div>
+            <div style="font-size:0.74rem; color:#475569;">Eat at restaurant • Pay via Counter or Cashfree</div>
+          </div>
+        </button>
+        <button type="button" onclick="chooseOrderModeFromModal('TAKEAWAY')" style="display:flex; align-items:center; gap:12px; text-align:left; background:#eff6ff; border:1.5px solid #3b82f6; border-radius:12px; padding:12px 14px; cursor:pointer;">
+          <span style="font-size:1.5rem;">🛍️</span>
+          <div>
+            <div style="font-size:0.92rem; font-weight:800; color:#1e40af;">Takeaway</div>
+            <div style="font-size:0.74rem; color:#475569;">Self-pickup from kitchen • Pay via Counter or Cashfree</div>
+          </div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Customer Orders (Upcoming & Previous) Modal -->
+  <div id="myOrdersModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.7); z-index:9998; align-items:center; justify-content:center; padding:16px;">
+    <div style="background:#fff; border-radius:18px; max-width:520px; width:100%; max-height:86vh; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 20px 50px rgba(0,0,0,0.28);">
+      <div style="display:flex; align-items:center; justify-content:space-between; padding:14px 18px; border-bottom:1px solid #e2e8f0; background:#065f46; color:#fff;">
+        <div>
+          <strong style="font-size:1rem;">📦 My Orders</strong>
+          <div id="myOrdersPhoneSub" style="font-size:0.72rem; opacity:0.9;"></div>
+        </div>
+        <button type="button" onclick="closeMyOrdersModal()" style="background:rgba(255,255,255,0.2); color:#fff; border:none; border-radius:8px; padding:5px 10px; font-weight:800; cursor:pointer;">✕</button>
+      </div>
+      <div id="myOrdersBody" style="padding:16px; overflow-y:auto; flex:1;"></div>
     </div>
   </div>
 
@@ -688,17 +780,273 @@
       pricing: null,
       savedAddresses: [],
       selectedAddressId: null,
+      orderMode: "DELIVERY",
       isDineIn: false,
-      tableNo: ""
+      isTakeaway: false,
+      isPickupOrDineIn: false,
+      tableNo: "Table 1",
+      customerOrders: [],
+      customerPhone: "",
+      customerKey: ""
+    };
+
+    let orderCashfreeSdk = null;
+    function getOrderCashfreeSdk(env = "production") {
+      if (!orderCashfreeSdk && typeof window.Cashfree === "function") {
+        orderCashfreeSdk = window.Cashfree({ mode: env === "sandbox" ? "sandbox" : "production" });
+      }
+      return orderCashfreeSdk;
+    }
+
+    window.syncOwnerPaymentModeUI = function () {
+      const cfg = String(webState.checkoutPaymentMode || "BOTH").toUpperCase();
+      const diPay = document.getElementById("dineInPaymentBox");
+      const onlineCard = document.getElementById("payOptOnlineCard");
+      const counterCard = document.getElementById("payOptCounterCard");
+      const onlineRadio = onlineCard?.querySelector('input[type="radio"]');
+      const counterRadio = counterCard?.querySelector('input[type="radio"]');
+
+      if (cfg === "CASHFREE") {
+        if (diPay) diPay.style.display = "none";
+        if (onlineRadio) onlineRadio.checked = true;
+      } else if (cfg === "MANUAL") {
+        if (diPay) diPay.style.display = "block";
+        if (onlineCard) onlineCard.style.display = "none";
+        if (counterCard) counterCard.style.display = "flex";
+        if (counterRadio) counterRadio.checked = true;
+      } else {
+        if (diPay) diPay.style.display = "block";
+        if (onlineCard) onlineCard.style.display = "flex";
+        if (counterCard) counterCard.style.display = "flex";
+      }
+      updateDineInSubmitLabel();
     };
 
     window.updateDineInSubmitLabel = function () {
       const btn = document.getElementById("btnSubmitWebOrder");
-      if (!btn || !webState.isDineIn) return;
-      const mode = document.querySelector('input[name="dineInPayMode"]:checked')?.value || "UPI_NOW";
-      btn.textContent = mode === "PAY_AT_COUNTER"
-        ? `✅ Place Dine-In Order (${webState.tableNo}) — Pay at Counter`
-        : `💳 Place Dine-In Order (${webState.tableNo}) & Pay UPI`;
+      const cfg = String(webState.checkoutPaymentMode || "BOTH").toUpperCase();
+      const mode = cfg === "MANUAL"
+        ? "PAY_AT_COUNTER"
+        : cfg === "CASHFREE"
+          ? "UPI_NOW"
+          : (document.querySelector('input[name="dineInPayMode"]:checked')?.value || "UPI_NOW");
+      const onlineCard = document.getElementById("payOptOnlineCard");
+      const counterCard = document.getElementById("payOptCounterCard");
+      if (onlineCard && counterCard) {
+        onlineCard.style.borderColor = mode === "UPI_NOW" ? "#16a34a" : "#cbd5e1";
+        onlineCard.style.background = mode === "UPI_NOW" ? "#f0fdf4" : "#fff";
+        counterCard.style.borderColor = mode === "PAY_AT_COUNTER" ? "#16a34a" : "#cbd5e1";
+        counterCard.style.background = mode === "PAY_AT_COUNTER" ? "#f0fdf4" : "#fff";
+      }
+      if (!btn) return;
+      if (!webState.isPickupOrDineIn) {
+        btn.textContent = mode === "PAY_AT_COUNTER"
+          ? "✅ Place Order (Manual Payment)"
+          : "💳 Proceed to Cashfree Payment";
+        return;
+      }
+      if (webState.isDineIn) {
+        btn.textContent = mode === "PAY_AT_COUNTER"
+          ? `✅ Place Dine-In Order (${webState.tableNo}) — Manual / Counter`
+          : `⚡ Place Dine-In Order (${webState.tableNo}) & Pay (Cashfree)`;
+      } else {
+        btn.textContent = mode === "PAY_AT_COUNTER"
+          ? "✅ Place Takeaway Order — Manual / Counter"
+          : "⚡ Place Takeaway Order & Pay (Cashfree)";
+      }
+    };
+
+    window.onDineInTableChange = function (val) {
+      const clean = String(val || "").trim();
+      webState.tableNo = clean ? (/^\d+$/.test(clean) ? `Table ${clean}` : clean) : "Table 1";
+      const sel = document.getElementById("dineInTableInput");
+      if (sel) {
+        const exists = Array.from(sel.options).some((o) => o.value === webState.tableNo);
+        if (!exists) {
+          const opt = document.createElement("option");
+          opt.value = webState.tableNo;
+          opt.textContent = webState.tableNo;
+          sel.appendChild(opt);
+        }
+        sel.value = webState.tableNo;
+      }
+      const diLbl = document.getElementById("dineInCheckoutTableLabel");
+      if (diLbl) diLbl.textContent = webState.tableNo;
+      const heroBadge = document.getElementById("dineInHeroBadge");
+      if (heroBadge && webState.isDineIn) heroBadge.textContent = `🍽️ ${webState.tableNo}`;
+      updateDineInSubmitLabel();
+    };
+
+    window.setOrderMode = function (mode) {
+      if (mode === "DELIVERY") {
+        alert("🛵 Delivery is Coming Soon! Please choose Dine-In or Takeaway for now.");
+        return;
+      }
+      const norm = ["DINE_IN", "TAKEAWAY"].includes(mode) ? mode : "DINE_IN";
+      webState.orderMode = norm;
+      webState.isDineIn = norm === "DINE_IN";
+      webState.isTakeaway = norm === "TAKEAWAY";
+      webState.isPickupOrDineIn = webState.isDineIn || webState.isTakeaway;
+
+      const pills = {
+        DELIVERY: document.getElementById("modePillDelivery"),
+        DINE_IN: document.getElementById("modePillDineIn"),
+        TAKEAWAY: document.getElementById("modePillTakeaway")
+      };
+      Object.entries(pills).forEach(([k, el]) => {
+        if (!el) return;
+        const active = k === norm;
+        el.style.background = active ? "#065f46" : "transparent";
+        el.style.color = active ? "#fff" : "#334155";
+      });
+
+      const heroSub = document.getElementById("heroSubText");
+      const heroBadge = document.getElementById("dineInHeroBadge");
+      const diBanner = document.getElementById("dineInCheckoutBanner");
+      const diText = document.getElementById("dineInCheckoutText");
+      const diTableWrap = document.getElementById("dineInTableInputWrap");
+      const diPay = document.getElementById("dineInPaymentBox");
+      const slotGrp = document.getElementById("deliverySlotGroup");
+      const addrEl = document.getElementById("custAddress");
+      const topBar = document.getElementById("topDeliverToBar");
+      const addrEd = document.getElementById("addressEditorBox");
+      const sumBox = document.getElementById("savedAddressSummaryBox");
+      const pickBox = document.getElementById("savedAddressPickerBox");
+      const stickySub = document.getElementById("stickySubtotalText");
+
+      const packRow = document.getElementById("billPackingRow");
+      const delivRow = document.getElementById("billDeliveryRow");
+
+      if (webState.isDineIn) {
+        if (heroSub) heroSub.textContent = `Dine-In Ordering • ${webState.tableNo} • Pay via Counter or Cashfree`;
+        if (heroBadge) { heroBadge.style.display = "inline-block"; heroBadge.textContent = `🍽️ ${webState.tableNo}`; }
+        if (diBanner) diBanner.style.display = "block";
+        if (diText) diText.innerHTML = `🍽️ Dine-In Order — <span id="dineInCheckoutTableLabel">${esc(webState.tableNo)}</span>`;
+        if (diTableWrap) diTableWrap.style.display = "flex";
+        if (diPay) diPay.style.display = "block";
+        if (slotGrp) slotGrp.style.display = "none";
+        if (packRow) packRow.style.display = "none";
+        if (delivRow) delivRow.style.display = "none";
+        if (addrEl) addrEl.removeAttribute("required");
+        if (topBar) topBar.style.display = "none";
+        if (addrEd) addrEd.style.display = "none";
+        if (sumBox) sumBox.style.display = "none";
+        if (pickBox) pickBox.style.display = "none";
+        if (stickySub) stickySub.textContent = "Dine-In • Pay via Counter or Cashfree";
+      } else if (webState.isTakeaway) {
+        if (heroSub) heroSub.textContent = "Takeaway / Self-Pickup • Chandivali Kitchen • Pay via Counter or Cashfree";
+        if (heroBadge) { heroBadge.style.display = "inline-block"; heroBadge.textContent = "🛍️ Takeaway"; }
+        if (diBanner) diBanner.style.display = "block";
+        if (diText) diText.innerHTML = "🛍️ Takeaway / Self-Pickup &bull; Chandivali Kitchen";
+        if (diTableWrap) diTableWrap.style.display = "none";
+        if (diPay) diPay.style.display = "block";
+        if (slotGrp) slotGrp.style.display = "none";
+        if (packRow) packRow.style.display = "flex";
+        if (delivRow) delivRow.style.display = "none";
+        if (addrEl) addrEl.removeAttribute("required");
+        if (topBar) topBar.style.display = "none";
+        if (addrEd) addrEd.style.display = "none";
+        if (sumBox) sumBox.style.display = "none";
+        if (pickBox) pickBox.style.display = "none";
+        if (stickySub) stickySub.textContent = "Takeaway • Pay via Counter or Cashfree";
+      } else {
+        if (heroSub) heroSub.textContent = "Chandivali Kitchen, Powai • Direct Delivery (Cashfree Online Payment)";
+        if (heroBadge) heroBadge.style.display = "none";
+        if (diBanner) diBanner.style.display = "none";
+        if (diPay) diPay.style.display = "none";
+        if (slotGrp) slotGrp.style.display = "block";
+        if (packRow) packRow.style.display = "flex";
+        if (delivRow) delivRow.style.display = "flex";
+        if (topBar) topBar.style.display = "block";
+        if (webState.savedAddresses.length > 0 && webState.selectedAddressId) {
+          if (sumBox) sumBox.style.display = "block";
+          if (addrEd) addrEd.style.display = "none";
+        } else {
+          if (addrEd) addrEd.style.display = "block";
+        }
+        if (stickySub) stickySub.textContent = "Tap to confirm address & pay via Cashfree";
+      }
+      syncOwnerPaymentModeUI();
+      recalculateBill();
+    };
+
+    window.chooseOrderModeFromModal = function (mode) {
+      if (mode === "DELIVERY") {
+        alert("🛵 Delivery is Coming Soon! Please choose Dine-In or Takeaway for now.");
+        return;
+      }
+      const m = document.getElementById("orderModeModal");
+      if (m) m.style.display = "none";
+      setOrderMode(mode);
+    };
+
+    function renderOrderCardHtml(o) {
+      const dt = o.createdAt ? new Date(o.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "";
+      const itemsHtml = (o.items || []).slice(0, 5).map((i) => `${esc(i.name)} × ${i.qty}`).join(", ");
+      const typeLabel = o.orderType === "DINE_IN" ? `🍽️ Dine-In${o.tableNo ? " (" + o.tableNo + ")" : ""}` : o.orderType === "TAKEAWAY" ? "🛍️ Takeaway" : "🛵 Delivery";
+      const badgeColor = o.status === "Delivered" ? "#16a34a" : (o.status === "Cancelled" || o.status === "Rejected") ? "#dc2626" : "#1d4ed8";
+      return `
+        <div style="border:1px solid #e2e8f0; border-radius:12px; padding:12px; margin-bottom:10px; background:#f8fafc;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
+            <strong style="font-size:0.88rem; color:#0f172a;">#${esc(o.orderId)} &bull; ₹${esc(o.total)}</strong>
+            <span style="background:${badgeColor}; color:#fff; font-size:0.7rem; font-weight:800; padding:2px 8px; border-radius:999px;">${esc(o.status)}</span>
+          </div>
+          <div style="font-size:0.74rem; color:#475569; margin-bottom:4px;">${typeLabel} &bull; ${esc(dt)}</div>
+          <div style="font-size:0.78rem; color:#1e293b; margin-bottom:8px;">${itemsHtml}</div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            ${o.payUrl ? `<a href="${esc(o.payUrl)}" style="background:#065f46; color:#fff; text-decoration:none; padding:5px 10px; border-radius:7px; font-size:0.74rem; font-weight:800;">⚡ Pay Now (Cashfree)</a>` : ""}
+            ${o.trackUrl ? `<a href="${esc(o.trackUrl)}" style="background:#eff6ff; color:#1d4ed8; border:1px solid #93c5fd; text-decoration:none; padding:5px 10px; border-radius:7px; font-size:0.74rem; font-weight:800;">📍 Track Order</a>` : ""}
+            ${o.invoiceUrl ? `<a href="${esc(o.invoiceUrl)}" style="background:#fff; color:#334155; border:1px solid #cbd5e1; text-decoration:none; padding:5px 10px; border-radius:7px; font-size:0.74rem; font-weight:800;">🧾 Invoice</a>` : ""}
+          </div>
+        </div>`;
+    }
+
+    function renderCustomerOrdersUi() {
+      const orders = webState.customerOrders || [];
+      const btn = document.getElementById("btnMyOrders");
+      const cntEl = document.getElementById("myOrdersCount");
+      if (btn && (webState.customerKey || orders.length > 0)) {
+        btn.style.display = "inline-flex";
+        if (cntEl) cntEl.textContent = String(orders.length);
+      }
+      const upcoming = orders.filter((o) => o.isUpcoming);
+      const previous = orders.filter((o) => !o.isUpcoming);
+      const upBanner = document.getElementById("upcomingOrderBanner");
+      const upTxt = document.getElementById("upcomingOrderSummaryText");
+      if (upBanner && upTxt) {
+        if (upcoming.length > 0) {
+          const latest = upcoming[0];
+          upTxt.textContent = `⏳ Active Order #${latest.orderId} (${latest.status}) • ₹${latest.total}`;
+          upBanner.style.display = "block";
+        } else {
+          upBanner.style.display = "none";
+        }
+      }
+      const body = document.getElementById("myOrdersBody");
+      const sub = document.getElementById("myOrdersPhoneSub");
+      if (sub && webState.customerPhone) sub.textContent = `+${webState.customerPhone.replace(/^(\d{2})(\d{10})$/, "$1 $2")}`;
+      if (body) {
+        if (orders.length === 0) {
+          body.innerHTML = `<div style="text-align:center; padding:24px; color:#64748b; font-size:0.86rem;">No previous or upcoming orders found for this number yet. Place your first order from the menu!</div>`;
+        } else {
+          body.innerHTML =
+            `<div style="font-size:0.78rem; font-weight:800; color:#1d4ed8; margin-bottom:6px;">⏳ UPCOMING / ACTIVE ORDERS (${upcoming.length})</div>` +
+            (upcoming.length ? upcoming.map(renderOrderCardHtml).join("") : `<div style="font-size:0.78rem; color:#64748b; margin-bottom:14px;">No active orders right now.</div>`) +
+            `<div style="font-size:0.78rem; font-weight:800; color:#065f46; margin:12px 0 6px;">✅ PREVIOUS ORDERS (${previous.length})</div>` +
+            (previous.length ? previous.map(renderOrderCardHtml).join("") : `<div style="font-size:0.78rem; color:#64748b;">No completed orders yet.</div>`);
+        }
+      }
+    }
+
+    window.openMyOrdersModal = function () {
+      renderCustomerOrdersUi();
+      const m = document.getElementById("myOrdersModal");
+      if (m) m.style.display = "flex";
+    };
+
+    window.closeMyOrdersModal = function () {
+      const m = document.getElementById("myOrdersModal");
+      if (m) m.style.display = "none";
     };
 
     const LOCAL_PROFILE_KEY = "gaavcurry_web_profile_v1";
@@ -762,7 +1110,7 @@
       }
 
       const topTxt = document.getElementById("topDeliverToText");
-      if (topTxt && !webState.isDineIn) {
+      if (topTxt && !webState.isPickupOrDineIn) {
         topTxt.textContent = `[${active.label || "Home"}] ${active.address}`;
       }
 
@@ -793,7 +1141,7 @@
       const combined = parts.join(", ");
       document.getElementById("custAddress").value = combined;
       const topTxt = document.getElementById("topDeliverToText");
-      if (topTxt && combined && !webState.isDineIn) topTxt.textContent = combined;
+      if (topTxt && combined && !webState.isPickupOrDineIn) topTxt.textContent = combined;
       debouncedCheckAddress();
     };
 
@@ -958,35 +1306,13 @@
 
     async function initWebMenu() {
       const params = new URLSearchParams(window.location.search);
-      const qTable = ""; // Dine-In hidden per owner request
-      if (qTable) {
-        webState.isDineIn = true;
-        webState.tableNo = /^\d+$/.test(qTable) ? `Table ${qTable}` : qTable;
-        const heroSub = document.getElementById("heroSubText");
-        if (heroSub) heroSub.textContent = `Dine-In Ordering • ${webState.tableNo} • Instant Kitchen KOT`;
-        const heroBadge = document.getElementById("dineInHeroBadge");
-        if (heroBadge) {
-          heroBadge.style.display = "inline-block";
-          heroBadge.textContent = `🍽️ ${webState.tableNo}`;
-        }
-        const diBanner = document.getElementById("dineInCheckoutBanner");
-        if (diBanner) diBanner.style.display = "block";
-        const diLbl = document.getElementById("dineInCheckoutTableLabel");
-        if (diLbl) diLbl.textContent = webState.tableNo;
-        const diPay = document.getElementById("dineInPaymentBox");
-        if (diPay) diPay.style.display = "block";
-        const slotGrp = document.getElementById("deliverySlotGroup");
-        if (slotGrp) slotGrp.style.display = "none";
-        const addrEl = document.getElementById("custAddress");
-        if (addrEl) addrEl.removeAttribute("required");
-        const topBar = document.getElementById("topDeliverToBar");
-        if (topBar) topBar.style.display = "none";
-        const addrEd = document.getElementById("addressEditorBox");
-        if (addrEd) addrEd.style.display = "none";
-        const sumBox = document.getElementById("savedAddressSummaryBox");
-        if (sumBox) sumBox.style.display = "none";
-        updateDineInSubmitLabel();
-      }
+      const qTable = params.get("table") || "";
+      const qMode = String(params.get("mode") || "").toLowerCase();
+      const qPhoneParam = params.get("phone") || "";
+      const qKeyParam = params.get("k") || "";
+      webState.customerKey = qKeyParam;
+      webState.customerPhone = qPhoneParam;
+
       const localProf = loadLocalProfile();
       if (localProf.name) document.getElementById("custName").value = localProf.name;
       if (localProf.phone) document.getElementById("custPhone").value = localProf.phone;
@@ -995,12 +1321,15 @@
         webState.selectedAddressId = localProf.selectedAddressId || localProf.savedAddresses[0]?.id || null;
       }
 
-      const qPhone = params.get("phone") || localProf.phone || "";
-      if (params.get("phone")) {
-        document.getElementById("custPhone").value = params.get("phone").replace(/^91(\d{10})$/, "$1");
+      const qPhone = qPhoneParam || localProf.phone || "";
+      if (qPhoneParam) {
+        document.getElementById("custPhone").value = qPhoneParam.replace(/^91(\d{10})$/, "$1");
       }
 
-      const res = await fetch(`/api/public/menu${qPhone ? "?phone=" + encodeURIComponent(qPhone) : ""}`);
+      const menuQuery = new URLSearchParams();
+      if (qPhone) menuQuery.set("phone", qPhone);
+      if (qKeyParam) menuQuery.set("k", qKeyParam);
+      const res = await fetch(`/api/public/menu${menuQuery.toString() ? "?" + menuQuery.toString() : ""}`);
       const data = await res.json();
       if (!data.ok) return;
 
@@ -1008,6 +1337,10 @@
       webState.categories = ["ALL", ...(data.categories || []).filter((c) => c && c !== "All")];
       webState.coupons = data.coupons || [];
       webState.slots = data.slots || [];
+      webState.customerOrders = Array.isArray(data.customerOrders) ? data.customerOrders : [];
+      webState.checkoutPaymentMode = data.checkoutPaymentMode || "BOTH";
+      if (data.cashfreeEnabled) getOrderCashfreeSdk("production");
+      renderCustomerOrdersUi();
       webState.vegShareExtra = data.thaliSharingVegExtra || 100;
       webState.nonVegShareExtra = data.thaliSharingNonVegExtra || 150;
       webState.freeDelivMin = data.freeDeliveryThreshold ?? 499;
@@ -1034,7 +1367,16 @@
         }
       }
 
-      if (webState.isDineIn) {
+      if (qTable || qMode === "dinein") {
+        onDineInTableChange(qTable || "Table 1");
+        setOrderMode("DINE_IN");
+      } else {
+        setOrderMode("DINE_IN");
+        const modeModal = document.getElementById("orderModeModal");
+        if (modeModal) modeModal.style.display = "flex";
+      }
+
+      if (webState.isPickupOrDineIn) {
         document.getElementById("addressEditorBox").style.display = "none";
         document.getElementById("savedAddressSummaryBox").style.display = "none";
       } else if (webState.savedAddresses.length > 0) {
@@ -1165,12 +1507,14 @@
     }
 
     function renderDishCardHtml(d) {
-      const qty = webState.cart[d.id] || 0;
+      const hasPrice = Number(d.price) > 0;
+      const isOrderable = Boolean(d.inStock && hasPrice);
+      const qty = isOrderable ? (webState.cart[d.id] || 0) : 0;
       const photoHtml = d.imageUrl
         ? `<img src="${esc(d.imageUrl)}" alt="${esc(d.name)}" class="dish-thumb" loading="lazy" onerror="this.style.display='none'" />`
         : "";
       return `
-        <div class="dish-card ${d.inStock ? "" : "soldout"}">
+        <div class="dish-card ${isOrderable ? "" : "soldout"}">
           <div class="dish-left">
             <div class="dish-badges">
               <span>${d.isVeg ? "🟢" : "🔴"}</span>
@@ -1180,14 +1524,14 @@
             ${d.marathi ? `<div class="dish-marathi">${esc(d.marathi)}</div>` : ""}
             ${d.description ? `<div class="dish-desc">${esc(d.description)}</div>` : ""}
             <div class="dish-price-row">
-              <span class="dish-price">₹${d.price}</span>
+              <span class="dish-price">${hasPrice ? `₹${d.price}` : "APS / Seasonal"}</span>
               ${d.quantity ? `<span class="dish-qty-meta">${esc(d.quantity)}</span>` : ""}
             </div>
           </div>
           <div class="dish-right">
             ${photoHtml}
-            ${!d.inStock
-              ? `<span style="font-size:0.75rem; font-weight:800; color:#dc2626; background:#fee2e2; padding:6px 10px; border-radius:8px;">Sold Out</span>`
+            ${!isOrderable
+              ? `<span style="font-size:0.75rem; font-weight:800; color:#dc2626; background:#fee2e2; padding:6px 10px; border-radius:8px;">${hasPrice ? "Sold Out" : "Unavailable"}</span>`
               : qty === 0
                 ? `<button type="button" class="btn-add" onclick="changeQty('${esc(d.id)}', 1)">ADD +</button>`
                 : `<div class="qty-stepper">
@@ -1202,6 +1546,10 @@
     }
 
     window.changeQty = function (id, delta) {
+      if (delta > 0) {
+        const d = webState.menu.find((m) => m.id === id);
+        if (!d || !d.inStock || Number(d.price) <= 0) return;
+      }
       const next = (webState.cart[id] || 0) + delta;
       if (next <= 0) delete webState.cart[id];
       else webState.cart[id] = Math.min(20, next);
@@ -1211,7 +1559,26 @@
         renderSheetItems();
         recalculateBill();
       }
+      syncCartToBackend();
     };
+
+    let cartSyncTimer = null;
+    function syncCartToBackend() {
+      clearTimeout(cartSyncTimer);
+      cartSyncTimer = setTimeout(() => {
+        const phone = document.getElementById("custPhone")?.value.trim() || webState.customerPhone || "";
+        if (!phone || phone.replace(/\D/g, "").length < 10) return;
+        fetch("/api/public/cart-sync", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            phone,
+            orderMode: webState.orderMode,
+            items: getCartItemsArray()
+          })
+        }).catch(() => {});
+      }, 1200);
+    }
 
     window.renderMenu = function () {
       const q = (document.getElementById("searchDish").value || "").trim().toLowerCase();
@@ -1330,7 +1697,7 @@
 
       // 1-Tap Gavran Upsells (Solkadhi, Bhakari, Vade, Starters not yet in cart)
       const upsellCandidates = webState.menu.filter((m) => {
-        if (!m.inStock || webState.cart[m.id]) return false;
+        if (!m.inStock || Number(m.price) <= 0 || webState.cart[m.id]) return false;
         if (webState.vegOnly && !m.isVeg) return false;
         return /solkadhi|bhakari|chapati|vade|papad|kothimbir|gulab/i.test(m.name);
       }).slice(0, 6);
@@ -1438,7 +1805,7 @@
             thaliSharing: thaliSharing || null,
             couponCode,
             phone,
-            orderType: webState.isDineIn ? "DINE_IN" : "DELIVERY",
+            orderType: webState.orderMode,
             tableNo: webState.tableNo
           })
         });
@@ -1477,8 +1844,12 @@
         } else {
           discRow.style.display = "none";
         }
-        document.getElementById("billPacking").textContent = webState.isDineIn ? "FREE (Dine-In)" : (p.packingCharge > 0 ? `₹${p.packingCharge}` : "FREE");
-        document.getElementById("billDelivery").textContent = webState.isDineIn ? "₹0 (Dine-In)" : (p.isFreeDelivery ? "FREE (₹0)" : `₹${p.deliveryCharge}`);
+        const packRowEl = document.getElementById("billPackingRow");
+        const delivRowEl = document.getElementById("billDeliveryRow");
+        if (packRowEl) packRowEl.style.display = webState.isDineIn ? "none" : "flex";
+        if (delivRowEl) delivRowEl.style.display = webState.isPickupOrDineIn ? "none" : "flex";
+        document.getElementById("billPacking").textContent = p.packingCharge > 0 ? `₹${p.packingCharge}` : "FREE";
+        document.getElementById("billDelivery").textContent = p.isFreeDelivery ? "FREE (₹0)" : `₹${p.deliveryCharge}`;
         const gstRow = document.getElementById("billGstRow");
         if (p.gstEnabled && p.gstAmount > 0) {
           gstRow.style.display = "flex";
@@ -1494,7 +1865,7 @@
       e.preventDefault();
       const items = getCartItemsArray();
       if (items.length === 0) return;
-      if (!webState.isDineIn) {
+      if (!webState.isPickupOrDineIn) {
         if (!document.getElementById("custAddress").value.trim()) syncStructuredAddress();
         if (!document.getElementById("custAddress").value.trim()) {
           alert("⚠️ Please enter your Flat/Building and Area & Pincode.");
@@ -1505,19 +1876,22 @@
       }
       const btn = document.getElementById("btnSubmitWebOrder");
       btn.disabled = true;
-      btn.textContent = "⏳ Creating Order & UPI QR...";
+      btn.textContent = "⏳ Creating Order...";
 
       try {
-        const paymentMode = webState.isDineIn
-          ? (document.querySelector('input[name="dineInPayMode"]:checked')?.value || "UPI_NOW")
-          : "UPI_NOW";
+        const cfgPay = String(webState.checkoutPaymentMode || "BOTH").toUpperCase();
+        const paymentMode = cfgPay === "MANUAL"
+          ? "PAY_AT_COUNTER"
+          : cfgPay === "CASHFREE"
+            ? "UPI_NOW"
+            : (document.querySelector('input[name="dineInPayMode"]:checked')?.value || "UPI_NOW");
         const res = await fetch("/api/public/web-order", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             name: document.getElementById("custName").value.trim(),
             phone: document.getElementById("custPhone").value.trim(),
-            address: webState.isDineIn ? `Dine-In • ${webState.tableNo}` : document.getElementById("custAddress").value.trim(),
+            address: webState.isDineIn ? `Dine-In • ${webState.tableNo}` : webState.isTakeaway ? "Takeaway • Chandivali Kitchen" : document.getElementById("custAddress").value.trim(),
             lat: document.getElementById("custLat").value ? Number(document.getElementById("custLat").value) : undefined,
             lng: document.getElementById("custLng").value ? Number(document.getElementById("custLng").value) : undefined,
             deliverySlot: document.getElementById("deliverySlotSelect").value,
@@ -1525,7 +1899,7 @@
             thaliSharing: document.getElementById("thaliSharingSelect")?.value || null,
             kitchenNotes: document.getElementById("kitchenNotes").value.trim(),
             addressLabel: document.getElementById("addrLabelSelect")?.value || "Home",
-            orderType: webState.isDineIn ? "DINE_IN" : "DELIVERY",
+            orderType: webState.orderMode,
             tableNo: webState.tableNo,
             paymentMode,
             items
@@ -1539,11 +1913,12 @@
             renderMenu();
             updateCartBar();
             closeCartSheet();
-            alert(`✅ Dine-In Order #${data.orderId} Placed for ${data.tableNo}!\nTotal: ₹${data.total} (Pay at Counter)\nKitchen has received your order!`);
+            const lbl = webState.isDineIn ? `Dine-In (${data.tableNo || webState.tableNo})` : "Takeaway";
+            alert(`✅ ${lbl} Order #${data.orderId} Placed!\nTotal: ₹${data.total} (Pay via Counter)\nKitchen has received your order!`);
             if (data.trackUrl) window.location.href = data.trackUrl;
             return;
           }
-          if (!webState.isDineIn) {
+          if (!webState.isPickupOrDineIn) {
             const addr = document.getElementById("custAddress").value.trim();
             const label = document.getElementById("addrLabelSelect")?.value || "Home";
             mergeSavedAddresses([{
@@ -1556,20 +1931,69 @@
             }]);
             persistLocalProfile();
           }
+          if (data.cashfreeSession && data.cashfreeSession.paymentSessionId) {
+            const cf = getOrderCashfreeSdk(data.cashfreeSession.env || "production");
+            if (cf) {
+              btn.textContent = "⚡ Complete Payment in Popup...";
+              const cfResult = await cf.checkout({
+                paymentSessionId: data.cashfreeSession.paymentSessionId,
+                redirectTarget: "_modal"
+              });
+              if (cfResult?.error) {
+                // User pressed Back / closed Cashfree without paying — immediately unfreeze & keep cart intact!
+                console.warn("Cashfree modal closed/cancelled:", cfResult.error);
+                btn.disabled = false;
+                updateDineInSubmitLabel();
+                return;
+              }
+              if (cfResult?.paymentDetails) {
+                btn.textContent = "✅ Verifying Payment...";
+                try {
+                  const vRes = await fetch(`/api/pay/${encodeURIComponent(data.orderId)}/verify-cashfree?k=${encodeURIComponent(data.payKey || "")}`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ cfOrderId: data.cashfreeSession.cfOrderId })
+                  });
+                  const vData = await vRes.json();
+                  webState.cart = {};
+                  renderMenu();
+                  updateCartBar();
+                  closeCartSheet();
+                  window.location.href = (vData && vData.trackUrl) || data.trackUrl || `${data.payUrl}&cf_order=${encodeURIComponent(data.cashfreeSession.cfOrderId || "")}`;
+                  return;
+                } catch (_) {
+                  if (data.payUrl) {
+                    window.location.href = `${data.payUrl}&cf_order=${encodeURIComponent(data.cashfreeSession.cfOrderId || "")}`;
+                    return;
+                  }
+                }
+              }
+              btn.disabled = false;
+              updateDineInSubmitLabel();
+              return;
+            }
+          }
           if (data.payUrl) window.location.href = data.payUrl;
         } else {
           alert("⚠️ " + (data.error || "Could not place order. Please check your details."));
           btn.disabled = false;
-          if (webState.isDineIn) updateDineInSubmitLabel();
-          else btn.textContent = "💳 Proceed to UPI QR Payment";
+          updateDineInSubmitLabel();
         }
       } catch (err) {
         alert("Network error: " + err.message);
         btn.disabled = false;
-        if (webState.isDineIn) updateDineInSubmitLabel();
-        else btn.textContent = "💳 Proceed to UPI QR Payment";
+        updateDineInSubmitLabel();
       }
     };
+
+    // Unfreeze button automatically if mobile browser restores page from back-forward cache (bfcache)
+    window.addEventListener("pageshow", () => {
+      const btn = document.getElementById("btnSubmitWebOrder");
+      if (btn) {
+        btn.disabled = false;
+        updateDineInSubmitLabel();
+      }
+    });
 
     initWebMenu();
   </script>

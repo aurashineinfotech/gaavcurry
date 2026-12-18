@@ -772,6 +772,7 @@ app.get("/api/public/menu", (req, res) => {
     thaliSharingVegExtra: db.config?.thaliSharingVegExtra || 100,
     thaliSharingNonVegExtra: db.config?.thaliSharingNonVegExtra || 150,
     freeDeliveryThreshold: db.config?.freeDeliveryThreshold ?? 499,
+    checkoutPaymentMode: db.config?.checkoutPaymentMode || "BOTH",
     cashfreeEnabled: isCashfreeConfigured(),
     savedCustomer,
     customerOrders
@@ -1060,7 +1061,13 @@ app.post("/api/public/web-order", async (req, res) => {
   const orderId = existingPendingIdx >= 0 ? db.orders[existingPendingIdx].orderId : getNextOrderId();
   const otp = "";
   const isPreOrder = !isPickupOrDineIn && (!operatingStatus.isOpenForLive || !isLiveSlotLabel(deliverySlot));
-  const isCounterPay = isPickupOrDineIn && String(paymentMode || "").toUpperCase() === "PAY_AT_COUNTER";
+  const ownerPayCfg = String(db.config?.checkoutPaymentMode || "BOTH").toUpperCase();
+  const isCounterPay =
+    ownerPayCfg === "MANUAL"
+      ? true
+      : ownerPayCfg === "CASHFREE"
+        ? false
+        : String(paymentMode || "").toUpperCase() === "PAY_AT_COUNTER";
   const payKey = computeInvoiceAccessKey(orderId, db, saveDb);
   const payUrl = getDirectUpiPayUrl(orderId);
   const trackUrl = getOrderTrackUrl(orderId);
@@ -1315,18 +1322,85 @@ app.post("/api/public/web-order", async (req, res) => {
   });
 });
 
-// ================= DINE-IN TABLE QR GENERATOR =================
+// ================= DINE-IN TABLE QR GENERATOR & OWNER PAYMENT MODE =================
+function getConfiguredDineInTables() {
+  const saved = Array.isArray(db.config?.dineInTables) ? db.config.dineInTables : null;
+  if (saved && saved.length > 0) return saved;
+  return Array.from({ length: 10 }, (_, idx) => `Table ${idx + 1}`);
+}
+
 app.get("/api/admin/dine-in-qr", requireAdmin, async (req, res) => {
   try {
     const rawTable = String(req.query.table || "1").trim() || "1";
     const tableLabel = /^\d+$/.test(rawTable) ? `Table ${rawTable}` : rawTable;
     const base = String(process.env.PUBLIC_INVOICE_BASE_URL || global.LIVE_PUBLIC_BASE_URL || `${req.protocol}://${req.get("host")}`).replace(/\/$/, "");
-    const url = `${base}/order?table=${encodeURIComponent(rawTable)}`;
-    const qrDataUrl = await QRCode.toDataURL(url, { width: 320, margin: 2 });
+    const url = `${base}/order?mode=dinein&table=${encodeURIComponent(rawTable)}`;
+    const qrDataUrl = await QRCode.toDataURL(url, { width: 420, margin: 2 });
     res.json({ ok: true, table: rawTable, tableLabel, url, qrDataUrl });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
+});
+
+app.get("/api/admin/dine-in-tables", requireAdmin, async (req, res) => {
+  try {
+    const base = String(process.env.PUBLIC_INVOICE_BASE_URL || global.LIVE_PUBLIC_BASE_URL || `${req.protocol}://${req.get("host")}`).replace(/\/$/, "");
+    const tableNames = getConfiguredDineInTables();
+    const tables = await Promise.all(
+      tableNames.map(async (tbl) => {
+        const label = /^\d+$/.test(String(tbl).trim()) ? `Table ${String(tbl).trim()}` : String(tbl).trim();
+        const url = `${base}/order?mode=dinein&table=${encodeURIComponent(label)}`;
+        const qrDataUrl = await QRCode.toDataURL(url, { width: 420, margin: 2 });
+        return { table: label, url, qrDataUrl };
+      })
+    );
+    res.json({ ok: true, tables });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post("/api/admin/dine-in-tables", requireAdmin, async (req, res) => {
+  try {
+    const { count, tables } = req.body || {};
+    let nextTables = [];
+    if (Array.isArray(tables) && tables.length > 0) {
+      nextTables = tables
+        .map((t) => String(t || "").trim())
+        .filter(Boolean)
+        .map((t) => (/^\d+$/.test(t) ? `Table ${t}` : t))
+        .slice(0, 60);
+    } else if (Number(count) > 0) {
+      const n = Math.min(60, Math.max(1, Math.round(Number(count))));
+      nextTables = Array.from({ length: n }, (_, i) => `Table ${i + 1}`);
+    }
+    if (nextTables.length === 0) {
+      return res.status(400).json({ ok: false, error: "Provide table count (1-60) or list of table names." });
+    }
+    db.config.dineInTables = [...new Set(nextTables)];
+    saveDb(db);
+    const base = String(process.env.PUBLIC_INVOICE_BASE_URL || global.LIVE_PUBLIC_BASE_URL || `${req.protocol}://${req.get("host")}`).replace(/\/$/, "");
+    const rendered = await Promise.all(
+      db.config.dineInTables.map(async (label) => {
+        const url = `${base}/order?mode=dinein&table=${encodeURIComponent(label)}`;
+        const qrDataUrl = await QRCode.toDataURL(url, { width: 420, margin: 2 });
+        return { table: label, url, qrDataUrl };
+      })
+    );
+    res.json({ ok: true, tables: rendered });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post("/api/admin/payment-mode", requireAdmin, (req, res) => {
+  const raw = String(req.body?.checkoutPaymentMode || "").trim().toUpperCase();
+  if (!["BOTH", "CASHFREE", "MANUAL"].includes(raw)) {
+    return res.status(400).json({ ok: false, error: "Invalid payment mode. Use BOTH, CASHFREE, or MANUAL." });
+  }
+  db.config.checkoutPaymentMode = raw;
+  saveDb(db);
+  res.json({ ok: true, checkoutPaymentMode: raw });
 });
 
 // ================= PUBLIC DIGITAL TAX INVOICE ROUTE (HMAC KEY OR OWNER TOKEN REQUIRED) =================
