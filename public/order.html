@@ -2042,11 +2042,17 @@
                     body: JSON.stringify({ cfOrderId: data.cashfreeSession.cfOrderId })
                   });
                   const vData = await vRes.json();
+                  if (!vRes.ok || !vData?.ok || vData?.paid !== true) {
+                    alert("⚠️ Payment not verified! Order will only be placed after successful payment verification.");
+                    btn.disabled = false;
+                    updateDineInSubmitLabel();
+                    return;
+                  }
                   webState.cart = {};
                   renderMenu();
                   updateCartBar();
                   closeCartSheet();
-                  window.location.href = (vData && vData.trackUrl) || data.trackUrl || `${data.payUrl}&cf_order=${encodeURIComponent(data.cashfreeSession.cfOrderId || "")}`;
+                  window.location.href = vData.trackUrl || data.trackUrl;
                   return;
                 } catch (_) {
                   if (data.payUrl) {
