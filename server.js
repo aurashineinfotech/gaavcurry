@@ -234,7 +234,19 @@ function syncPaymentConfigToEnv() {
     "THA-025": 220  // Jawla (Sukat) Bhakari Thali
   };
   let menuPriceUpdated = false;
+  if (Array.isArray(db.categories)) {
+    const mappedCats = db.categories.map((c) => (c === "Tandoori & Starters" || c === "Tandoori" ? "Starters" : c));
+    const dedupCats = [...new Set(mappedCats)];
+    if (JSON.stringify(dedupCats) !== JSON.stringify(db.categories)) {
+      db.categories = dedupCats;
+      menuPriceUpdated = true;
+    }
+  }
   for (const item of db.menu || []) {
+    if (item.category === "Tandoori & Starters" || item.category === "Tandoori") {
+      item.category = "Starters";
+      menuPriceUpdated = true;
+    }
     if (seafoodThaliDefaults[item.id] && (!item.price || Number(item.price) === 0)) {
       item.price = seafoodThaliDefaults[item.id];
       menuPriceUpdated = true;

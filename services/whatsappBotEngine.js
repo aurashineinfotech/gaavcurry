@@ -1254,6 +1254,7 @@ async function _handleIncomingWhatsAppMessageCore({
     "Biryani & Rice": "🍚",
     "Breads": "🫓",
     "Snacks & Fasting": "🥗",
+    "Starters": "🔥",
     "Tandoori & Starters": "🔥",
     "Beverages & Seasonal": "🥤"
   };
@@ -1284,7 +1285,7 @@ async function _handleIncomingWhatsAppMessageCore({
     const suffix = ` (${count})`; // 4 or 5 chars
     const maxCatLen = Math.max(6, 24 - prefix.length - suffix.length);
     let shortCat = String(catName || "")
-      .replace("Tandoori & Starters", "Tandoori/Starters")
+      .replace("Tandoori & Starters", "Starters")
       .replace("Beverages & Seasonal", "Drinks & Seasonal")
       .replace("Snacks & Fasting", "Snacks & Upvas")
       .trim();

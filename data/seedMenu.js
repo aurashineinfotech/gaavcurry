@@ -87,7 +87,7 @@ const CATEGORIES = [
   "Biryani & Rice",
   "Breads",
   "Snacks & Fasting",
-  "Tandoori & Starters",
+  "Starters",
   "Beverages & Seasonal"
 ];
 
@@ -721,7 +721,7 @@ const INITIAL_MENU = [
     id: "TD-01",
     name: "Paneer Tikka",
     marathi: "पनीर टिक्का",
-    category: "Tandoori & Starters",
+    category: "Starters",
     isVeg: true,
     price: 240,
     description: "Char-grilled cottage cheese cubes, bell peppers & onions marinated in spiced hung curd",
@@ -736,7 +736,7 @@ const INITIAL_MENU = [
     id: "TD-02",
     name: "Chicken Tandoori (Half)",
     marathi: "चिकन तंदूरी (हाफ)",
-    category: "Tandoori & Starters",
+    category: "Starters",
     isVeg: false,
     price: 299,
     description: "4 pcs smoky clay-oven roasted chicken marinated in Kashmiri chilli & hung yogurt",
@@ -751,7 +751,7 @@ const INITIAL_MENU = [
     id: "TD-03",
     name: "Chicken Tandoori (Full)",
     marathi: "चिकन तंदूरी (फुल)",
-    category: "Tandoori & Starters",
+    category: "Starters",
     isVeg: false,
     price: 450,
     description: "Whole 8 pcs smoky tandoori chicken served with mint chutney & laccha onion salad",
