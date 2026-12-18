@@ -1675,7 +1675,7 @@ window.bookBorzoNow = async function (orderId) {
       alert(`⚠️ ${data.error || "Could not book Borzo right now."}`);
     }
   } catch (err) {
-    alert("Error booking Borzo: " + err.message);
+    alert("Error booking Delivery: " + err.message);
   }
 };
 
@@ -4344,7 +4344,7 @@ function renderScheduleView() {
               ${o.prepStartAt || o.borzoScheduledAt ? `
                 <div style="font-size:0.72rem; color:#5b21b6; font-weight:700; margin-top:4px; background:#f5f3ff; padding:4px 8px; border-radius:6px;">
                   ${o.prepStartAt ? `⏰ Prep Wakeup: ${formatTime(o.prepStartAt)}` : ""}
-                  ${o.borzoScheduledAt ? ` • 🛵 Auto-Borzo: ${formatTime(o.borzoScheduledAt)}` : ""}
+                  ${o.borzoScheduledAt ? ` • 🛵 Auto-Dispatch: ${formatTime(o.borzoScheduledAt)}` : ""}
                 </div>
               ` : ""}
               <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px;">
