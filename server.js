@@ -1744,7 +1744,7 @@ function computeKpis() {
 
 // ================= 1. BOOTSTRAP, HEALTH & CONFIG ENDPOINTS =================
 
-app.get("/api/bootstrap", (req, res) => {
+app.get("/api/bootstrap", async (req, res) => {
   const isStaff = req.authRole === "STAFF";
   const safeConfig = { ...db.config };
   safeConfig.hasCashfreeSecret = Boolean(safeConfig.cashfreeSecretKey || process.env.CASHFREE_SECRET_KEY);
