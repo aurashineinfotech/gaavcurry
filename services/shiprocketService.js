@@ -81,12 +81,16 @@ async function ensureShiprocketPickupLocation(pickup = {}) {
     });
     const listData = await listResp.json();
     const existing = Array.isArray(listData?.data?.shipping_address) ? listData.data.shipping_address : [];
+    if (existing.length > 0 && !pickup.forceNickname) {
+      // ALWAYS prefer the PRIMARY pickup location (is_primary_location === 1)
+      const primary = existing.find((p) => Number(p.is_primary_location) === 1);
+      if (primary?.pickup_location) return primary.pickup_location;
+    }
     const found = existing.find(
       (p) => String(p.pickup_location || "").toLowerCase() === desiredNickname.toLowerCase()
     );
     if (found) return found.pickup_location;
     if (existing.length > 0 && !pickup.forceNickname) {
-      // Use existing primary pickup if already configured
       return existing[0].pickup_location;
     }
   } catch (_) {}
