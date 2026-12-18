@@ -2280,6 +2280,7 @@ window.handleNewChatSubmit = async function (e) {
 
 state.menuCuisine = "ALL";
 state.menuCategory = "ALL";
+state.menuStockFilter = "ALL";
 state.dishSearchQuery = "";
 
 const ADMIN_CUISINE_SUBCATS = {
@@ -2325,6 +2326,14 @@ window.setMenuCuisineFilter = function (cuisine) {
     btn.classList.toggle("active", btn.getAttribute("data-cuisine") === state.menuCuisine);
   });
   renderAdminMenuFilterPills();
+  renderMenuControl();
+};
+
+window.setMenuStockFilter = function (stk) {
+  state.menuStockFilter = stk || "ALL";
+  document.querySelectorAll("#menuStockPills .filter-pill").forEach((btn) => {
+    btn.classList.toggle("active", btn.getAttribute("data-stock") === state.menuStockFilter);
+  });
   renderMenuControl();
 };
 
@@ -2401,6 +2410,15 @@ function renderMenuControl() {
   const cSeas = document.getElementById("cuisineCountSeasonal");
   if (cSeas) cSeas.textContent = seasonalList.length;
 
+  const inStockCnt = state.menu.filter((d) => Boolean(d.inStock && Number(d.price) > 0)).length;
+  const outStockCnt = state.menu.length - inStockCnt;
+  const sAll = document.getElementById("stockCountAll");
+  if (sAll) sAll.textContent = state.menu.length;
+  const sIn = document.getElementById("stockCountIn");
+  if (sIn) sIn.textContent = inStockCnt;
+  const sOut = document.getElementById("stockCountOut");
+  if (sOut) sOut.textContent = outStockCnt;
+
   const seasGrid = document.getElementById("seasonalDishesGrid");
   if (seasGrid) {
     seasGrid.innerHTML = seasonalList.length === 0
@@ -2434,6 +2452,13 @@ function renderMenuControl() {
   if (state.menuCategory && state.menuCategory !== "ALL") {
     const field = state.menuCuisine === "ALL" || state.menuCuisine === "Seasonal" ? "category" : "subCategory";
     filtered = filtered.filter((d) => ((d[field] || d.category) || "").toLowerCase() === state.menuCategory.toLowerCase());
+  }
+
+  // Filter by In Stock / Out of Stock
+  if (state.menuStockFilter === "IN") {
+    filtered = filtered.filter((d) => Boolean(d.inStock && Number(d.price) > 0));
+  } else if (state.menuStockFilter === "OUT") {
+    filtered = filtered.filter((d) => !(d.inStock && Number(d.price) > 0));
   }
 
   // Filter by Search Query
