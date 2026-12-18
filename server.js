@@ -4063,6 +4063,7 @@ function getCustomersDirectory() {
   const customerMap = {};
 
   (db.orders || []).forEach((order) => {
+    if (!order || order.status === "Payment Pending" || order.status === "Payment Verification Pending") return;
     const rawPhone = order.customer?.phone || "";
     const cleanPhone = normalizePhone(rawPhone) || rawPhone;
     if (!cleanPhone) return;
@@ -4092,43 +4093,28 @@ function getCustomersDirectory() {
     }
   });
 
-  Object.values(db.chatThreads || {}).forEach((thread) => {
-    const cleanPhone = normalizePhone(thread.phone);
-    if (!customerMap[cleanPhone]) {
-      customerMap[cleanPhone] = {
-        phone: cleanPhone,
-        name: thread.name || "Customer",
-        address: "",
-        landmark: "",
-        areaName: "",
-        totalOrders: 0,
-        totalSpend: 0,
-        lastOrderDate: thread.lastMessageTime,
-        tag: "Lead / Enquiry",
-        notes: "WhatsApp Conversation"
-      };
-    }
-  });
-
   (db.customers || []).forEach((cust) => {
     const clean = normalizePhone(cust.phone);
     if (customerMap[clean]) {
       Object.assign(customerMap[clean], cust);
-    } else {
+    } else if (cust.manuallyAdded) {
       customerMap[clean] = cust;
     }
   });
 
-  return Object.values(customerMap).map((c) => {
-    if (c.totalSpend >= 1000 || c.totalOrders >= 3) {
-      c.tag = "⭐ VIP Customer";
-    } else if (c.totalOrders > 0) {
-      c.tag = "Regular";
-    } else {
-      c.tag = "Lead / Enquiry";
-    }
-    return c;
-  }).sort((a, b) => b.totalSpend - a.totalSpend);
+  return Object.values(customerMap)
+    .filter((c) => Number(c.totalOrders || 0) > 0 || c.manuallyAdded)
+    .map((c) => {
+      if (c.totalSpend >= 1000 || c.totalOrders >= 3) {
+        c.tag = "⭐ VIP Customer";
+      } else if (c.totalOrders > 0) {
+        c.tag = "Regular";
+      } else {
+        c.tag = "Manual";
+      }
+      return c;
+    })
+    .sort((a, b) => b.totalSpend - a.totalSpend);
 }
 
 function getCustomersDirectoryForRole(role = "ADMIN") {
@@ -4173,7 +4159,7 @@ app.put("/api/customers/:phone", (req, res) => {
   if (!db.customers) db.customers = [];
   let cust = db.customers.find((c) => normalizePhone(c.phone) === cleanPhone);
   if (!cust) {
-    cust = { phone: cleanPhone, name: name || "Customer", address: address || "", landmark: landmark || "", notes: notes || "", tag: tag || "Regular" };
+    cust = { phone: cleanPhone, name: name || "Customer", address: address || "", landmark: landmark || "", notes: notes || "", tag: tag || "Regular", manuallyAdded: true };
     db.customers.push(cust);
   } else {
     if (name) cust.name = name.trim();
