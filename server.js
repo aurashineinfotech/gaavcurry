@@ -3794,6 +3794,8 @@ app.patch("/api/menu/:itemId", (req, res) => {
     "name",
     "marathi",
     "category",
+    "cuisine",
+    "subCategory",
     "price",
     "quantity",
     "description",
@@ -3850,6 +3852,8 @@ app.post("/api/menu", requireAdmin, (req, res) => {
     name,
     marathi = "",
     category = "Thalis",
+    cuisine = "",
+    subCategory = "",
     price = 199,
     quantity = "1 Portion",
     description = "",
@@ -3866,11 +3870,14 @@ app.post("/api/menu", requireAdmin, (req, res) => {
     return res.status(400).json({ ok: false, error: "Dish name is required." });
   }
 
+  const autoCls = classifyDishCuisineAndSubCat({ name: name.trim(), category });
   const newItem = {
     id: "GC-" + Math.floor(100 + Math.random() * 900),
     name: name.trim(),
     marathi: marathi.trim(),
     category,
+    cuisine: String(cuisine || autoCls.cuisine).trim(),
+    subCategory: String(subCategory || autoCls.subCategory).trim(),
     isVeg: !!isVeg,
     price: Number(price) || 0,
     quantity: String(quantity || "1 Portion").trim(),

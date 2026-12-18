@@ -844,19 +844,20 @@
 
     <!-- Full Menu Inventory Table with Category Filters & Search -->
     <div class="menu-table-card">
-      <div class="table-toolbar-row">
-        <div class="segment-filter-pills" id="menuCategoryPills">
-          <button class="filter-pill active" data-cat="ALL" onclick="setMenuCategoryFilter('ALL')">All Dishes (<span id="catCountAll">50</span>)</button>
-          <button class="filter-pill" data-cat="Thalis" onclick="setMenuCategoryFilter('Thalis')">🍱 Thalis</button>
-          <button class="filter-pill" data-cat="Non-Veg Main" onclick="setMenuCategoryFilter('Non-Veg Main')">🍗 Non-Veg Main</button>
-          <button class="filter-pill" data-cat="Veg Main" onclick="setMenuCategoryFilter('Veg Main')">🥬 Veg Main</button>
-          <button class="filter-pill" data-cat="Biryani & Rice" onclick="setMenuCategoryFilter('Biryani & Rice')">🍚 Biryani &amp; Rice</button>
-          <button class="filter-pill" data-cat="Breads" onclick="setMenuCategoryFilter('Breads')">🫓 Breads</button>
-          <button class="filter-pill" data-cat="Starters" onclick="setMenuCategoryFilter('Starters')">🍢 Starters</button>
-          <button class="filter-pill" data-cat="Beverages & Seasonal" onclick="setMenuCategoryFilter('Beverages & Seasonal')">🥤 Drinks</button>
+      <div class="table-toolbar-row" style="flex-direction:column; align-items:stretch; gap:10px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div class="segment-filter-pills" id="menuCuisinePills">
+            <button class="filter-pill active" data-cuisine="ALL" onclick="setMenuCuisineFilter('ALL')">🍽️ All Menu (<span id="cuisineCountAll">264</span>)</button>
+            <button class="filter-pill" data-cuisine="Maharashtrian" onclick="setMenuCuisineFilter('Maharashtrian')">🌶️ Maharashtrian Menu (<span id="cuisineCountMh">137</span>)</button>
+            <button class="filter-pill" data-cuisine="Punjabi" onclick="setMenuCuisineFilter('Punjabi')">🍛 Punjabi Menu (<span id="cuisineCountPj">79</span>)</button>
+            <button class="filter-pill" data-cuisine="Chinese" onclick="setMenuCuisineFilter('Chinese')">🥡 Chinese (<span id="cuisineCountCh">48</span>)</button>
+          </div>
+          <div class="table-search-inline">
+            <input type="text" id="dishSearchInput" placeholder="🔍 Search dish name, ID, or description..." oninput="filterDishesTable(this.value)" />
+          </div>
         </div>
-        <div class="table-search-inline">
-          <input type="text" id="dishSearchInput" placeholder="🔍 Search dish name, ID, or description..." oninput="filterDishesTable(this.value)" />
+        <div class="segment-filter-pills" id="menuCategoryPills">
+          <button class="filter-pill active" data-cat="ALL" onclick="setMenuCategoryFilter('ALL')">All Dishes (<span id="catCountAll">264</span>)</button>
         </div>
       </div>
 
@@ -2430,13 +2431,27 @@
               <option value="Chinese">Chinese</option>
               <option value="Breads">Breads &amp; Roti</option>
               <option value="Snacks &amp; Fasting">Snacks &amp; Fasting</option>
-              <option value="Tandoori &amp; Starters">Tandoori &amp; Starters</option>
+              <option value="Starters">Starters</option>
               <option value="Beverages &amp; Seasonal">Beverages &amp; Seasonal</option>
             </select>
           </div>
           <div class="form-group">
             <label>Selling Price (₹)</label>
             <input type="number" id="newDishPrice" required placeholder="e.g. 295" />
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>Menu Cuisine</label>
+            <select id="newDishCuisine" onchange="populateDishSubCatOptions('newDishCuisine', 'newDishSubCategory')">
+              <option value="Maharashtrian">🌶️ Maharashtrian</option>
+              <option value="Punjabi">🍛 Punjabi</option>
+              <option value="Chinese">🥡 Chinese</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Sub-Category</label>
+            <select id="newDishSubCategory"></select>
           </div>
         </div>
         <div class="form-row-2">
@@ -2513,13 +2528,27 @@
               <option value="Chinese">Chinese</option>
               <option value="Breads">Breads &amp; Roti</option>
               <option value="Snacks &amp; Fasting">Snacks &amp; Fasting</option>
-              <option value="Tandoori &amp; Starters">Tandoori &amp; Starters</option>
+              <option value="Starters">Starters</option>
               <option value="Beverages &amp; Seasonal">Beverages &amp; Seasonal</option>
             </select>
           </div>
           <div class="form-group">
             <label>Selling Price (₹)</label>
             <input type="number" id="editDishPrice" required />
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>Menu Cuisine</label>
+            <select id="editDishCuisine" onchange="populateDishSubCatOptions('editDishCuisine', 'editDishSubCategory')">
+              <option value="Maharashtrian">🌶️ Maharashtrian</option>
+              <option value="Punjabi">🍛 Punjabi</option>
+              <option value="Chinese">🥡 Chinese</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Sub-Category</label>
+            <select id="editDishSubCategory"></select>
           </div>
         </div>
         <div class="form-row-2">
@@ -3088,6 +3117,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=20261218sr1"></script>
+  <script src="/app.js?v=20261218sr2"></script>
 </body>
 </html>

@@ -2254,8 +2254,55 @@ window.handleNewChatSubmit = async function (e) {
 
 // ================= 7. MODULE 4: MENU & DISHES (FULL CRUD) =================
 
+state.menuCuisine = "ALL";
 state.menuCategory = "ALL";
 state.dishSearchQuery = "";
+
+const ADMIN_CUISINE_SUBCATS = {
+  Maharashtrian: [
+    "Veg Thali",
+    "Non-Veg Thali",
+    "Fish Thali",
+    "Maharashtrian Bhaji",
+    "Dal",
+    "Non-Veg Starters",
+    "Non-Veg Main Course",
+    "Rice & Biryani",
+    "Breads & Sides",
+    "Beverages & Dessert",
+    "Fasting Items"
+  ],
+  Punjabi: [
+    "Veg Starters",
+    "Punjabi Bhaji",
+    "Non-Veg Starters",
+    "Non-Veg Main Course",
+    "Rice & Biryani",
+    "Breads"
+  ],
+  Chinese: ["Soups", "Fried Rice", "Noodles"]
+};
+
+window.populateDishSubCatOptions = function (cuisineSelectId, subCatSelectId, selectedSubCat = "") {
+  const cEl = document.getElementById(cuisineSelectId);
+  const sEl = document.getElementById(subCatSelectId);
+  if (!cEl || !sEl) return;
+  const cuisine = cEl.value || "Maharashtrian";
+  const opts = [...(ADMIN_CUISINE_SUBCATS[cuisine] || ADMIN_CUISINE_SUBCATS.Maharashtrian)];
+  if (selectedSubCat && !opts.includes(selectedSubCat)) opts.push(selectedSubCat);
+  sEl.innerHTML = opts.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+  if (selectedSubCat) sEl.value = selectedSubCat;
+};
+
+window.setMenuCuisineFilter = function (cuisine) {
+  state.menuCuisine = cuisine || "ALL";
+  state.menuCategory = "ALL";
+  document.querySelectorAll("#menuCuisinePills .filter-pill").forEach((btn) => {
+    btn.classList.toggle("active", btn.getAttribute("data-cuisine") === state.menuCuisine);
+  });
+  renderAdminMenuFilterPills();
+  renderMenuControl();
+};
 
 window.setMenuCategoryFilter = function (cat) {
   state.menuCategory = cat;
@@ -2264,6 +2311,32 @@ window.setMenuCategoryFilter = function (cat) {
   });
   renderMenuControl();
 };
+
+function renderAdminMenuFilterPills() {
+  const pillsEl = document.getElementById("menuCategoryPills");
+  if (!pillsEl) return;
+  const inCuisine = state.menuCuisine === "ALL"
+    ? state.menu
+    : state.menu.filter((d) => (d.cuisine || "Maharashtrian") === state.menuCuisine);
+
+  let cats = [];
+  if (state.menuCuisine === "ALL") {
+    cats = ["Thalis", "Starters", "Veg Main", "Non-Veg Main", "Biryani & Rice", "Chinese", "Breads", "Snacks & Fasting", "Beverages & Seasonal"];
+  } else {
+    const present = new Set(inCuisine.map((d) => d.subCategory || d.category));
+    cats = (ADMIN_CUISINE_SUBCATS[state.menuCuisine] || []).filter((s) => present.has(s));
+    present.forEach((s) => { if (!cats.includes(s)) cats.push(s); });
+  }
+
+  const field = state.menuCuisine === "ALL" ? "category" : "subCategory";
+  const allBtn = `<button class="filter-pill ${state.menuCategory === "ALL" ? "active" : ""}" data-cat="ALL" onclick="setMenuCategoryFilter('ALL')">All (${inCuisine.length})</button>`;
+  const catBtns = cats.map((cat) => {
+    const cnt = inCuisine.filter((d) => (d[field] || d.category) === cat).length;
+    if (cnt === 0) return "";
+    return `<button class="filter-pill ${state.menuCategory === cat ? "active" : ""}" data-cat="${escapeHtml(cat)}" onclick="setMenuCategoryFilter('${escapeHtml(cat).replace(/'/g, "\\'")}')">${escapeHtml(cat)} (${cnt})</button>`;
+  }).join("");
+  pillsEl.innerHTML = allBtn + catBtns;
+}
 
 window.filterDishesTable = function (query) {
   state.dishSearchQuery = (query || "").trim().toLowerCase();
@@ -2290,12 +2363,28 @@ function renderMenuControl() {
   if (kpiAps) kpiAps.textContent = `${apsItems} Fresh`;
   const catAll = document.getElementById("catCountAll");
   if (catAll) catAll.textContent = totalItems;
+  const cAll = document.getElementById("cuisineCountAll");
+  if (cAll) cAll.textContent = totalItems;
+  const cMh = document.getElementById("cuisineCountMh");
+  if (cMh) cMh.textContent = state.menu.filter((d) => (d.cuisine || "Maharashtrian") === "Maharashtrian").length;
+  const cPj = document.getElementById("cuisineCountPj");
+  if (cPj) cPj.textContent = state.menu.filter((d) => d.cuisine === "Punjabi").length;
+  const cCh = document.getElementById("cuisineCountCh");
+  if (cCh) cCh.textContent = state.menu.filter((d) => d.cuisine === "Chinese").length;
+
+  renderAdminMenuFilterPills();
 
   let filtered = state.menu;
 
-  // Filter by Category
+  // Filter by Cuisine
+  if (state.menuCuisine && state.menuCuisine !== "ALL") {
+    filtered = filtered.filter((d) => (d.cuisine || "Maharashtrian") === state.menuCuisine);
+  }
+
+  // Filter by Category / Sub-Category
   if (state.menuCategory && state.menuCategory !== "ALL") {
-    filtered = filtered.filter((d) => (d.category || "").toLowerCase() === state.menuCategory.toLowerCase());
+    const field = state.menuCuisine === "ALL" ? "category" : "subCategory";
+    filtered = filtered.filter((d) => ((d[field] || d.category) || "").toLowerCase() === state.menuCategory.toLowerCase());
   }
 
   // Filter by Search Query
@@ -2338,7 +2427,10 @@ function renderMenuControl() {
           ${escapeHtml(dish.description || "No description set")}
         </div>
       </td>
-      <td><span style="font-size:0.78rem; font-weight:600; background:#f1f5f9; padding:3px 8px; border-radius:4px; white-space:nowrap;">${escapeHtml(dish.category)}</span></td>
+      <td>
+        <span style="font-size:0.74rem; font-weight:800; color:#065f46; display:block;">${escapeHtml(dish.cuisine || "Maharashtrian")}</span>
+        <span style="font-size:0.74rem; font-weight:600; background:#f1f5f9; padding:2px 7px; border-radius:4px; white-space:nowrap; display:inline-block; margin-top:2px;">${escapeHtml(dish.subCategory || dish.category)}</span>
+      </td>
       <td>
         <span style="font-size:0.78rem; font-weight:700; background:#e0f2fe; color:#0369a1; padding:3px 8px; border-radius:6px; display:inline-block; white-space:nowrap;">
           🥄 ${escapeHtml(dish.quantity || "1 Portion")}
@@ -2397,6 +2489,9 @@ function collectDishModalRecipeItems(containerId) {
 }
 
 window.openCreateDishModal = function () {
+  const cEl = document.getElementById("newDishCuisine");
+  if (cEl && state.menuCuisine && state.menuCuisine !== "ALL") cEl.value = state.menuCuisine;
+  populateDishSubCatOptions("newDishCuisine", "newDishSubCategory");
   const box = document.getElementById("newDishRecipeRows");
   if (box) box.innerHTML = "";
   document.getElementById("createDishModal")?.classList.remove("hidden");
@@ -2414,6 +2509,9 @@ window.openEditDishModal = function (dishId) {
   document.getElementById("editDishName").value = dish.name || "";
   document.getElementById("editDishMarathi").value = dish.marathi || "";
   document.getElementById("editDishCategory").value = dish.category || "Thalis";
+  const editC = document.getElementById("editDishCuisine");
+  if (editC) editC.value = dish.cuisine || "Maharashtrian";
+  populateDishSubCatOptions("editDishCuisine", "editDishSubCategory", dish.subCategory || "");
   const priceInputEl = document.getElementById("editDishPrice");
   const stockSelectEl = document.getElementById("editDishInStock");
   const origWasZero = Number(dish.price || 0) <= 0;
@@ -2473,6 +2571,8 @@ window.handleEditDishSubmit = async function (e) {
   const name = document.getElementById("editDishName").value.trim();
   const marathi = document.getElementById("editDishMarathi").value.trim();
   const category = document.getElementById("editDishCategory").value;
+  const cuisine = document.getElementById("editDishCuisine")?.value || "Maharashtrian";
+  const subCategory = document.getElementById("editDishSubCategory")?.value || "";
   const price = Number(document.getElementById("editDishPrice").value);
   const quantity = document.getElementById("editDishQuantity").value.trim();
   const description = document.getElementById("editDishDescription").value.trim();
@@ -2492,7 +2592,7 @@ window.handleEditDishSubmit = async function (e) {
     const res = await fetch(`/api/menu/${dishId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, marathi, category, price, quantity, description, isVeg, badge, inStock, imageUrl, recipeItems })
+      body: JSON.stringify({ name, marathi, category, cuisine, subCategory, price, quantity, description, isVeg, badge, inStock, imageUrl, recipeItems })
     });
     const data = await res.json();
     if (res.ok && data.ok) {
@@ -2513,6 +2613,8 @@ window.handleCreateDishSubmit = async function (e) {
   const name = document.getElementById("newDishName").value.trim();
   const marathi = document.getElementById("newDishMarathi").value.trim();
   const category = document.getElementById("newDishCategory").value;
+  const cuisine = document.getElementById("newDishCuisine")?.value || "Maharashtrian";
+  const subCategory = document.getElementById("newDishSubCategory")?.value || "";
   const price = Number(document.getElementById("newDishPrice").value);
   const quantity = document.getElementById("newDishQuantity") ? document.getElementById("newDishQuantity").value.trim() : "1 Portion";
   const isVeg = document.getElementById("newDishVeg").value === "true";
@@ -2528,7 +2630,7 @@ window.handleCreateDishSubmit = async function (e) {
     const res = await fetch("/api/menu", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, marathi, category, price, quantity, isVeg, badge, description, imageUrl, recipeItems })
+      body: JSON.stringify({ name, marathi, category, cuisine, subCategory, price, quantity, isVeg, badge, description, imageUrl, recipeItems })
     });
     const data = await res.json();
     if (res.ok && data.ok) {
