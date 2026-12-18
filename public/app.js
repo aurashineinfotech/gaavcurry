@@ -200,53 +200,38 @@ window.refreshBorzoWallet = async function (force = false) {
 function updateBorzoWalletUI(wallet) {
   if (!wallet) return;
   const isSr = wallet.provider === "SHIPROCKET_QUICK";
-  const label = isSr ? "Shiprocket" : "Borzo";
   const billingUrl = isSr ? "https://app.shiprocket.in/seller/billing" : "https://cabinet.borzodelivery.com/in";
 
-  const ovLbl = document.getElementById("overviewWalletProviderLabel");
-  const ovBal = document.getElementById("overviewWalletBalance");
-  const ovBox = document.getElementById("overviewDeliveryWalletBox");
-  const ovAdd = document.getElementById("overviewWalletAddMoneyBtn");
+  const topAdd = document.getElementById("topbarWalletAddBtn");
   const fleetBal = document.getElementById("fleetWalletBalance");
   const fleetTitle = document.getElementById("fleetProviderTitle");
   const fleetAdd = document.getElementById("fleetWalletAddBtn");
 
-  if (ovLbl) ovLbl.textContent = `${label} Wallet:`;
-  if (fleetTitle) fleetTitle.textContent = isSr ? "Shiprocket Quick (2-Wheeler)" : "Borzo Hyperlocal Fleet";
-  if (ovAdd) ovAdd.href = billingUrl;
+  if (topAdd) topAdd.href = billingUrl;
+  if (fleetTitle) fleetTitle.textContent = isSr ? "Shiprocket Quick (2-Wheeler)" : "2-Wheeler Instant Fleet";
   if (fleetAdd) fleetAdd.href = billingUrl;
 
   if (wallet.ok && wallet.balance !== null && wallet.balance !== undefined) {
     const formatted = `₹${Number(wallet.balance).toLocaleString("en-IN")}`;
-    if (ovBal) {
-      ovBal.textContent = wallet.lowBalance ? `${formatted} (Low!)` : formatted;
-      ovBal.style.color = wallet.lowBalance ? "#dc2626" : "#065f46";
-    }
-    if (ovBox) {
-      ovBox.style.borderColor = wallet.lowBalance ? "#fca5a5" : "#86efac";
-      ovBox.style.background = wallet.lowBalance ? "#fef2f2" : "#ffffff";
-    }
     if (fleetBal) fleetBal.textContent = formatted;
   } else {
-    const fallbackText = wallet.ok ? "Live" : "Check API";
-    if (ovBal) ovBal.textContent = fallbackText;
-    if (fleetBal) fleetBal.textContent = fallbackText;
+    if (fleetBal) fleetBal.textContent = wallet.ok ? "Live" : "Check API";
   }
 
   const pill = document.getElementById("borzoWalletPill");
   const textEl = document.getElementById("borzoWalletText");
   if (!pill || !textEl) return;
   if (wallet.ok && wallet.balance !== null && wallet.balance !== undefined) {
-    textEl.textContent = `${label}: ₹${Number(wallet.balance).toLocaleString("en-IN")}`;
+    textEl.textContent = `Delivery: ₹${Number(wallet.balance).toLocaleString("en-IN")}`;
     pill.classList.toggle("low", !!wallet.lowBalance);
   } else if (wallet.ok) {
-    textEl.textContent = `${label}: Live`;
+    textEl.textContent = "Delivery: Live";
     pill.classList.remove("low");
   } else if (wallet.configured) {
-    textEl.textContent = `${label}: Check API`;
+    textEl.textContent = "Delivery: Check API";
     pill.classList.remove("low");
   } else {
-    textEl.textContent = `${label}: Sim`;
+    textEl.textContent = "Delivery: Sim";
     pill.classList.remove("low");
   }
 }

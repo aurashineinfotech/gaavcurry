@@ -91,11 +91,14 @@
 
       <!-- Right: Action Pills, Master Controls, Alerts & Admin -->
       <div class="topbar-right">
-        <!-- Live Shiprocket Wallet Pill -->
-        <button id="borzoWalletPill" class="borzo-wallet-pill admin-only-el desktop-only" onclick="refreshBorzoWallet(true)" title="Click to sync live Shiprocket wallet balance">
-          <span>🛵</span>
-          <span id="borzoWalletText">Shiprocket: ₹0</span>
-        </button>
+        <!-- Live Delivery Wallet Pill + Add Money -->
+        <div class="admin-only-el desktop-only" style="display:inline-flex; align-items:center; gap:5px;">
+          <button id="borzoWalletPill" class="borzo-wallet-pill" onclick="refreshBorzoWallet(true)" title="Click to sync live Delivery wallet balance">
+            <span>🛵</span>
+            <span id="borzoWalletText">Delivery: ₹0</span>
+          </button>
+          <a id="topbarWalletAddBtn" href="https://app.shiprocket.in/seller/billing" target="_blank" rel="noopener" title="Add money to Delivery wallet" style="background:#059669; color:#ffffff; text-decoration:none; border-radius:999px; padding:5px 10px; font-size:0.74rem; font-weight:800; white-space:nowrap;">+ Add Money</a>
+        </div>
 
         <!-- Loud Kitchen Order Bell / Siren Toggle -->
         <button id="btnSoundToggle" class="btn-topbar-sound" onclick="toggleKitchenSound()" title="Toggle Loud Kitchen Order Bell & Payment Alert Sound">
@@ -391,7 +394,7 @@
         <div class="sidebar-footer-card">
           <div class="footer-card-row">
             <span class="status-dot-pulse">🟢</span>
-            <span class="footer-card-status">Mumbai 10km Borzo Active</span>
+            <span class="footer-card-status">Mumbai 10km Delivery Active</span>
           </div>
           <div class="footer-card-sub" id="sidebarWhatsappFooterStatus">WhatsApp API is not set up</div>
         </div>
@@ -433,11 +436,6 @@
       <span>📊 <strong>Net Delivery Margin:</strong> <strong id="kpiDelivMargin">₹0</strong></span>
       <span>🏛️ <strong>GST Collected:</strong> <span id="kpiGstTotal">₹0</span></span>
       <span>🏷️ <strong>Promo Discounts:</strong> <span id="kpiDiscountsGiven">₹0</span></span>
-      <span id="overviewDeliveryWalletBox" style="display:inline-flex; align-items:center; gap:6px; background:#ffffff; border:1px solid #86efac; border-radius:8px; padding:4px 10px;">
-        <span>💳 <strong id="overviewWalletProviderLabel">Shiprocket Wallet:</strong> <strong id="overviewWalletBalance">₹0</strong></span>
-        <button type="button" onclick="refreshBorzoWallet(true)" title="Refresh Live Wallet Balance" style="border:none; background:#ecfdf5; color:#047857; border-radius:6px; padding:2px 6px; cursor:pointer; font-weight:700; font-size:0.75rem;">🔄</button>
-        <a id="overviewWalletAddMoneyBtn" href="https://app.shiprocket.in/seller/billing" target="_blank" rel="noopener" style="background:#059669; color:#ffffff; text-decoration:none; border-radius:6px; padding:2px 8px; font-weight:700; font-size:0.75rem;">+ Add Money</a>
-      </span>
     </div>
 
     <!-- 5 KPI Summary Cards -->
@@ -512,7 +510,7 @@
       <div class="analytics-card">
         <div class="card-head">
           <h3>📍 Delivery Logistics Distribution (10 km Local Mumbai)</h3>
-          <span class="card-sub">Real-time dispatch across Powai Hub, Western Suburbs, Central &amp; Navi Mumbai via Borzo</span>
+          <span class="card-sub">Real-time dispatch across Powai Hub, Western Suburbs, Central &amp; Navi Mumbai</span>
         </div>
         <div class="area-dist-list" id="areaDistList"></div>
       </div>
@@ -525,7 +523,7 @@
         <div class="card-head" style="display:flex; justify-content:space-between; align-items:center;">
           <div>
             <h3>🕒 Live Kitchen Queue &amp; Recent Orders</h3>
-            <span class="card-sub">Active incoming orders, prep progress &amp; Borzo dispatch status</span>
+            <span class="card-sub">Active incoming orders, prep progress &amp; delivery dispatch status</span>
           </div>
           <button class="btn-tbl-action" style="background:#f1f5f9; color:#064e3b; font-weight:700; border:1px solid #cbd5e1; padding:5px 12px; border-radius:6px; cursor:pointer;" onclick="switchTab('orders')">
             View All Live Orders →
@@ -540,7 +538,7 @@
       <div class="analytics-card" style="display:flex; flex-direction:column;">
         <div class="card-head">
           <h3>⚡ Fleet Logistics, Automation &amp; Courier SLAs</h3>
-          <span class="card-sub">Real-time Borzo 10km Local Mumbai logistics and WhatsApp engine telemetry</span>
+          <span class="card-sub">Real-time 2-Wheeler Instant Mumbai logistics and WhatsApp engine telemetry</span>
         </div>
         <div class="fleet-telemetry-grid">
           <div class="telemetry-item">
@@ -596,7 +594,7 @@
               <span>🐟</span> Daily Fish Rates
             </button>
             <button class="btn-quick-action" onclick="switchTab('zones')">
-              <span>🛵</span> Borzo Estimator
+              <span>🛵</span> Delivery Estimator
             </button>
             <button class="btn-quick-action" onclick="openPauseSchedulerModal()">
               <span>⏱️</span> Pause &amp; Auto-Open
@@ -743,7 +741,7 @@
           <div class="chat-placeholder">
             <span class="placeholder-icon">💬</span>
             <strong>Select a customer thread from the left</strong>
-            <p>You can read incoming WhatsApp messages, reply in real-time, and send live Borzo tracking links directly to their WhatsApp!</p>
+            <p>You can read incoming WhatsApp messages, reply in real-time, and send live delivery tracking links directly to their WhatsApp!</p>
           </div>
         </div>
 
@@ -755,7 +753,7 @@
         <div class="quick-replies-bar" id="quickRepliesBar">
           <span class="quick-label">⚡ Quick Replies:</span>
           <button class="btn-quick-reply" onclick="insertQuickReply('Namaskar! Aapka khana kitchen mein garam pack ho raha hai, 10 min mein rider nikal raha hai. 🙏')">👨‍🍳 Cooking Ready Soon</button>
-          <button class="btn-quick-reply" onclick="insertQuickReply('Borzo delivery rider aapke location ke liye dispatch ho chuka hai. Live link WhatsApp pe bheja hai.')">🛵 Rider Dispatched</button>
+          <button class="btn-quick-reply" onclick="insertQuickReply('Delivery rider aapke location ke liye dispatch ho chuka hai. Live link WhatsApp pe bheja hai.')">🛵 Rider Dispatched</button>
           <button class="btn-quick-reply" onclick="insertQuickReply('Rider aapke doorstep par pahunch gaya hai. Kripya order receive karein.')">🛵 Rider Arrived</button>
           <button class="btn-quick-reply" onclick="insertQuickReply('Kripya apna exact building number ya landmark share karein.')">📍 Need Landmark</button>
         </div>
@@ -915,7 +913,7 @@
       <div class="section-kpi-chip">
         <span class="kpi-chip-label">DELIVERY REACH</span>
         <strong class="kpi-chip-val text-blue" id="custKpiAreas">Mumbai MMR</strong>
-        <span class="kpi-chip-sub">Powai, Thane &amp; 10km Borzo</span>
+        <span class="kpi-chip-sub">Powai, Thane &amp; 10km Local</span>
       </div>
     </div>
 
@@ -957,7 +955,7 @@
     <div class="menu-control-header">
       <div>
         <h2 class="view-title">📍 Delivery Zones, Slabs &amp; Logistics (CRUD)</h2>
-        <span class="view-subtitle">Configure 10 km Local Mumbai delivery fees, Borzo dispatch &amp; packing charges</span>
+        <span class="view-subtitle">Configure 10 km Local Mumbai delivery fees, instant 2-wheeler dispatch &amp; packing charges</span>
       </div>
       <button class="btn-action-primary admin-only-el" onclick="openCreateZoneModal()">+ Add Delivery Area</button>
     </div>
@@ -1346,7 +1344,7 @@
     <div class="menu-control-header">
       <div>
         <h2 class="view-title">🤖 Restaurant &amp; WhatsApp Automation Engine</h2>
-        <span class="view-subtitle">Full automation rules for Borzo courier dispatch, customer notifications, and kitchen rush protection</span>
+        <span class="view-subtitle">Full automation rules for instant courier dispatch, customer notifications, and kitchen rush protection</span>
       </div>
       <button class="btn-action-primary" onclick="saveAutomationsConfig()">💾 Save Automation Settings</button>
     </div>

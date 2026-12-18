@@ -1777,7 +1777,11 @@ app.get("/api/bootstrap", (req, res) => {
       trackUrl: getOrderTrackUrl(o.orderId)
     }));
 
-  const walletSnap = getCachedBorzoWalletSnapshot();
+  const activeProvider = String(db?.config?.deliveryApi?.provider || process.env.DELIVERY_PROVIDER || "").toUpperCase();
+  const walletSnap =
+    activeProvider === "SHIPROCKET_QUICK" || shiprocketService.getShiprocketCreds().configured
+      ? await shiprocketService.getShiprocketWalletStatus(false)
+      : getCachedBorzoWalletSnapshot();
   const borzoWallet = isStaff ? { ...walletSnap, balance: null } : walletSnap;
 
   const safeNotifications = isStaff
