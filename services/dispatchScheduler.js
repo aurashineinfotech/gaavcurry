@@ -197,7 +197,7 @@ function getAvailableTimeSlots(now = new Date()) {
       id: "SLOT_NOW",
       label: "Now (35–50 mins)",
       shortTitle: "⚡ Deliver Now (35–50m)",
-      description: "Freshly cooked immediately • Borzo Express delivery",
+      description: "Freshly cooked immediately • Express delivery",
       isPreOrder: false,
       slotStartIso: null
     });
@@ -296,6 +296,13 @@ function parseSlotStartTimeIST(deliverySlot, refDate = new Date()) {
  */
 function scheduleOrderAfterPayment(order, now = new Date()) {
   if (!order) return order;
+  if (order.orderType === "DINE_IN" || order.orderType === "TAKEAWAY") {
+    order.status = "Preparing";
+    order.borzoScheduledAt = null;
+    order.prepStartAt = now.toISOString();
+    order.prepAlertSent = true;
+    return order;
+  }
 
   const prepDelayMins = Math.max(1, Number(db.config?.borzoPrepDelayMins ?? 15));
   const wakeupLeadMins = Math.max(15, Number(db.config?.preOrderWakeupLeadMins ?? 60));
@@ -317,7 +324,7 @@ function scheduleOrderAfterPayment(order, now = new Date()) {
       const borzoAt = new Date(now.getTime() + prepDelayMins * 60 * 1000);
       order.borzoScheduledAt = borzoAt.toISOString();
       order.partner = {
-        provider: "Borzo Express (Auto-Scheduled)",
+        provider: "Express Delivery (Auto-Scheduled)",
         bookingStatus: "SCHEDULED",
         scheduledAt: order.borzoScheduledAt,
         name: `Auto-books at ${formatTimeIST(borzoAt)} (${prepDelayMins}m)`,
@@ -328,9 +335,9 @@ function scheduleOrderAfterPayment(order, now = new Date()) {
     } else {
       order.borzoScheduledAt = null;
       order.partner = {
-        provider: "Borzo (Manual Mode)",
+        provider: "Manual Dispatch",
         bookingStatus: "MANUAL_MODE",
-        name: "Manual Borzo Dispatch",
+        name: "Manual Dispatch",
         bike: "2-Wheeler",
         phone: "",
         trackingUrl: ""
@@ -394,6 +401,7 @@ function scheduleOrderAfterPayment(order, now = new Date()) {
  */
 async function executeBorzoBookingForOrder(order, triggerSource = "AUTO_SCHEDULER") {
   if (!order || !order.orderId) return null;
+  if (order.orderType === "DINE_IN" || order.orderType === "TAKEAWAY") return null;
   if (_bookingInFlightOrderIds.has(order.orderId)) return null;
 
   _bookingInFlightOrderIds.add(order.orderId);
@@ -564,61 +572,33 @@ async function processScheduledOrdersTick(now = new Date()) {
       }
     }
 
-    // ================= 3. UNPAID ORDER 10M REMINDER & 45M AUTO-EXPIRY =================
-    for (const order of db.orders || []) {
-      if (!order || order.status !== "Payment Pending") continue;
-      if (order.payment?.status === "AWAITING_OWNER_VERIFY" || order.payment?.status === "PAID") continue;
-
+    // ================= 3. SILENT 45M CLEANUP OF UNPAID CASHFREE DRAFTS (ZERO WHATSAPP REMINDERS) =================
+    const beforeCount = (db.orders || []).length;
+    db.orders = (db.orders || []).filter((order) => {
+      if (!order || order.status !== "Payment Pending") return true;
+      if (order.payment?.status === "PAID" || order.payment?.status === "PAY_AT_COUNTER") return true;
       const createdMs = new Date(order.createdAt || 0).getTime();
-      if (isNaN(createdMs)) continue;
+      if (isNaN(createdMs)) return true;
       const ageMins = (nowMs - createdMs) / 60000;
-
-      if (ageMins >= 45 && ageMins <= 24 * 60) {
-        order.status = "Cancelled";
-        if (order.payment) order.payment.status = "EXPIRED";
-        order.kitchenNotes = (order.kitchenNotes ? order.kitchenNotes + " • " : "") + "Auto-expired (Unpaid > 45m)";
-        saveDb(db);
+      if (ageMins >= 45) {
         actions.expiredUnpaidOrders.push(order.orderId);
-      } else if (ageMins >= 10 && ageMins < 45 && !order.paymentReminderSent) {
-        order.paymentReminderSent = true;
-        saveDb(db);
-        actions.paymentRemindersSent.push(order.orderId);
-
-        const payUrl = order.payment?.shortUrl || "";
-        await sendWhatsAppMessage(order.customer.phone, {
-          type: "interactive",
-          interactive: {
-            type: "button",
-            header: { type: "text", text: `⏳ Complete Order #${order.orderId}` },
-            body: {
-              text:
-                `Namaskar ${order.customer.name}! Your Gaav Curry order *#${order.orderId}* (*₹${order.total}*) is awaiting UPI payment so our kitchen can start cooking fresh! 🍛\n\n` +
-                (payUrl ? `👉 *Pay via UPI Link / QR:*\n${payUrl}\n\n` : "") +
-                `Already paid? Tap *I Have Paid* below:`
-            },
-            action: {
-              buttons: [
-                { type: "reply", reply: { id: `CUST_PAID_${order.orderId}`, title: `✅ I Paid ₹${order.total}` } },
-                { type: "reply", reply: { id: "BTN_VIEW_MENU", title: "🍽️ View Menu" } }
-              ]
-            }
-          }
-        });
+        return false;
       }
+      return true;
+    });
+    if ((db.orders || []).length !== beforeCount) {
+      saveDb(db);
     }
 
-    // ================= 4. 15-MINUTE ABANDONED CART WHATSAPP RECOVERY =================
-    if (db.config?.automations?.autoAbandonedCartReminder !== false) {
-      let botMod = null;
-      try {
-        botMod = require("./whatsappBotEngine");
-      } catch (_) {}
-
+    // ================= 4. 1-HOUR ABANDONED CART REMINDER (DELIVERY MODE ONLY) =================
+    try {
+      const botMod = require("./whatsappBotEngine");
       const sessMap = botMod?.sessions || {};
-      const delayMins = Math.max(5, Number(db.config?.automations?.abandonedCartDelayMins ?? 15));
+      const delayMins = 60;
 
       for (const sess of Object.values(sessMap)) {
         if (!sess || !Array.isArray(sess.cart) || sess.cart.length === 0) continue;
+        if (String(sess.orderMode || "").toUpperCase() !== "DELIVERY") continue;
         if (!sess.cartUpdatedAt || sess.abandonedReminderSent) continue;
 
         const updatedMs = new Date(sess.cartUpdatedAt).getTime();
@@ -630,37 +610,33 @@ async function processScheduledOrdersTick(now = new Date()) {
           saveWhatsAppSession(sess);
           actions.abandonedCartRemindersSent.push(sess.phone);
 
-          const itemNames = sess.cart
-            .map((c) => {
-              const m = (db.menu || []).find((d) => d.id === c.id);
-              return m ? `${c.qty}x ${m.name}` : null;
-            })
-            .filter(Boolean)
-            .join(", ");
-
+          const menuUrl = botMod.getQuickWebMenuUrl ? botMod.getQuickWebMenuUrl(sess.phone) : "https://gaavcurry.aurafam.in/order";
+          const firstName =
+            sess.customerName && sess.customerName !== "WhatsApp Customer"
+              ? ` ${String(sess.customerName).split(" ")[0]}`
+              : "";
           await sendWhatsAppMessage(sess.phone, {
             type: "interactive",
             interactive: {
-              type: "button",
-              header: { type: "text", text: "🛒 Items Waiting in Your Cart!" },
+              type: "cta_url",
               body: {
                 text:
-                  `Namaskar! Your fresh Gavran selection (*${itemNames || "Thali & Specials"}*) is still saved in your Gaav Curry cart. 😋\n\n` +
-                  `💡 *Tip:* Use coupon *GAAV50* on orders ≥ ₹350 or *FIRSTFREE* for Free Solkadhi!\n\n` +
-                  `Ready to complete your order?`
+                  `Namaskar${firstName}! 🙏\n\n` +
+                  `Looks like you were ordering from *Gaav Curry*! Your items are still waiting in your cart.\n\n` +
+                  `Tap *View Menu* below to complete your delivery order:\n👉 ${menuUrl}`
               },
               action: {
-                buttons: [
-                  { type: "reply", reply: { id: "BTN_CHECKOUT", title: "✅ Checkout & Pay" } },
-                  { type: "reply", reply: { id: "BTN_EDIT_CART", title: "✏️ Edit Cart / Qty" } },
-                  { type: "reply", reply: { id: "BTN_VIEW_MENU", title: "🍽️ View Menu" } }
-                ]
+                name: "cta_url",
+                parameters: {
+                  display_text: "🍽️ View Menu",
+                  url: menuUrl
+                }
               }
             }
           });
         }
       }
-    }
+    } catch (_) {}
 
     // ================= 5. SMART KITCHEN RUSH AUTO-PAUSE (FRESH PAID ORDERS ONLY + COOLDOWN + NO WHATSAPP SPAM) =================
     const opNow = getOperatingStatus(db.config);
@@ -775,7 +751,7 @@ async function processScheduledOrdersTick(now = new Date()) {
                     `🛵 *Live Rider Details Updated (#${ord.orderId})*\n` +
                     `• Rider: *${courier.name}*\n` +
                     `${courier.phone ? `• Rider Phone: ${courier.phone}\n` : ""}` +
-                    `${ord.otp ? `• Borzo OTP: *${ord.otp}*\n` : ""}` +
+                    `${ord.otp ? `• Delivery OTP: *${ord.otp}*\n` : ""}` +
                     `${trackUrl ? `📍 *Live GPS Map:* ${trackUrl}` : ""}`
                 }
               });
@@ -948,6 +924,9 @@ async function triggerImmediateBorzoBooking(orderId) {
   const order = (db.orders || []).find((o) => o.orderId === orderId);
   if (!order) {
     return { ok: false, error: "Order not found." };
+  }
+  if (order.orderType === "DINE_IN" || order.orderType === "TAKEAWAY") {
+    return { ok: false, error: `Rider booking is only allowed for Delivery orders (this is ${order.orderType}).` };
   }
   if (order.status === "Cancelled" || order.status === "Rejected") {
     return { ok: false, error: "Cannot book Borzo for a cancelled/rejected order." };
