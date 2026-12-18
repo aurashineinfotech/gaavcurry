@@ -91,10 +91,10 @@
 
       <!-- Right: Action Pills, Master Controls, Alerts & Admin -->
       <div class="topbar-right">
-        <!-- Courier Wallet Pill Hidden -->
-        <button id="borzoWalletPill" class="borzo-wallet-pill admin-only-el desktop-only" style="display:none !important;" onclick="refreshBorzoWallet(true)">
+        <!-- Live Shiprocket Wallet Pill -->
+        <button id="borzoWalletPill" class="borzo-wallet-pill admin-only-el desktop-only" onclick="refreshBorzoWallet(true)" title="Click to sync live Shiprocket wallet balance">
           <span>🛵</span>
-          <span id="borzoWalletText">Fleet</span>
+          <span id="borzoWalletText">Shiprocket: ₹0</span>
         </button>
 
         <!-- Loud Kitchen Order Bell / Siren Toggle -->
@@ -270,12 +270,14 @@
               <span class="nav-icon">📊</span>
               <span class="nav-text">Overview &amp; Analytics</span>
             </button>
-            <!-- Hidden per owner request
             <button class="sidebar-nav-item tab-btn admin-only-el" data-tab="reports" onclick="switchTab('reports')">
               <span class="nav-icon">📈</span>
               <span class="nav-text">Money &amp; Item Reports</span>
             </button>
-            -->
+            <button class="sidebar-nav-item admin-only-el" onclick="openDineInQrModal()">
+              <span class="nav-icon">🪑</span>
+              <span class="nav-text">Dine-In Table QRs</span>
+            </button>
             <button class="sidebar-nav-item tab-btn" data-tab="orders" onclick="switchTab('orders')">
               <span class="nav-icon">📦</span>
               <span class="nav-text">Live Orders (CRUD)</span>
