@@ -347,6 +347,42 @@ async function bookShiprocketQuickOrder({ orderId, customer, items, total, picku
 }
 
 let cachedWallet = { at: 0, snapshot: null };
+const liveQuoteCache = new Map();
+
+async function getLiveShiprocketDeliveryQuote({ pickup = {}, customer = {} } = {}) {
+  const creds = getShiprocketCreds();
+  if (!creds.configured) {
+    return { ok: false, live: false, error: "Shiprocket not configured" };
+  }
+  const lat = Number(customer?.latitude || customer?.lat || 0);
+  const lng = Number(customer?.longitude || customer?.lng || 0);
+  const pin = (String(customer?.address || "").match(/\b\d{6}\b/) || ["400072"])[0];
+  const cacheKey = `${lat.toFixed(3)}:${lng.toFixed(3)}:${pin}`;
+  const cached = liveQuoteCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < 2 * 60 * 1000) {
+    return cached.value;
+  }
+
+  try {
+    const q = await getInstantTwoWheelerQuotes({ pickup, customer });
+    if (!q.ok || !q.cheapest) {
+      return { ok: false, live: false, error: "No instant 2-wheeler courier available" };
+    }
+    const rate = Math.ceil(getCourierRate(q.cheapest));
+    const val = {
+      ok: true,
+      live: true,
+      deliveryCharge: rate,
+      courierName: q.cheapest.courier_name || "Shiprocket Quick",
+      etdHours: q.cheapest.etd_hours ?? 1,
+      distanceKm: q.cheapest.distance ?? null
+    };
+    liveQuoteCache.set(cacheKey, { at: Date.now(), value: val });
+    return val;
+  } catch (err) {
+    return { ok: false, live: false, error: err.message };
+  }
+}
 
 async function getShiprocketWalletStatus(force = false) {
   const creds = getShiprocketCreds();
@@ -377,6 +413,7 @@ module.exports = {
   ensureShiprocketPickupLocation,
   testShiprocketConnection,
   getShiprocketWalletStatus,
+  getLiveShiprocketDeliveryQuote,
   getInstantTwoWheelerQuotes,
   isInstantTwoWheelerCourier,
   getCourierRate,

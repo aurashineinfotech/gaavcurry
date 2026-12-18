@@ -932,7 +932,50 @@ app.post("/api/public/cart-sync", (req, res) => {
   res.json({ ok: true });
 });
 
-app.post("/api/public/calculate-bill", (req, res) => {
+async function applyLiveDeliveryQuoteToLocation(resolvedLoc, { address = "", lat, lng, subtotal = 0 } = {}) {
+  if (!resolvedLoc || resolvedLoc.eligible === false) return resolvedLoc;
+  const activeProvider = String(db?.config?.deliveryApi?.provider || process.env.DELIVERY_PROVIDER || "").toUpperCase();
+  if (activeProvider !== "SHIPROCKET_QUICK" && !shiprocketService.getShiprocketCreds().configured) {
+    return resolvedLoc;
+  }
+  const dropLat = lat !== undefined && lat !== null && !isNaN(Number(lat)) ? Number(lat) : resolvedLoc.latitude;
+  const dropLng = lng !== undefined && lng !== null && !isNaN(Number(lng)) ? Number(lng) : resolvedLoc.longitude;
+  if (!dropLat || !dropLng) return resolvedLoc;
+
+  const dCfg = db?.config?.deliveryApi || {};
+  const liveQ = await shiprocketService.getLiveShiprocketDeliveryQuote({
+    pickup: {
+      address: dCfg.pickupAddress || process.env.BORZO_PICKUP_ADDRESS,
+      lat: dCfg.pickupLat || process.env.BORZO_PICKUP_LAT,
+      lng: dCfg.pickupLng || process.env.BORZO_PICKUP_LNG
+    },
+    customer: {
+      address: address || resolvedLoc.locality || "",
+      latitude: dropLat,
+      longitude: dropLng
+    }
+  });
+
+  if (liveQ.ok && Number.isFinite(liveQ.deliveryCharge) && liveQ.deliveryCharge > 0) {
+    const freeEnabled = db.config?.freeDeliveryEnabled !== false;
+    const freeThresh = Number(db.config?.freeDeliveryThreshold ?? 499);
+    const freeMaxKm = Number(db.config?.freeDeliveryMaxKm ?? 6);
+    const distKm = Number(resolvedLoc.distanceKm || 0);
+    const qualifiesFree = freeEnabled && Number(subtotal) >= freeThresh && distKm <= freeMaxKm;
+    return {
+      ...resolvedLoc,
+      standardCharge: liveQ.deliveryCharge,
+      deliveryCharge: qualifiesFree ? 0 : liveQ.deliveryCharge,
+      isFreeDelivery: qualifiesFree,
+      isLiveQuote: true,
+      liveCourierName: liveQ.courierName,
+      liveEtdHours: liveQ.etdHours
+    };
+  }
+  return resolvedLoc;
+}
+
+app.post("/api/public/calculate-bill", async (req, res) => {
   const info = getClientInfo(req);
   if (!checkRateLimit("pub_calc_bill", info.ip, 90, 60 * 1000).allowed) {
     return res.status(429).json({ ok: false, error: "Too many requests." });
@@ -944,9 +987,21 @@ app.post("/api/public/calculate-bill", (req, res) => {
       : address;
 
   const isDineInOrTakeaway = orderType === "DINE_IN" || orderType === "TAKEAWAY";
+  let locationForCalc = isDineInOrTakeaway ? { eligible: true, distanceKm: 0, deliveryCharge: 0 } : locInput;
+  if (!isDineInOrTakeaway && (address || (lat !== undefined && lng !== undefined))) {
+    const prelim = calculateCartPricing({ items, location: locInput, address, thaliSharing: thaliSharing || null, couponCode: couponCode || null, customerPhone: phone || null });
+    const resolved = await resolveMumbaiLocationAsync(locInput, prelim.subtotal || 0, {
+      maxDeliveryRadiusKm: Number(db.config?.deliveryRadiusKm) || MAX_DELIVERY_RADIUS_KM,
+      freeDeliveryEnabled: db.config?.freeDeliveryEnabled !== false,
+      freeDeliveryThreshold: db.config?.freeDeliveryThreshold ?? 499,
+      freeDeliveryMaxKm: db.config?.freeDeliveryMaxKm ?? 6
+    });
+    locationForCalc = await applyLiveDeliveryQuoteToLocation(resolved, { address, lat, lng, subtotal: prelim.subtotal || 0 });
+  }
+
   const pricing = calculateCartPricing({
     items,
-    location: isDineInOrTakeaway ? { eligible: true, distanceKm: 0, deliveryCharge: 0 } : locInput,
+    location: locationForCalc,
     address: orderType === "DINE_IN" ? "Dine-In" : orderType === "TAKEAWAY" ? "Takeaway" : address,
     thaliSharing: thaliSharing || null,
     couponCode: couponCode || null,
@@ -1028,7 +1083,8 @@ app.post("/api/public/web-order", async (req, res) => {
         ? { latitude: Number(lat), longitude: Number(lng), address: address.trim() }
         : address.trim();
 
-    resolvedLoc = await resolveMumbaiLocationAsync(locInput, 400, {
+    const prelimOrder = calculateCartPricing({ items, thaliSharing: thaliSharing || null, couponCode: couponCode || null, customerPhone: cleanPhone });
+    resolvedLoc = await resolveMumbaiLocationAsync(locInput, prelimOrder.subtotal || 400, {
       maxDeliveryRadiusKm: Number(db.config?.deliveryRadiusKm) || MAX_DELIVERY_RADIUS_KM,
       freeDeliveryEnabled: db.config?.freeDeliveryEnabled !== false,
       freeDeliveryThreshold: db.config?.freeDeliveryThreshold ?? 499,
@@ -1041,6 +1097,7 @@ app.post("/api/public/web-order", async (req, res) => {
         error: `❌ Outside ${Number(db.config?.deliveryRadiusKm) || MAX_DELIVERY_RADIUS_KM} km Delivery Radius (${resolvedLoc.locality} • ${resolvedLoc.distanceKm} km from Chandivali Kitchen).`
       });
     }
+    resolvedLoc = await applyLiveDeliveryQuoteToLocation(resolvedLoc, { address: address.trim(), lat, lng, subtotal: prelimOrder.subtotal || 0 });
   }
 
   const pricing = calculateCartPricing({
@@ -2330,11 +2387,17 @@ app.post("/api/location/check-eligibility", async (req, res) => {
     };
   }
 
-  const resolved = await resolveMumbaiLocationAsync(input, Number(subtotal) || 0, {
+  const resolvedBase = await resolveMumbaiLocationAsync(input, Number(subtotal) || 0, {
     maxDeliveryRadiusKm: maxRadiusKm,
     freeDeliveryEnabled: db.config?.freeDeliveryEnabled !== false,
     freeDeliveryThreshold: db.config?.freeDeliveryThreshold ?? 499,
     freeDeliveryMaxKm: db.config?.freeDeliveryMaxKm ?? 6
+  });
+  const resolved = await applyLiveDeliveryQuoteToLocation(resolvedBase, {
+    address: typeof locationInput === "string" ? locationInput : "",
+    lat,
+    lng,
+    subtotal: Number(subtotal) || 0
   });
 
   const distanceKm = Number(resolved.distanceKm) || 0;
@@ -2353,6 +2416,9 @@ app.post("/api/location/check-eligibility", async (req, res) => {
     deliveryCharge: eligible ? resolved.deliveryCharge : 0,
     standardCharge: resolved.standardCharge,
     isFreeDelivery: eligible ? resolved.isFreeDelivery : false,
+    isLiveQuote: !!resolved.isLiveQuote,
+    liveCourierName: resolved.liveCourierName || null,
+    liveEtdHours: resolved.liveEtdHours ?? null,
     latitude: resolved.latitude || KITCHEN_COORDS.lat,
     longitude: resolved.longitude || KITCHEN_COORDS.lng,
     kitchenCoords: KITCHEN_COORDS,
