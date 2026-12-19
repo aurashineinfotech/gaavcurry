@@ -9,6 +9,7 @@ const state = {
   activeTab: "analytics",
   analyticsPeriod: "today",
   ordersFilter: "ALL",
+  orderTypeFilter: "ALL",
   orderSearchQuery: "",
   customerSearchQuery: "",
   menu: [],
@@ -1396,11 +1397,25 @@ async function loadAnalytics(period = "today", from = "", to = "") {
 
 window.setOrdersFilter = function (filter) {
   state.ordersFilter = filter;
-  document.querySelectorAll(".btn-filter").forEach((btn) => {
+  document.querySelectorAll(".btn-filter[data-filter]").forEach((btn) => {
     btn.classList.toggle("active", btn.getAttribute("data-filter") === filter);
   });
   renderOrdersTable();
 };
+
+window.setOrderTypeFilter = function (type) {
+  state.orderTypeFilter = type;
+  document.querySelectorAll(".btn-filter[data-order-type]").forEach((btn) => {
+    btn.classList.toggle("active", btn.getAttribute("data-order-type") === type);
+  });
+  renderOrdersTable();
+};
+
+function getOrderChannel(order) {
+  if (order.orderType === "DINE_IN") return "DINE_IN";
+  if (order.orderType === "TAKEAWAY") return "TAKEAWAY";
+  return "DELIVERY";
+}
 
 window.handleOrderSearch = function (query) {
   state.orderSearchQuery = (query || "").trim().toLowerCase();
@@ -1436,6 +1451,18 @@ function renderOrdersTable() {
   document.getElementById("countDeliveredOrders").textContent = countDelivered;
   document.getElementById("countCancelledOrders").textContent = countCancelled;
 
+  const countDineIn = state.orders.filter((o) => getOrderChannel(o) === "DINE_IN").length;
+  const countTakeaway = state.orders.filter((o) => getOrderChannel(o) === "TAKEAWAY").length;
+  const countDelivery = state.orders.filter((o) => getOrderChannel(o) === "DELIVERY").length;
+  const elTypeAll = document.getElementById("countTypeAllOrders");
+  if (elTypeAll) elTypeAll.textContent = countAll;
+  const elTypeDine = document.getElementById("countDineInOrders");
+  if (elTypeDine) elTypeDine.textContent = countDineIn;
+  const elTypeTake = document.getElementById("countTakeawayOrders");
+  if (elTypeTake) elTypeTake.textContent = countTakeaway;
+  const elTypeDel = document.getElementById("countDeliveryOrders");
+  if (elTypeDel) elTypeDel.textContent = countDelivery;
+
   // Update Orders KPI Summary Chips
   const kpiActive = document.getElementById("ordersKpiActive");
   if (kpiActive) kpiActive.textContent = countActive;
@@ -1452,6 +1479,10 @@ function renderOrdersTable() {
       const matchPhone = (order.customer.phone || "").includes(q);
       const matchArea = (order.customer.areaName || "").toLowerCase().includes(q);
       if (!matchId && !matchName && !matchPhone && !matchArea) return false;
+    }
+
+    if (state.orderTypeFilter && state.orderTypeFilter !== "ALL") {
+      if (getOrderChannel(order) !== state.orderTypeFilter) return false;
     }
 
     if (state.ordersFilter === "ACTIVE") {

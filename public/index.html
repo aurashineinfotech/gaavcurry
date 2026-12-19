@@ -684,12 +684,20 @@
     </div>
 
     <div class="orders-toolbar">
-      <div class="orders-filters">
-        <button class="btn-filter active" data-filter="ALL" onclick="setOrdersFilter('ALL')">All Orders (<span id="countAllOrders">0</span>)</button>
-        <button class="btn-filter" data-filter="ACTIVE" onclick="setOrdersFilter('ACTIVE')">🔥 Live Kitchen Rush (<span id="countActiveOrders">0</span>)</button>
-        <button class="btn-filter" data-filter="PRE_ORDER" onclick="setOrdersFilter('PRE_ORDER')">📅 Scheduled Pre-Orders (<span id="countPreOrders">0</span>)</button>
-        <button class="btn-filter" data-filter="DELIVERED" onclick="setOrdersFilter('DELIVERED')">✅ Delivered (<span id="countDeliveredOrders">0</span>)</button>
-        <button class="btn-filter" data-filter="CANCELLED" onclick="setOrdersFilter('CANCELLED')">❌ Cancelled (<span id="countCancelledOrders">0</span>)</button>
+      <div style="display:flex; flex-direction:column; gap:8px; flex:1;">
+        <div class="orders-filters">
+          <button class="btn-filter active" data-filter="ALL" onclick="setOrdersFilter('ALL')">All Orders (<span id="countAllOrders">0</span>)</button>
+          <button class="btn-filter" data-filter="ACTIVE" onclick="setOrdersFilter('ACTIVE')">🔥 Live Kitchen Rush (<span id="countActiveOrders">0</span>)</button>
+          <button class="btn-filter" data-filter="PRE_ORDER" onclick="setOrdersFilter('PRE_ORDER')">📅 Scheduled Pre-Orders (<span id="countPreOrders">0</span>)</button>
+          <button class="btn-filter" data-filter="DELIVERED" onclick="setOrdersFilter('DELIVERED')">✅ Delivered (<span id="countDeliveredOrders">0</span>)</button>
+          <button class="btn-filter" data-filter="CANCELLED" onclick="setOrdersFilter('CANCELLED')">❌ Cancelled (<span id="countCancelledOrders">0</span>)</button>
+        </div>
+        <div class="orders-filters" id="orderTypeFilterBar">
+          <button class="btn-filter active" data-order-type="ALL" onclick="setOrderTypeFilter('ALL')">All Types (<span id="countTypeAllOrders">0</span>)</button>
+          <button class="btn-filter" data-order-type="DINE_IN" onclick="setOrderTypeFilter('DINE_IN')">🍽️ Dine-In (<span id="countDineInOrders">0</span>)</button>
+          <button class="btn-filter" data-order-type="TAKEAWAY" onclick="setOrderTypeFilter('TAKEAWAY')">🛍️ Takeaway (<span id="countTakeawayOrders">0</span>)</button>
+          <button class="btn-filter" data-order-type="DELIVERY" onclick="setOrderTypeFilter('DELIVERY')">🛵 Delivery (<span id="countDeliveryOrders">0</span>)</button>
+        </div>
       </div>
 
       <div class="orders-search-action-bar">
@@ -3119,6 +3127,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=20261218sr5"></script>
+  <script src="/app.js?v=20261219sr6"></script>
 </body>
 </html>
