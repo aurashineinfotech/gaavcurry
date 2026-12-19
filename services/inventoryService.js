@@ -245,6 +245,22 @@ function ensureInventorySeeded() {
   sql.prepare("INSERT OR REPLACE INTO kv_store (key, value, updated_at) VALUES ('inventory_seeded_v1', '1', ?)").run(now);
   }
 
+  const keepIds = new Set(DEFAULT_INGREDIENTS.map((i) => i.id));
+  const placeholders = [...keepIds].map(() => "?").join(",");
+  const nonCountableCnt = sql.prepare(`SELECT COUNT(*) AS cnt FROM ingredients WHERE id NOT IN (${placeholders})`).get(...keepIds)?.cnt || 0;
+  if (nonCountableCnt > 0) {
+    runInTransaction(() => {
+      sql.prepare(`DELETE FROM ingredients WHERE id NOT IN (${placeholders})`).run(...keepIds);
+      const insIng = sql.prepare(
+        `INSERT OR IGNORE INTO ingredients (id, name, category, unit, current_stock, low_stock_threshold, cost_per_unit, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      );
+      for (const ing of DEFAULT_INGREDIENTS) {
+        insIng.run(ing.id, ing.name, ing.category, ing.unit, ing.currentStock, ing.lowStockThreshold, ing.costPerUnit, now);
+      }
+    });
+  }
+
   const recCnt = sql.prepare("SELECT COUNT(*) AS cnt FROM dish_recipes").get()?.cnt || 0;
   const seededV6 = sql.prepare("SELECT value FROM kv_store WHERE key = 'inventory_seeded_v6_all_excel_pcs'").get();
   if ((!seededV6 || recCnt === 0) && Array.isArray(db.menu) && db.menu.length > 0) {
