@@ -277,10 +277,9 @@ function autoBuildRecipeForDish(dish) {
 }
 
 function ensureInventorySeeded() {
-  const seededFlag = sql.prepare("SELECT value FROM kv_store WHERE key = 'inventory_seeded_v1'").get();
-  if (seededFlag) return;
-
   const now = new Date().toISOString();
+  const seededFlag = sql.prepare("SELECT value FROM kv_store WHERE key = 'inventory_seeded_v1'").get();
+  if (!seededFlag) {
   const countRow = sql.prepare("SELECT COUNT(*) AS cnt FROM ingredients").get();
   if ((countRow?.cnt || 0) === 0) {
     runInTransaction(() => {
@@ -307,7 +306,6 @@ function ensureInventorySeeded() {
       }
       sql.prepare("INSERT OR REPLACE INTO kv_store (key, value, updated_at) VALUES ('inventory_seeded_v1', '1', ?)").run(now);
     });
-    return;
   }
 
   // Ensure Items / Pieces category items exist on already-seeded DBs (one-time safe INSERT OR IGNORE)
@@ -334,9 +332,11 @@ function ensureInventorySeeded() {
     });
   }
   sql.prepare("INSERT OR REPLACE INTO kv_store (key, value, updated_at) VALUES ('inventory_seeded_v1', '1', ?)").run(now);
+  }
 
+  const recCnt = sql.prepare("SELECT COUNT(*) AS cnt FROM dish_recipes").get()?.cnt || 0;
   const seededV2 = sql.prepare("SELECT value FROM kv_store WHERE key = 'inventory_seeded_v2_264'").get();
-  if (!seededV2 && Array.isArray(db.menu) && db.menu.length > 0) {
+  if ((!seededV2 || recCnt === 0) && Array.isArray(db.menu) && db.menu.length > 0) {
     runInTransaction(() => {
       const insIng = sql.prepare(
         `INSERT OR IGNORE INTO ingredients (id, name, category, unit, current_stock, low_stock_threshold, cost_per_unit, updated_at)
