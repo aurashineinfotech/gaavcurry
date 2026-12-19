@@ -32,7 +32,17 @@ const DEFAULT_INGREDIENTS = [
   { id: "ING-PCS-SABUVADA", name: "Sabudana Vada (Pieces)", category: "Items / Pieces", unit: "pcs", currentStock: 80, lowStockThreshold: 15, costPerUnit: 18 },
   { id: "ING-PCS-KOTHIMBIR", name: "Kothimbir Vadi (Pieces)", category: "Items / Pieces", unit: "pcs", currentStock: 100, lowStockThreshold: 20, costPerUnit: 10 },
   { id: "ING-PCS-THALIBOX", name: "Disposable Thali / Meal Box", category: "Items / Pieces", unit: "pcs", currentStock: 250, lowStockThreshold: 40, costPerUnit: 14 },
-  { id: "ING-PCS-CONTAINER", name: "Parcel Gravy Container", category: "Items / Pieces", unit: "pcs", currentStock: 300, lowStockThreshold: 50, costPerUnit: 7 }
+  { id: "ING-PCS-CONTAINER", name: "Parcel Gravy Container", category: "Items / Pieces", unit: "pcs", currentStock: 300, lowStockThreshold: 50, costPerUnit: 7 },
+  { id: "ING-BOMBIL", name: "Bombil (Bombay Duck)", category: "Seafood", unit: "pcs", currentStock: 60, lowStockThreshold: 10, costPerUnit: 45 },
+  { id: "ING-MANDELI", name: "Mandeli Fish", category: "Seafood", unit: "pcs", currentStock: 100, lowStockThreshold: 20, costPerUnit: 10 },
+  { id: "ING-SUKAT", name: "Jawla / Sukat (Dry Prawns)", category: "Seafood", unit: "g", currentStock: 3000, lowStockThreshold: 500, costPerUnit: 0.45 },
+  { id: "ING-MUSHROOM", name: "Fresh Mushrooms", category: "Vegetables & Pulses", unit: "g", currentStock: 5000, lowStockThreshold: 800, costPerUnit: 0.30 },
+  { id: "ING-KAJU", name: "Cashew Nuts (Kaju)", category: "Vegetables & Pulses", unit: "g", currentStock: 3000, lowStockThreshold: 500, costPerUnit: 0.85 },
+  { id: "ING-NOODLES", name: "Hakka Noodles", category: "Grains & Flour", unit: "g", currentStock: 15000, lowStockThreshold: 2000, costPerUnit: 0.12 },
+  { id: "ING-PCS-GULAB", name: "Gulab Jamun (Pieces)", category: "Items / Pieces", unit: "pcs", currentStock: 80, lowStockThreshold: 16, costPerUnit: 12 },
+  { id: "ING-PCS-WATER", name: "Mineral Water Bottles", category: "Items / Pieces", unit: "pcs", currentStock: 100, lowStockThreshold: 20, costPerUnit: 8 },
+  { id: "ING-PCS-COLDDRINK", name: "Cold Drinks (Bottles/Cans)", category: "Items / Pieces", unit: "pcs", currentStock: 80, lowStockThreshold: 15, costPerUnit: 18 },
+  { id: "ING-PCS-PARATHA", name: "Paratha (Aloo / Veg / Paneer)", category: "Items / Pieces", unit: "pcs", currentStock: 60, lowStockThreshold: 12, costPerUnit: 25 }
 ];
 
 const DEFAULT_RECIPES = {
@@ -130,7 +140,146 @@ const DEFAULT_PIECE_RECIPES = {
   "BR-05": [{ ingredientId: "ING-PCS-CONTAINER", quantity: 1 }]
 };
 
+function autoBuildRecipeForDish(dish) {
+  const nm = String(dish?.name || "").toLowerCase();
+  const cat = String(dish?.category || "").toLowerCase();
+  const qtyTxt = String(dish?.quantity || "").toLowerCase();
+  const map = new Map();
+  const add = (id, q) => map.set(id, (map.get(id) || 0) + q);
+
+  const pcsMatch = (nm + " " + qtyTxt).match(/(\d+)\s*(?:pcs|pc|pieces|eggs|egg)\b/);
+  const pcsCount = pcsMatch ? Math.max(1, Number(pcsMatch[1])) : null;
+
+  if (String(dish?.id || "").startsWith("THA-") || cat === "thalis") {
+    if (nm.includes("extra chicken sukha")) { add("ING-CHICKEN", 160); add("ING-PCS-CONTAINER", 1); }
+    else if (nm.includes("extra chicken rassa")) { add("ING-CHICKEN", 60); add("ING-PCS-CONTAINER", 1); }
+    else if (nm.includes("extra mutton sukha")) { add("ING-MUTTON", 160); add("ING-PCS-CONTAINER", 1); }
+    else if (nm.includes("extra mutton rassa")) { add("ING-MUTTON", 60); add("ING-PCS-CONTAINER", 1); }
+    else if (nm.includes("extra kombdi vade")) { add("ING-PCS-VADE", 5); add("ING-VADE-MIX", 150); }
+    else {
+      add("ING-PCS-THALIBOX", 1);
+      add("ING-RICE", 150);
+      if (nm.includes("pithale bhakari")) {
+        add("ING-BESAN", 100); add("ING-PCS-BHAKARI", 2); add("ING-JAWAR", 160);
+      } else if (nm.includes("puri bhaji")) {
+        add("ING-PCS-PURI", 4); add("ING-WHEAT", 80); add("ING-VANGI-VEG", 140); add("ING-MATKI-DAL", 80); add("ING-PCS-PAPAD", 1);
+      } else if (nm.includes("festive")) {
+        add("ING-PCS-PURANPOLI", 2); add("ING-VANGI-VEG", 140); add("ING-MATKI-DAL", 100); add("ING-PCS-PAPAD", 1);
+      } else if (nm.includes("aamras puri")) {
+        add("ING-PCS-PURI", 4); add("ING-WHEAT", 80); add("ING-AAMRAS", 150); add("ING-VANGI-VEG", 140); add("ING-MATKI-DAL", 80); add("ING-PCS-PAPAD", 1);
+      } else if (nm.includes("kombdi vade")) {
+        add("ING-CHICKEN", 240); add("ING-PCS-VADE", 4); add("ING-VADE-MIX", 120); add("ING-KOKAM-MILK", 100);
+      } else if (nm.includes("special chicken")) {
+        add("ING-CHICKEN", 300); add("ING-EGGS", 1); add("ING-PCS-CHAPATI", 2); add("ING-PCS-BHAKARI", 1); add("ING-KOKAM-MILK", 100);
+      } else if (nm.includes("chicken bhakri")) {
+        add("ING-CHICKEN", 220); add("ING-PCS-BHAKARI", 2); add("ING-JAWAR", 160);
+      } else if (nm.includes("chicken thali")) {
+        add("ING-CHICKEN", 240); add("ING-PCS-CHAPATI", 2); add("ING-PCS-BHAKARI", 1); add("ING-KOKAM-MILK", 100);
+      } else if (nm.includes("mutton bhakri")) {
+        add("ING-MUTTON", 220); add("ING-PCS-BHAKARI", 2); add("ING-JAWAR", 160);
+      } else if (nm.includes("special mutton") || nm.includes("gaavcurry's mutton")) {
+        add("ING-MUTTON", 300); add("ING-EGGS", 1); add("ING-PCS-CHAPATI", 2); add("ING-PCS-BHAKARI", 1);
+      } else if (nm.includes("mutton thali")) {
+        add("ING-MUTTON", 240); add("ING-PCS-CHAPATI", 2); add("ING-PCS-BHAKARI", 1);
+      } else if (nm.includes("special egg")) {
+        add("ING-EGGS", 3); add("ING-PCS-CHAPATI", 2); add("ING-PCS-BHAKARI", 1);
+      } else if (nm.includes("egg thali")) {
+        add("ING-EGGS", 2); add("ING-PCS-CHAPATI", 2); add("ING-PCS-BHAKARI", 1);
+      } else if (nm.includes("surmai")) {
+        add("ING-SURMAI", 1); add("ING-SUKAT", 30); add("ING-KOKAM-MILK", 100); add("ING-PCS-CHAPATI", 2); add("ING-PCS-BHAKARI", 1);
+      } else if (nm.includes("pomfret")) {
+        add("ING-POMFRET", 1); add("ING-SUKAT", 30); add("ING-KOKAM-MILK", 100); add("ING-PCS-CHAPATI", 2); add("ING-PCS-BHAKARI", 1);
+      } else if (nm.includes("bangda")) {
+        add("ING-BANGDA", 1); add("ING-SUKAT", 30); add("ING-KOKAM-MILK", 100); add("ING-PCS-CHAPATI", 2); add("ING-PCS-BHAKARI", 1);
+      } else if (nm.includes("bombil")) {
+        add("ING-BOMBIL", 3); add("ING-SUKAT", 30); add("ING-KOKAM-MILK", 100); add("ING-PCS-CHAPATI", 2); add("ING-PCS-BHAKARI", 1);
+      } else if (nm.includes("prawns")) {
+        add("ING-PRAWNS", 160); add("ING-SUKAT", 30); add("ING-KOKAM-MILK", 100); add("ING-PCS-CHAPATI", 2); add("ING-PCS-BHAKARI", 1);
+      } else if (nm.includes("jawla") || nm.includes("sukat")) {
+        add("ING-SUKAT", 80); add("ING-KOKAM-MILK", 100); add("ING-PCS-BHAKARI", 1); add("ING-JAWAR", 80);
+      } else {
+        add("ING-VANGI-VEG", 150); add("ING-MATKI-DAL", 80); add("ING-PCS-CHAPATI", 2); add("ING-PCS-BHAKARI", 1); add("ING-PCS-PAPAD", 1); add("ING-CURD", 150);
+      }
+    }
+    return [...map.entries()].map(([ingredientId, quantity]) => ({ ingredientId, quantity }));
+  }
+
+  if (nm.includes("bhakari")) { add("ING-PCS-BHAKARI", 1); add("ING-JAWAR", 80); }
+  else if (nm.includes("chapati")) { add("ING-PCS-CHAPATI", 1); add("ING-WHEAT", 50); }
+  else if (nm.includes("puri") && !nm.includes("bhaji") && !nm.includes("aamras")) { add("ING-PCS-PURI", pcsCount || 5); add("ING-WHEAT", 100); }
+  else if (nm.includes("kombdi vade")) { add("ING-PCS-VADE", pcsCount || 5); add("ING-VADE-MIX", 150); }
+  else if (nm.includes("paratha")) {
+    add("ING-PCS-PARATHA", 1); add("ING-WHEAT", 90);
+    if (nm.includes("paneer")) add("ING-PANEER", 80);
+  }
+  else if (nm.includes("papad")) { add("ING-PCS-PAPAD", 1); }
+  else if (nm.includes("thecha")) { add("ING-VANGI-VEG", 40); }
+  else if (nm.includes("sabudana vada")) { add("ING-PCS-SABUVADA", pcsCount || 2); add("ING-SABUDANA", 140); }
+  else if (nm.includes("sabudana") || nm.includes("upvas")) { add("ING-SABUDANA", 160); add("ING-PCS-CONTAINER", 1); }
+  else if (nm.includes("mineral water")) { add("ING-PCS-WATER", 1); }
+  else if (nm.includes("cold drink")) { add("ING-PCS-COLDDRINK", 1); }
+  else if (nm.includes("solkadhi") || nm.includes("kokam")) { add("ING-KOKAM-MILK", 200); }
+  else if (nm.includes("buttermilk") || nm.includes("lassi")) { add("ING-CURD", 220); }
+  else if (nm.includes("gulabjamun")) { add("ING-PCS-GULAB", pcsCount || 2); }
+  else if (nm.includes("puranpoli")) { add("ING-PCS-PURANPOLI", pcsCount || 2); }
+  else if (nm.includes("modak")) { add("ING-PCS-MODAK", pcsCount || 2); add("ING-RICE-FLOUR", 90); }
+  else if (nm.includes("aamras")) { add("ING-AAMRAS", 180); }
+  else if (nm.includes("shrikhand")) { add("ING-CURD", 150); }
+  else if (nm.includes("kheer") || nm.includes("sheera")) { add("ING-WHEAT", 80); }
+  else if (nm.includes("lime")) { add("ING-PCS-CONTAINER", 1); }
+  else if (nm.includes("surmai")) { add("ING-SURMAI", pcsCount || 1); add("ING-PCS-CONTAINER", 1); }
+  else if (nm.includes("pomfret")) { add("ING-POMFRET", pcsCount || 1); add("ING-PCS-CONTAINER", 1); }
+  else if (nm.includes("bangda")) { add("ING-BANGDA", pcsCount || 1); add("ING-PCS-CONTAINER", 1); }
+  else if (nm.includes("bombil")) { add("ING-BOMBIL", pcsCount || 2); add("ING-PCS-CONTAINER", 1); }
+  else if (nm.includes("mandeli")) { add("ING-MANDELI", pcsCount || 10); add("ING-PCS-CONTAINER", 1); }
+  else if (nm.includes("prawn")) {
+    add("ING-PRAWNS", (pcsCount ? pcsCount * 24 : 180));
+    if (nm.includes("rice") || nm.includes("biryani") || nm.includes("bhat")) add("ING-RICE", 200);
+    if (nm.includes("noodle")) add("ING-NOODLES", 200);
+    add("ING-PCS-CONTAINER", 1);
+  }
+  else if (/\begg\b|\bomlette\b|\bhalf fry\b/i.test(nm)) {
+    const eggs = pcsCount || (nm.includes("single") ? 1 : nm.includes("ghotala") ? 3 : 2);
+    add("ING-EGGS", eggs);
+    if (nm.includes("rice") || nm.includes("biryani") || nm.includes("pulav")) add("ING-RICE", 200);
+    if (nm.includes("noodle")) add("ING-NOODLES", 200);
+    if (!nm.includes("boiled egg") && !nm.includes("half fry") && !nm.includes("omlette")) add("ING-PCS-CONTAINER", 1);
+  }
+  else if (nm.includes("mutton")) {
+    const g = nm.includes("full") ? 420 : nm.includes("soup") ? 100 : (pcsCount ? pcsCount * 42 : 250);
+    add("ING-MUTTON", g);
+    if (nm.includes("biryani")) add("ING-RICE", 220);
+    add("ING-PCS-CONTAINER", 1);
+  }
+  else if (nm.includes("chicken")) {
+    const g = nm.includes("full") ? 420 : nm.includes("soup") ? 100 : nm.includes("crispy") ? 220 : (pcsCount ? pcsCount * 40 : 240);
+    add("ING-CHICKEN", g);
+    if (nm.includes("biryani") || nm.includes("fried rice")) add("ING-RICE", 220);
+    if (nm.includes("noodle")) add("ING-NOODLES", 200);
+    add("ING-PCS-CONTAINER", 1);
+  }
+  else {
+    if (nm.includes("paneer")) add("ING-PANEER", 180);
+    if (nm.includes("mushroom")) add("ING-MUSHROOM", 160);
+    if (nm.includes("kaju")) add("ING-KAJU", 80);
+    if (nm.includes("dal") || nm.includes("masoor") || nm.includes("matki") || nm.includes("usal") || nm.includes("khichdi")) add("ING-MATKI-DAL", 140);
+    if (nm.includes("pithale") || nm.includes("besan") || nm.includes("patwadi")) add("ING-BESAN", 100);
+    if (nm.includes("rice") || nm.includes("biryani") || nm.includes("pulav") || nm.includes("bhat") || nm.includes("khichdi")) add("ING-RICE", 200);
+    if (nm.includes("noodle")) add("ING-NOODLES", 200);
+    if (nm.includes("curd")) add("ING-CURD", 100);
+    if (map.size === 0 || nm.includes("veg") || nm.includes("bhaji") || nm.includes("vangi") || nm.includes("bhendi") || nm.includes("gawar") || nm.includes("kobi") || nm.includes("flower") || nm.includes("batata") || nm.includes("alu") || nm.includes("peas") || nm.includes("tomato")) {
+      add("ING-VANGI-VEG", 180);
+    }
+    add("ING-PCS-CONTAINER", 1);
+  }
+
+  return [...map.entries()].map(([ingredientId, quantity]) => ({ ingredientId, quantity }));
+}
+
 function ensureInventorySeeded() {
+  const seededFlag = sql.prepare("SELECT value FROM kv_store WHERE key = 'inventory_seeded_v1'").get();
+  if (seededFlag) return;
+
   const now = new Date().toISOString();
   const countRow = sql.prepare("SELECT COUNT(*) AS cnt FROM ingredients").get();
   if ((countRow?.cnt || 0) === 0) {
@@ -156,6 +305,7 @@ function ensureInventorySeeded() {
           insRec.run(dishId, item.ingredientId, item.quantity);
         }
       }
+      sql.prepare("INSERT OR REPLACE INTO kv_store (key, value, updated_at) VALUES ('inventory_seeded_v1', '1', ?)").run(now);
     });
     return;
   }
@@ -181,6 +331,33 @@ function ensureInventorySeeded() {
           insRec.run(dishId, item.ingredientId, item.quantity);
         }
       }
+    });
+  }
+  sql.prepare("INSERT OR REPLACE INTO kv_store (key, value, updated_at) VALUES ('inventory_seeded_v1', '1', ?)").run(now);
+
+  const seededV2 = sql.prepare("SELECT value FROM kv_store WHERE key = 'inventory_seeded_v2_264'").get();
+  if (!seededV2 && Array.isArray(db.menu) && db.menu.length > 0) {
+    runInTransaction(() => {
+      const insIng = sql.prepare(
+        `INSERT OR IGNORE INTO ingredients (id, name, category, unit, current_stock, low_stock_threshold, cost_per_unit, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      );
+      for (const ing of DEFAULT_INGREDIENTS) {
+        insIng.run(ing.id, ing.name, ing.category, ing.unit, ing.currentStock, ing.lowStockThreshold, ing.costPerUnit, now);
+      }
+      const hasRecStmt = sql.prepare("SELECT 1 FROM dish_recipes WHERE dish_id = ? LIMIT 1");
+      const insRec = sql.prepare(
+        `INSERT OR IGNORE INTO dish_recipes (dish_id, ingredient_id, quantity) VALUES (?, ?, ?)`
+      );
+      for (const dish of db.menu || []) {
+        if (!dish?.id) continue;
+        if (hasRecStmt.get(dish.id)) continue;
+        const autoRec = autoBuildRecipeForDish(dish);
+        for (const r of autoRec) {
+          insRec.run(dish.id, r.ingredientId, r.quantity);
+        }
+      }
+      sql.prepare("INSERT OR REPLACE INTO kv_store (key, value, updated_at) VALUES ('inventory_seeded_v2_264', '1', ?)").run(now);
     });
   }
 }
@@ -245,8 +422,12 @@ function deductInventoryForOrder(order) {
       const dishId = resolveDishIdForOrderItem(item);
       if (!dishId) continue;
 
+      const isDineInOrder = order.orderType === "DINE_IN";
       const recipes = getRecipe.all(dishId);
       for (const rec of recipes) {
+        if (isDineInOrder && (rec.ingredient_id === "ING-PCS-CONTAINER" || rec.ingredient_id === "ING-PCS-THALIBOX")) {
+          continue;
+        }
         const usedQty = Number(rec.quantity) * dishQty;
         if (usedQty <= 0) continue;
 
