@@ -1,52 +1,16 @@
 const { sql, runInTransaction, db, addOwnerNotification } = require("../data/store");
 
 const DEFAULT_INGREDIENTS = [
-  { id: "ING-CHICKEN", name: "Chicken (Curry / Tandoori Cut)", category: "Poultry & Meat", unit: "g", currentStock: 20000, lowStockThreshold: 3000, costPerUnit: 0.26 },
-  { id: "ING-MUTTON", name: "Mutton (Gavran Cut)", category: "Poultry & Meat", unit: "g", currentStock: 15000, lowStockThreshold: 2500, costPerUnit: 0.78 },
-  { id: "ING-PANEER", name: "Fresh Malai Paneer", category: "Dairy & Paneer", unit: "g", currentStock: 10000, lowStockThreshold: 1500, costPerUnit: 0.42 },
+  { id: "ING-PCS-CHICKEN", name: "Chicken Pieces", category: "Poultry & Meat", unit: "pcs", currentStock: 200, lowStockThreshold: 30, costPerUnit: 22 },
+  { id: "ING-PCS-MUTTON", name: "Mutton Pieces", category: "Poultry & Meat", unit: "pcs", currentStock: 150, lowStockThreshold: 25, costPerUnit: 48 },
   { id: "ING-EGGS", name: "Farm Eggs", category: "Poultry & Meat", unit: "pcs", currentStock: 120, lowStockThreshold: 24, costPerUnit: 7 },
+  { id: "ING-PCS-PRAWNS", name: "Prawns Pieces", category: "Seafood", unit: "pcs", currentStock: 200, lowStockThreshold: 30, costPerUnit: 18 },
   { id: "ING-SURMAI", name: "Surmai (King Fish Slices)", category: "Seafood", unit: "pcs", currentStock: 40, lowStockThreshold: 8, costPerUnit: 140 },
   { id: "ING-POMFRET", name: "Whole Pomfret", category: "Seafood", unit: "pcs", currentStock: 25, lowStockThreshold: 5, costPerUnit: 220 },
   { id: "ING-BANGDA", name: "Bangda (Mackerel)", category: "Seafood", unit: "pcs", currentStock: 40, lowStockThreshold: 8, costPerUnit: 65 },
-  { id: "ING-PRAWNS", name: "Kolambi (Cleaned Prawns)", category: "Seafood", unit: "g", currentStock: 8000, lowStockThreshold: 1500, costPerUnit: 0.65 },
-  { id: "ING-RICE", name: "Basmati & Indrayani Rice", category: "Grains & Flour", unit: "g", currentStock: 50000, lowStockThreshold: 5000, costPerUnit: 0.11 },
-  { id: "ING-JAWAR", name: "Jawar Flour (Bhakari)", category: "Grains & Flour", unit: "g", currentStock: 25000, lowStockThreshold: 3000, costPerUnit: 0.06 },
-  { id: "ING-RICE-FLOUR", name: "Tandul Flour (Rice Bhakari / Modak)", category: "Grains & Flour", unit: "g", currentStock: 20000, lowStockThreshold: 2500, costPerUnit: 0.07 },
-  { id: "ING-WHEAT", name: "Wheat & Maida Flour (Chapati / Naan / Puri)", category: "Grains & Flour", unit: "g", currentStock: 30000, lowStockThreshold: 4000, costPerUnit: 0.05 },
-  { id: "ING-BESAN", name: "Besan (Gram Flour)", category: "Grains & Flour", unit: "g", currentStock: 15000, lowStockThreshold: 2000, costPerUnit: 0.09 },
-  { id: "ING-VADE-MIX", name: "Kombdi Vade Multigrain Mix", category: "Grains & Flour", unit: "g", currentStock: 12000, lowStockThreshold: 2000, costPerUnit: 0.12 },
-  { id: "ING-MATKI-DAL", name: "Matki, Masoor & Tur Dal", category: "Vegetables & Pulses", unit: "g", currentStock: 20000, lowStockThreshold: 3000, costPerUnit: 0.13 },
-  { id: "ING-VANGI-VEG", name: "Brinjal & Fresh Sabji Mix", category: "Vegetables & Pulses", unit: "g", currentStock: 15000, lowStockThreshold: 2000, costPerUnit: 0.08 },
-  { id: "ING-SABUDANA", name: "Sabudana & Potato Mix", category: "Vegetables & Pulses", unit: "g", currentStock: 10000, lowStockThreshold: 1500, costPerUnit: 0.09 },
-  { id: "ING-PAV", name: "Mumbai Ladi Pav", category: "Grains & Flour", unit: "pcs", currentStock: 150, lowStockThreshold: 30, costPerUnit: 5 },
-  { id: "ING-KOKAM-MILK", name: "Coconut Milk & Kokam Extract", category: "Beverages & Sides", unit: "ml", currentStock: 20000, lowStockThreshold: 3000, costPerUnit: 0.09 },
-  { id: "ING-CURD", name: "Fresh Curd / Buttermilk", category: "Dairy & Paneer", unit: "ml", currentStock: 15000, lowStockThreshold: 2000, costPerUnit: 0.08 },
-  { id: "ING-AAMRAS", name: "Ratnagiri Hapus Mango Pulp", category: "Beverages & Sides", unit: "ml", currentStock: 10000, lowStockThreshold: 1500, costPerUnit: 0.35 },
-  { id: "ING-PCS-PAPAD", name: "Roasted / Fried Papad", category: "Items / Pieces", unit: "pcs", currentStock: 200, lowStockThreshold: 30, costPerUnit: 5 },
-  { id: "ING-PCS-BHAKARI", name: "Jawar / Rice Bhakari (Pieces)", category: "Items / Pieces", unit: "pcs", currentStock: 120, lowStockThreshold: 20, costPerUnit: 12 },
-  { id: "ING-PCS-CHAPATI", name: "Wheat Chapati (Pieces)", category: "Items / Pieces", unit: "pcs", currentStock: 150, lowStockThreshold: 30, costPerUnit: 8 },
-  { id: "ING-PCS-PURI", name: "Puri (Pieces)", category: "Items / Pieces", unit: "pcs", currentStock: 200, lowStockThreshold: 40, costPerUnit: 6 },
-  { id: "ING-PCS-PURANPOLI", name: "Puran Poli (Pieces)", category: "Items / Pieces", unit: "pcs", currentStock: 60, lowStockThreshold: 12, costPerUnit: 22 },
-  { id: "ING-PCS-MODAK", name: "Ukadiche Modak (Pieces)", category: "Items / Pieces", unit: "pcs", currentStock: 60, lowStockThreshold: 12, costPerUnit: 20 },
-  { id: "ING-PCS-VADE", name: "Kombdi Vade (Pieces)", category: "Items / Pieces", unit: "pcs", currentStock: 120, lowStockThreshold: 25, costPerUnit: 10 },
-  { id: "ING-PCS-SABUVADA", name: "Sabudana Vada (Pieces)", category: "Items / Pieces", unit: "pcs", currentStock: 80, lowStockThreshold: 15, costPerUnit: 18 },
-  { id: "ING-PCS-KOTHIMBIR", name: "Kothimbir Vadi (Pieces)", category: "Items / Pieces", unit: "pcs", currentStock: 100, lowStockThreshold: 20, costPerUnit: 10 },
-  { id: "ING-PCS-THALIBOX", name: "Disposable Thali / Meal Box", category: "Items / Pieces", unit: "pcs", currentStock: 250, lowStockThreshold: 40, costPerUnit: 14 },
-  { id: "ING-PCS-CONTAINER", name: "Parcel Gravy Container", category: "Items / Pieces", unit: "pcs", currentStock: 300, lowStockThreshold: 50, costPerUnit: 7 },
   { id: "ING-BOMBIL", name: "Bombil (Bombay Duck)", category: "Seafood", unit: "pcs", currentStock: 60, lowStockThreshold: 10, costPerUnit: 45 },
   { id: "ING-MANDELI", name: "Mandeli Fish", category: "Seafood", unit: "pcs", currentStock: 100, lowStockThreshold: 20, costPerUnit: 10 },
-  { id: "ING-SUKAT", name: "Jawla / Sukat (Dry Prawns)", category: "Seafood", unit: "g", currentStock: 3000, lowStockThreshold: 500, costPerUnit: 0.45 },
-  { id: "ING-MUSHROOM", name: "Fresh Mushrooms", category: "Vegetables & Pulses", unit: "g", currentStock: 5000, lowStockThreshold: 800, costPerUnit: 0.30 },
-  { id: "ING-KAJU", name: "Cashew Nuts (Kaju)", category: "Vegetables & Pulses", unit: "g", currentStock: 3000, lowStockThreshold: 500, costPerUnit: 0.85 },
-  { id: "ING-NOODLES", name: "Hakka Noodles", category: "Grains & Flour", unit: "g", currentStock: 15000, lowStockThreshold: 2000, costPerUnit: 0.12 },
-  { id: "ING-PCS-GULAB", name: "Gulab Jamun (Pieces)", category: "Items / Pieces", unit: "pcs", currentStock: 80, lowStockThreshold: 16, costPerUnit: 12 },
-  { id: "ING-PCS-WATER", name: "Mineral Water Bottles", category: "Items / Pieces", unit: "pcs", currentStock: 100, lowStockThreshold: 20, costPerUnit: 8 },
-  { id: "ING-PCS-COLDDRINK", name: "Cold Drinks (Bottles/Cans)", category: "Items / Pieces", unit: "pcs", currentStock: 80, lowStockThreshold: 15, costPerUnit: 18 },
-  { id: "ING-PCS-PARATHA", name: "Paratha (Aloo / Veg / Paneer)", category: "Items / Pieces", unit: "pcs", currentStock: 60, lowStockThreshold: 12, costPerUnit: 25 },
-  { id: "ING-PCS-CHICKEN", name: "Chicken Pieces", category: "Items / Pieces", unit: "pcs", currentStock: 200, lowStockThreshold: 30, costPerUnit: 22 },
-  { id: "ING-PCS-MUTTON", name: "Mutton Pieces", category: "Items / Pieces", unit: "pcs", currentStock: 150, lowStockThreshold: 25, costPerUnit: 48 },
-  { id: "ING-PCS-PRAWNS", name: "Prawns Pieces", category: "Items / Pieces", unit: "pcs", currentStock: 200, lowStockThreshold: 30, costPerUnit: 18 },
-  { id: "ING-PCS-PANEER", name: "Paneer Cubes / Pieces", category: "Items / Pieces", unit: "pcs", currentStock: 200, lowStockThreshold: 30, costPerUnit: 12 }
+  { id: "ING-PCS-PANEER", name: "Paneer Cubes / Pieces", category: "Dairy & Paneer", unit: "pcs", currentStock: 200, lowStockThreshold: 30, costPerUnit: 12 }
 ];
 
 const DEFAULT_RECIPES = {
@@ -154,102 +118,48 @@ function autoBuildRecipeForDish(dish) {
   const pcsMatch = (nm + " " + qtyTxt).match(/(\d+)\s*(?:pcs|pc|pieces|psc|eggs|egg)\b/);
   const pcsCount = pcsMatch ? Math.max(1, Number(pcsMatch[1])) : null;
 
-  // 100% COUNTABLE (pcs) RECIPES ONLY — no flour/rice/dal/sabji grams
+  // ONLY 10 CORE COUNTABLE PIECE ITEMS (Chicken, Mutton, Prawns, Paneer, Eggs, Surmai, Pomfret, Bangda, Bombil, Mandeli)
   if (String(dish?.id || "").startsWith("THA-") || cat === "thalis") {
-    if (nm.includes("extra chicken sukha")) { add("ING-PCS-CHICKEN", 4); add("ING-PCS-CONTAINER", 1); }
-    else if (nm.includes("extra chicken rassa")) { add("ING-PCS-CONTAINER", 1); }
-    else if (nm.includes("extra mutton sukha")) { add("ING-PCS-MUTTON", 4); add("ING-PCS-CONTAINER", 1); }
-    else if (nm.includes("extra mutton rassa")) { add("ING-PCS-CONTAINER", 1); }
-    else if (nm.includes("extra kombdi vade")) { add("ING-PCS-VADE", 5); }
-    else {
-      add("ING-PCS-THALIBOX", 1);
-      if (nm.includes("pithale bhakari")) {
-        add("ING-PCS-BHAKARI", 2);
-      } else if (nm.includes("puri bhaji") || nm.includes("aamras puri")) {
-        add("ING-PCS-PURI", 4); add("ING-PCS-PAPAD", 1);
-      } else if (nm.includes("festive")) {
-        add("ING-PCS-PURANPOLI", 2); add("ING-PCS-PAPAD", 1);
-      } else if (nm.includes("kombdi vade")) {
-        add("ING-PCS-CHICKEN", 4); add("ING-PCS-VADE", 4);
-      } else if (nm.includes("special chicken")) {
-        add("ING-PCS-CHICKEN", 4); add("ING-EGGS", 1); add("ING-PCS-CHAPATI", 2); add("ING-PCS-BHAKARI", 1);
-      } else if (nm.includes("chicken bhakri")) {
-        add("ING-PCS-CHICKEN", 4); add("ING-PCS-BHAKARI", 2);
-      } else if (nm.includes("chicken thali")) {
-        add("ING-PCS-CHICKEN", 4); add("ING-PCS-CHAPATI", 2); add("ING-PCS-BHAKARI", 1);
-      } else if (nm.includes("mutton bhakri")) {
-        add("ING-PCS-MUTTON", 4); add("ING-PCS-BHAKARI", 2);
-      } else if (nm.includes("special mutton") || nm.includes("gaavcurry's mutton")) {
-        add("ING-PCS-MUTTON", 4); add("ING-EGGS", 1); add("ING-PCS-CHAPATI", 2); add("ING-PCS-BHAKARI", 1);
-      } else if (nm.includes("mutton thali")) {
-        add("ING-PCS-MUTTON", 4); add("ING-PCS-CHAPATI", 2); add("ING-PCS-BHAKARI", 1);
-      } else if (nm.includes("special egg")) {
-        add("ING-EGGS", 3); add("ING-PCS-CHAPATI", 2); add("ING-PCS-BHAKARI", 1);
-      } else if (nm.includes("egg thali")) {
-        add("ING-EGGS", 2); add("ING-PCS-CHAPATI", 2); add("ING-PCS-BHAKARI", 1);
-      } else if (nm.includes("surmai")) {
-        add("ING-SURMAI", 1); add("ING-PCS-CHAPATI", 2); add("ING-PCS-BHAKARI", 1);
-      } else if (nm.includes("pomfret")) {
-        add("ING-POMFRET", 1); add("ING-PCS-CHAPATI", 2); add("ING-PCS-BHAKARI", 1);
-      } else if (nm.includes("bangda")) {
-        add("ING-BANGDA", 1); add("ING-PCS-CHAPATI", 2); add("ING-PCS-BHAKARI", 1);
-      } else if (nm.includes("bombil")) {
-        add("ING-BOMBIL", 3); add("ING-PCS-CHAPATI", 2); add("ING-PCS-BHAKARI", 1);
-      } else if (nm.includes("prawns")) {
-        add("ING-PCS-PRAWNS", 6); add("ING-PCS-CHAPATI", 2); add("ING-PCS-BHAKARI", 1);
-      } else if (nm.includes("jawla") || nm.includes("sukat")) {
-        add("ING-PCS-BHAKARI", 1);
-      } else {
-        add("ING-PCS-CHAPATI", 2); add("ING-PCS-BHAKARI", 1); add("ING-PCS-PAPAD", 1);
-      }
-    }
+    if (nm.includes("extra chicken sukha")) { add("ING-PCS-CHICKEN", 4); }
+    else if (nm.includes("extra mutton sukha")) { add("ING-PCS-MUTTON", 4); }
+    else if (nm.includes("special chicken")) { add("ING-PCS-CHICKEN", 4); add("ING-EGGS", 1); }
+    else if (nm.includes("chicken") || nm.includes("kombdi vade")) { if (!nm.includes("extra") && !nm.includes("rassa")) add("ING-PCS-CHICKEN", 4); }
+    else if (nm.includes("special mutton") || nm.includes("gaavcurry's mutton")) { add("ING-PCS-MUTTON", 4); add("ING-EGGS", 1); }
+    else if (nm.includes("mutton")) { if (!nm.includes("extra") && !nm.includes("rassa")) add("ING-PCS-MUTTON", 4); }
+    else if (nm.includes("special egg")) { add("ING-EGGS", 3); }
+    else if (nm.includes("egg")) { add("ING-EGGS", 2); }
+    else if (nm.includes("surmai")) { add("ING-SURMAI", 1); }
+    else if (nm.includes("pomfret")) { add("ING-POMFRET", 1); }
+    else if (nm.includes("bangda")) { add("ING-BANGDA", 1); }
+    else if (nm.includes("bombil")) { add("ING-BOMBIL", 3); }
+    else if (nm.includes("prawns")) { add("ING-PCS-PRAWNS", 6); }
     return [...map.entries()].map(([ingredientId, quantity]) => ({ ingredientId, quantity }));
   }
 
-  if (nm.includes("bhakari")) { add("ING-PCS-BHAKARI", 1); }
-  else if (nm.includes("chapati")) { add("ING-PCS-CHAPATI", 1); }
-  else if (nm.includes("puri") && !nm.includes("bhaji") && !nm.includes("aamras")) { add("ING-PCS-PURI", pcsCount || 5); }
-  else if (nm.includes("kombdi vade")) { add("ING-PCS-VADE", pcsCount || 5); }
-  else if (nm.includes("paratha")) { add("ING-PCS-PARATHA", 1); }
-  else if (nm.includes("papad")) { add("ING-PCS-PAPAD", 1); }
-  else if (nm.includes("sabudana vada")) { add("ING-PCS-SABUVADA", pcsCount || 2); }
-  else if (nm.includes("mineral water")) { add("ING-PCS-WATER", 1); }
-  else if (nm.includes("cold drink")) { add("ING-PCS-COLDDRINK", 1); }
-  else if (nm.includes("gulabjamun")) { add("ING-PCS-GULAB", pcsCount || 2); }
-  else if (nm.includes("puranpoli")) { add("ING-PCS-PURANPOLI", pcsCount || 2); }
-  else if (nm.includes("modak")) { add("ING-PCS-MODAK", pcsCount || 2); }
-  else if (nm.includes("surmai")) { add("ING-SURMAI", pcsCount || 1); add("ING-PCS-CONTAINER", 1); }
-  else if (nm.includes("pomfret")) { add("ING-POMFRET", pcsCount || 1); add("ING-PCS-CONTAINER", 1); }
-  else if (nm.includes("bangda")) { add("ING-BANGDA", pcsCount || 1); add("ING-PCS-CONTAINER", 1); }
-  else if (nm.includes("bombil")) { add("ING-BOMBIL", pcsCount || 2); add("ING-PCS-CONTAINER", 1); }
-  else if (nm.includes("mandeli")) { add("ING-MANDELI", pcsCount || 10); add("ING-PCS-CONTAINER", 1); }
+  if (nm.includes("surmai")) { add("ING-SURMAI", pcsCount || 1); }
+  else if (nm.includes("pomfret")) { add("ING-POMFRET", pcsCount || 1); }
+  else if (nm.includes("bangda")) { add("ING-BANGDA", pcsCount || 1); }
+  else if (nm.includes("bombil")) { add("ING-BOMBIL", pcsCount || 2); }
+  else if (nm.includes("mandeli")) { add("ING-MANDELI", pcsCount || 10); }
   else if (nm.includes("prawn")) {
     const p = pcsCount || (nm.includes("garlic") || nm.includes("chilly") || nm.includes("manchurian") ? 10 : nm.includes("koliwada") || nm.includes("biryani") || nm.includes("bhat") ? 8 : 6);
     add("ING-PCS-PRAWNS", p);
-    add("ING-PCS-CONTAINER", 1);
   }
   else if (/\begg\b|\bomlette\b|\bhalf fry\b/i.test(nm)) {
-    const eggs = pcsCount || (nm.includes("single") ? 1 : nm.includes("ghotala") ? 3 : nm.includes("chilly") ? 2 : 2);
+    const eggs = pcsCount || (nm.includes("single") ? 1 : nm.includes("ghotala") ? 3 : 2);
     add("ING-EGGS", eggs);
-    if (!nm.includes("boiled egg") && !nm.includes("half fry") && !nm.includes("omlette")) add("ING-PCS-CONTAINER", 1);
   }
   else if (nm.includes("mutton")) {
     const mPcs = nm.includes("soup") ? 2 : nm.includes("full") ? 10 : (pcsCount || 6);
     add("ING-PCS-MUTTON", mPcs);
-    add("ING-PCS-CONTAINER", 1);
   }
   else if (nm.includes("chicken")) {
     const cPcs = nm.includes("soup") ? 2 : nm.includes("kheema") ? 0 : nm.includes("crispy") ? 15 : nm.includes("full") ? 10 : (nm.includes("chilly") || nm.includes("manchurian") || nm.includes("schezwan") || nm.includes("65") ? 10 : (pcsCount || 6));
     if (cPcs > 0) add("ING-PCS-CHICKEN", cPcs);
-    add("ING-PCS-CONTAINER", 1);
   }
-  else if (nm.includes("paneer")) {
+  else if (nm.includes("paneer") && !nm.includes("paratha")) {
     const pnPcs = pcsCount || (nm.includes("crispy") ? 12 : nm.includes("chilly") || nm.includes("schezwan") || nm.includes("65") ? 10 : 8);
     add("ING-PCS-PANEER", pnPcs);
-    add("ING-PCS-CONTAINER", 1);
-  }
-  else {
-    add("ING-PCS-CONTAINER", 1);
   }
 
   return [...map.entries()].map(([ingredientId, quantity]) => ({ ingredientId, quantity }));
@@ -314,9 +224,13 @@ function ensureInventorySeeded() {
   }
 
   const recCnt = sql.prepare("SELECT COUNT(*) AS cnt FROM dish_recipes").get()?.cnt || 0;
-  const seededV4 = sql.prepare("SELECT value FROM kv_store WHERE key = 'inventory_seeded_v4_countable'").get();
-  if ((!seededV4 || recCnt === 0) && Array.isArray(db.menu) && db.menu.length > 0) {
+  const seededV5 = sql.prepare("SELECT value FROM kv_store WHERE key = 'inventory_seeded_v5_core_pieces'").get();
+  if ((!seededV5 || recCnt === 0) && Array.isArray(db.menu) && db.menu.length > 0) {
     runInTransaction(() => {
+      sql.prepare("DELETE FROM dish_recipes").run();
+      const keepIds = new Set(DEFAULT_INGREDIENTS.map((i) => i.id));
+      const placeholders = [...keepIds].map(() => "?").join(",");
+      sql.prepare(`DELETE FROM ingredients WHERE id NOT IN (${placeholders})`).run(...keepIds);
       const insIng = sql.prepare(
         `INSERT OR IGNORE INTO ingredients (id, name, category, unit, current_stock, low_stock_threshold, cost_per_unit, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
@@ -324,7 +238,6 @@ function ensureInventorySeeded() {
       for (const ing of DEFAULT_INGREDIENTS) {
         insIng.run(ing.id, ing.name, ing.category, ing.unit, ing.currentStock, ing.lowStockThreshold, ing.costPerUnit, now);
       }
-      sql.prepare("DELETE FROM dish_recipes").run();
       const insRec = sql.prepare(
         `INSERT OR IGNORE INTO dish_recipes (dish_id, ingredient_id, quantity) VALUES (?, ?, ?)`
       );
@@ -335,7 +248,7 @@ function ensureInventorySeeded() {
           insRec.run(dish.id, r.ingredientId, r.quantity);
         }
       }
-      sql.prepare("INSERT OR REPLACE INTO kv_store (key, value, updated_at) VALUES ('inventory_seeded_v4_countable', '1', ?)").run(now);
+      sql.prepare("INSERT OR REPLACE INTO kv_store (key, value, updated_at) VALUES ('inventory_seeded_v5_core_pieces', '1', ?)").run(now);
     });
   }
 }
