@@ -230,8 +230,8 @@ async function getInstantTwoWheelerQuotes({ pickup = {}, customer = {} } = {}) {
 
 async function bookShiprocketQuickOrder({ orderId, customer, items, total, pickup }) {
   const token = await getShiprocketToken();
-  const cleanPhone = String(customer?.phone || "").replace(/\D/g, "").slice(-10) || "9833628782";
-  const pickupPhone = String(pickup?.phone || process.env.BORZO_PICKUP_PHONE || "9833628782").replace(/\D/g, "").slice(-10);
+  const cleanPhone = String(customer?.phone || "").replace(/\D/g, "").slice(-10) || "7834001234";
+  const pickupPhone = String(pickup?.phone || process.env.BORZO_PICKUP_PHONE || "7834001234").replace(/\D/g, "").slice(-10);
   const pickupNickname = await ensureShiprocketPickupLocation(pickup);
 
   // Shiprocket Hyperlocal / Quick order creation payload

@@ -208,6 +208,10 @@ function syncPaymentConfigToEnv() {
       if (val) process.env[envKey] = val;
     }
   }
+  if (!cfg.ownerPhone || /98336\s?28782/.test(String(cfg.ownerPhone))) {
+    cfg.ownerPhone = "+91 7834001234";
+    saveDb(db);
+  }
   if (!cfg.deliveryRadiusKm || Number(cfg.deliveryRadiusKm) > 10) {
     cfg.deliveryRadiusKm = 10;
     saveDb(db);
@@ -1665,7 +1669,7 @@ app.get("/api/invoices/:orderId", async (req, res) => {
         address: db.config.kitchenAddress || "Shop No 2, Chandivali Farm Rd, opp. Boomrang, Chandivali, Powai, Mumbai, Maharashtra 400072",
         fssai: "11522013000289",
         gstin: db.config.gstNumber || "27ABBFP6763D1Z6",
-        phone: db.config.ownerPhone || "+91 98336 28782"
+        phone: db.config.ownerPhone || "+91 7834001234"
       }
     }
   });

@@ -983,7 +983,7 @@
       <button class="btn btn-share" onclick="copyInvoiceLink()">
         <span>🔗</span> Copy Link
       </button>
-      <a id="btnWhatsAppDesk" href="https://wa.me/919833628782" target="_blank" class="btn btn-support">
+      <a id="btnWhatsAppDesk" href="https://wa.me/917834001234" target="_blank" class="btn btn-support">
         <span>💬</span> Kitchen Desk
       </a>
     </div>
@@ -1182,7 +1182,7 @@
       <div class="footer-legal">
         <strong>PARAMPARA FOODS</strong> (Gaav Curry • Chav Maharashtrachi)<br />
         Authentic Malvan, Kolhapur &amp; Gavran Kitchen • Chandivali, Powai, Mumbai - 400072<br />
-        Support: <strong id="footerSupportPhone">+91 9833628782</strong> &bull; Email: <strong>gaavcurry2013@gmail.com</strong>
+        Support: <strong id="footerSupportPhone">+91 7834001234</strong> &bull; Email: <strong>gaavcurry2013@gmail.com</strong>
       </div>
       <div class="footer-disclaimer">
         Computer-generated electronic tax invoice. Conforms to Section 31 of CGST/SGST Act. No physical signature required.
@@ -1232,7 +1232,7 @@
       }
 
       // Dynamic Owner Phone from DB Config
-      const rawOwnerPhone = order.restaurant?.phone || "+91 98336 28782";
+      const rawOwnerPhone = order.restaurant?.phone || "+91 7834001234";
       const cleanWaDigits = rawOwnerPhone.replace(/\D/g, "");
       const waPhone = cleanWaDigits.length === 10 ? `91${cleanWaDigits}` : cleanWaDigits;
       document.getElementById("btnWhatsAppDesk").href = `https://wa.me/${waPhone}?text=Hi%20Gaav%20Curry%2C%20I%20have%20a%20query%20about%20Order%20%23${order.orderId}`;

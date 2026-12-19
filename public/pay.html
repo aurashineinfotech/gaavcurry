@@ -211,42 +211,15 @@
       <!-- Option 1: Instant Auto-Verified Cashfree Checkout (shown automatically when configured) -->
       <div id="cashfreeWrap" class="hidden">
         <button type="button" id="btnCashfreePay" class="btn-cashfree" onclick="launchCashfreeCheckout()">
-          ⚡ Instant Pay via UPI / Card (Auto-Verified)
+          ⚡ Pay Securely via Cashfree (UPI / Card / NetBanking)
         </button>
-        <div class="divider-text">— OR Direct UPI App / QR (0% Fee) —</div>
-      </div>
-
-      <div id="directUpiSection">
-        <a id="upiDeepLinkBtn" href="#" class="btn-upi-app">
-          📱 Open GPay / PhonePe / Paytm
-        </a>
-
-        <div class="qr-box">
-          <div style="font-size:0.75rem; font-weight:700; color:#475569; margin-bottom:8px;">Scan Dynamic QR with Any UPI App</div>
-          <div class="qr-svg-wrap" id="upiQrContainer"></div>
-          <div class="upi-id-pill" onclick="copyUpiId()" title="Tap to copy UPI ID">
-            <span id="upiIdText">gaavcurry@upi</span>
-            <span style="color:#059669;">📋 Copy</span>
-          </div>
-        </div>
       </div>
 
       <div class="order-meta" id="orderSummaryMeta"></div>
 
-      <div id="confirmFormWrap">
-        <input type="text" id="utrRefInput" class="utr-input" maxlength="24" placeholder="Optional: Last 4 digits of UPI Ref / UTR" />
-        <label class="proof-label" id="proofLabelBox">
-          <input type="file" id="proofFileInput" accept="image/*" style="display:none;" onchange="onProofSelected(this)" />
-          <span id="proofLabelText">📷 Optional: Attach UPI Payment Screenshot</span>
-        </label>
-        <button type="button" id="btnMarkPaid" class="btn-confirm-paid" onclick="submitCustomerPaid()">
-          ✅ I Have Completed UPI Payment
-        </button>
-      </div>
-
       <div id="payStatusBanner" class="status-box hidden"></div>
       <div style="margin-top:16px; padding-top:12px; border-top:1px solid #e2e8f0; text-align:center; font-size:0.75rem; color:#64748b;">
-        <strong style="color:#0f172a;">PARAMPARA FOODS</strong> &bull; +91 9833628782 &bull; gaavcurry2013@gmail.com
+        <strong style="color:#0f172a;">PARAMPARA FOODS</strong> &bull; +91 7834001234 &bull; gaavcurry2013@gmail.com
       </div>
     </div>
   </div>
@@ -309,11 +282,6 @@
           mainEl.classList.remove("hidden");
           document.getElementById("payOrderBadge").textContent = `ORDER #${data.orderId}`;
           document.getElementById("payAmountText").textContent = `₹${data.total}`;
-          document.getElementById("upiDeepLinkBtn").href = data.upiUri;
-          document.getElementById("upiDeepLinkBtn").textContent = `📱 Pay ₹${data.total} on UPI App`;
-          document.getElementById("upiQrContainer").innerHTML = data.qrSvg || "";
-          document.getElementById("upiIdText").textContent = data.upiId;
-          currentUpiId = data.upiId;
           if (data.botWhatsappNumber) botWaNumber = String(data.botWhatsappNumber).replace(/\D/g, "");
 
           if (data.cashfree && data.cashfree.enabled) {
@@ -321,8 +289,6 @@
             cashfreeActiveMode = true;
             initCashfreeSdkOnce(cashfreeEnv);
             document.getElementById("cashfreeWrap").classList.remove("hidden");
-            document.getElementById("directUpiSection").classList.add("hidden");
-            document.getElementById("confirmFormWrap").classList.add("hidden");
           } else {
             cashfreeActiveMode = false;
           }
@@ -334,10 +300,12 @@
 
         renderPaymentState(data.paymentStatus);
 
-        // If returning from Cashfree redirect (?cf_order=...), verify immediately!
+        // If returning from Cashfree redirect (?cf_order=...), verify immediately; otherwise auto-open Cashfree Checkout!
         const returnedCfOrder = urlParams.get("cf_order");
         if (!isSilentPoll && returnedCfOrder && data.paymentStatus !== "PAID") {
           verifyCashfreeReturn(returnedCfOrder);
+        } else if (!isSilentPoll && cashfreeActiveMode && data.paymentStatus !== "PAID") {
+          setTimeout(() => launchCashfreeCheckout(), 150);
         }
       } catch (err) {
         if (!isSilentPoll) {
@@ -347,19 +315,15 @@
     }
 
     function renderPaymentState(paymentStatus) {
-      const formWrap = document.getElementById("confirmFormWrap");
-      const upiSec = document.getElementById("directUpiSection");
       const cfWrap = document.getElementById("cashfreeWrap");
       const banner = document.getElementById("payStatusBanner");
 
       if (paymentStatus === "PAID") {
-        formWrap.classList.add("hidden");
-        upiSec.classList.add("hidden");
         cfWrap.classList.add("hidden");
         banner.className = "status-box status-paid";
         banner.innerHTML =
-          `✅ <strong>Payment Confirmed!</strong><br/>` +
-          `Gaav Curry Kitchen has started preparing your fresh Gavran meal! 🍛<br/>` +
+          `✅ <strong>Your order is confirmed!</strong><br/>` +
+          `Kitchen has started preparing your fresh meal! 🍛<br/>` +
           (currentTrackUrl
             ? `<a href="${escapeHtml(currentTrackUrl)}" class="btn-track-live">📍 Open Live Order Tracker →</a>`
             : "");
@@ -370,21 +334,8 @@
         if (currentTrackUrl) {
           setTimeout(() => {
             window.location.href = currentTrackUrl;
-          }, 2200);
+          }, 1800);
         }
-      } else if (paymentStatus === "AWAITING_OWNER_VERIFY") {
-        formWrap.classList.add("hidden");
-        upiSec.classList.add("hidden");
-        cfWrap.classList.add("hidden");
-        banner.className = "status-box status-wait";
-        banner.innerHTML =
-          `⏳ <strong>Payment Notification Sent to Kitchen!</strong><br/>` +
-          `Verifying your transfer live (this page updates automatically)...<br/>` +
-          (currentTrackUrl
-            ? `<a href="${escapeHtml(currentTrackUrl)}" class="btn-track-live" style="background:#0f172a;">📍 View Live Order Status →</a><br/>`
-            : "") +
-          `<a href="https://wa.me/${botWaNumber}" style="display:inline-block;margin-top:8px;color:#065f46;font-weight:800;text-decoration:underline;">💬 Open WhatsApp Chat</a>`;
-        startAutoPolling();
       } else {
         startAutoPolling();
       }
@@ -464,47 +415,13 @@
       } catch (_) {}
     }
 
-    async function submitCustomerPaid() {
-      const btn = document.getElementById("btnMarkPaid");
-      const utr = document.getElementById("utrRefInput")?.value.trim() || "";
-      const fileInput = document.getElementById("proofFileInput");
-      const proofFile = fileInput && fileInput.files && fileInput.files[0];
-
-      btn.disabled = true;
-      btn.textContent = proofFile ? "⏳ Uploading Screenshot & Notifying Kitchen..." : "⏳ Notifying Kitchen...";
-
-      try {
-        let res;
-        if (proofFile) {
-          const fd = new FormData();
-          fd.append("proof", proofFile);
-          if (utr) fd.append("utr", utr);
-          res = await fetch(`/api/pay/${encodeURIComponent(orderId)}/upload-proof${querySuffix}`, {
-            method: "POST",
-            body: fd
-          });
-        } else {
-          res = await fetch(`/api/pay/${encodeURIComponent(orderId)}/confirm-paid${querySuffix}`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ utr })
-          });
-        }
-        const data = await res.json();
-        if (res.ok && data.ok) {
-          if (data.trackUrl) currentTrackUrl = data.trackUrl;
-          renderPaymentState(data.paymentStatus || "AWAITING_OWNER_VERIFY");
-        } else {
-          alert("⚠️ " + (data.error || "Could not submit payment confirmation."));
-          btn.disabled = false;
-          btn.textContent = "✅ I Have Completed UPI Payment";
-        }
-      } catch (err) {
-        alert("Network error: " + err.message);
+    window.addEventListener("pageshow", () => {
+      const btn = document.getElementById("btnCashfreePay");
+      if (btn) {
         btn.disabled = false;
-        btn.textContent = "✅ I Have Completed UPI Payment";
+        btn.textContent = "⚡ Pay Securely via Cashfree (UPI / Card / NetBanking)";
       }
-    }
+    });
 
     loadPayDetails(false);
   </script>

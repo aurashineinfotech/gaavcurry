@@ -242,13 +242,39 @@
         const stageIdx = computeStageIndex(o);
         const isTerminal = ["Delivered", "Cancelled", "Rejected"].includes(o.status);
 
-        const steps = [
-          { title: "Order Placed", desc: `${o.items.length} item(s) • Slot: ${o.deliverySlot}` },
-          { title: "Payment Verification", desc: o.paymentStatus === "PAID" ? "Verified ✅" : (o.paymentStatus === "AWAITING_OWNER_VERIFY" ? "Kitchen is checking your UPI transfer" : "Complete UPI payment below") },
-          { title: o.status === "Scheduled" ? "Scheduled Pre-Order" : "Cooking Fresh in Kitchen", desc: o.status === "Scheduled" ? `Chef starts cooking 1 hr before ${o.deliverySlot}` : "Hot Gavran spices & fresh bhakari on tawa" },
-          { title: "Packed & Out for Delivery", desc: o.partner?.assigned ? `${o.partner.name} (${o.partner.bike})` : "Borzo Express 2-Wheeler dispatches once packed" },
-          { title: "Delivered at Doorstep", desc: o.otp ? `Share Borzo OTP ${o.otp} with delivery partner` : "Delivered safely by Borzo Express partner" }
-        ];
+        const isDineInTrack = /dine-in/i.test(o.deliverySlot || "") || /dine-in/i.test(o.areaName || "");
+        const isTakeawayTrack = /takeaway/i.test(o.deliverySlot || "") || /takeaway/i.test(o.areaName || "");
+        const payStepDesc =
+          o.paymentStatus === "PAID"
+            ? "Verified ✅"
+            : o.paymentStatus === "PAY_AT_COUNTER"
+              ? "Pay via Counter 💵"
+              : o.paymentStatus === "AWAITING_OWNER_VERIFY"
+                ? "Verifying payment"
+                : "Complete online payment";
+        const steps = isDineInTrack
+          ? [
+              { title: "Order Placed", desc: `${o.items.length} item(s) • ${o.deliverySlot}` },
+              { title: "Payment", desc: payStepDesc },
+              { title: "Cooking Fresh in Kitchen", desc: "Hot Gavran spices & fresh bhakari on tawa" },
+              { title: "Ready to Serve", desc: "Being brought hot to your table" },
+              { title: "Served at Table", desc: "Enjoy your fresh meal! 🍛" }
+            ]
+          : isTakeawayTrack
+            ? [
+                { title: "Order Placed", desc: `${o.items.length} item(s) • Takeaway` },
+                { title: "Payment", desc: payStepDesc },
+                { title: "Cooking Fresh in Kitchen", desc: "Hot Gavran spices & fresh bhakari on tawa" },
+                { title: "Packed & Ready at Counter", desc: "Ready for self-pickup at Chandivali Kitchen" },
+                { title: "Picked Up", desc: "Thank you for visiting! 🛍️" }
+              ]
+            : [
+                { title: "Order Placed", desc: `${o.items.length} item(s) • Slot: ${o.deliverySlot}` },
+                { title: "Payment Verification", desc: payStepDesc },
+                { title: o.status === "Scheduled" ? "Scheduled Pre-Order" : "Cooking Fresh in Kitchen", desc: o.status === "Scheduled" ? `Chef starts cooking 1 hr before ${o.deliverySlot}` : "Hot Gavran spices & fresh bhakari on tawa" },
+                { title: "Packed & Out for Delivery", desc: o.partner?.assigned ? `${o.partner.name} (${o.partner.bike})` : "Express 2-Wheeler dispatches once packed" },
+                { title: "Delivered at Doorstep", desc: o.otp ? `Share Delivery OTP ${o.otp} with delivery partner` : "Delivered safely at your doorstep" }
+              ];
 
         const stepsHtml = steps.map((st, idx) => {
           const cls = idx < stageIdx || o.status === "Delivered" ? "done" : idx === stageIdx ? "active" : "";
@@ -322,11 +348,11 @@
               ${!isTerminal ? `<span class="live-dot"><span class="pulse"></span> LIVE UPDATES</span>` : `<span class="ord-pill">${esc(o.status)}</span>`}
             </div>
             <div class="hero-status">${esc(getHeroHeadline(o))}</div>
-            <div class="hero-sub">Delivering to ${esc(o.customerName)} • ${esc(o.areaName)}</div>
+            <div class="hero-sub">${isDineInTrack || isTakeawayTrack ? `${esc(o.customerName)} • ${esc(o.areaName)}` : `Delivering to ${esc(o.customerName)} • ${esc(o.areaName)}`}</div>
             ${o.otp ? `
               <div class="otp-banner">
                 <div>
-                  <div style="font-size:0.7rem; font-weight:800; text-transform:uppercase; color:#a7f3d0;">Borzo Delivery OTP</div>
+                  <div style="font-size:0.7rem; font-weight:800; text-transform:uppercase; color:#a7f3d0;">Delivery OTP</div>
                   <div style="font-size:0.75rem; color:#ecfdf5;">Share with rider on arrival</div>
                 </div>
                 <div class="otp-code">${esc(o.otp)}</div>
@@ -362,7 +388,7 @@
             </div>
           </div>
           <div style="text-align:center; padding:12px 8px; font-size:0.75rem; color:#64748b;">
-            <strong style="color:#0f172a;">PARAMPARA FOODS</strong> &bull; +91 9833628782 &bull; gaavcurry2013@gmail.com
+            <strong style="color:#0f172a;">PARAMPARA FOODS</strong> &bull; +91 7834001234 &bull; gaavcurry2013@gmail.com
           </div>
         `;
       } catch (err) {
