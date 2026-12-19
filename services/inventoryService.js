@@ -155,66 +155,65 @@ function autoBuildRecipeForDish(dish) {
     else if (nm.includes("extra chicken rassa")) { add("ING-CHICKEN", 60); add("ING-PCS-CONTAINER", 1); }
     else if (nm.includes("extra mutton sukha")) { add("ING-MUTTON", 160); add("ING-PCS-CONTAINER", 1); }
     else if (nm.includes("extra mutton rassa")) { add("ING-MUTTON", 60); add("ING-PCS-CONTAINER", 1); }
-    else if (nm.includes("extra kombdi vade")) { add("ING-PCS-VADE", 5); add("ING-VADE-MIX", 150); }
+    else if (nm.includes("extra kombdi vade")) { add("ING-PCS-VADE", 5); }
     else {
       add("ING-PCS-THALIBOX", 1);
-      add("ING-RICE", 150);
       if (nm.includes("pithale bhakari")) {
-        add("ING-BESAN", 100); add("ING-PCS-BHAKARI", 2); add("ING-JAWAR", 160);
+        add("ING-BESAN", 100); add("ING-PCS-BHAKARI", 2);
       } else if (nm.includes("puri bhaji")) {
-        add("ING-PCS-PURI", 4); add("ING-WHEAT", 80); add("ING-VANGI-VEG", 140); add("ING-MATKI-DAL", 80); add("ING-PCS-PAPAD", 1);
+        add("ING-PCS-PURI", 4); add("ING-VANGI-VEG", 140); add("ING-RICE", 150);
       } else if (nm.includes("festive")) {
-        add("ING-PCS-PURANPOLI", 2); add("ING-VANGI-VEG", 140); add("ING-MATKI-DAL", 100); add("ING-PCS-PAPAD", 1);
+        add("ING-PCS-PURANPOLI", 2); add("ING-VANGI-VEG", 140); add("ING-RICE", 120);
       } else if (nm.includes("aamras puri")) {
-        add("ING-PCS-PURI", 4); add("ING-WHEAT", 80); add("ING-AAMRAS", 150); add("ING-VANGI-VEG", 140); add("ING-MATKI-DAL", 80); add("ING-PCS-PAPAD", 1);
+        add("ING-PCS-PURI", 4); add("ING-AAMRAS", 150); add("ING-VANGI-VEG", 140);
       } else if (nm.includes("kombdi vade")) {
-        add("ING-CHICKEN", 240); add("ING-PCS-VADE", 4); add("ING-VADE-MIX", 120); add("ING-KOKAM-MILK", 100);
+        add("ING-CHICKEN", 240); add("ING-PCS-VADE", 4); add("ING-RICE", 150);
       } else if (nm.includes("special chicken")) {
-        add("ING-CHICKEN", 300); add("ING-EGGS", 1); add("ING-PCS-CHAPATI", 2); add("ING-PCS-BHAKARI", 1); add("ING-KOKAM-MILK", 100);
+        add("ING-CHICKEN", 300); add("ING-EGGS", 1); add("ING-RICE", 150);
       } else if (nm.includes("chicken bhakri")) {
-        add("ING-CHICKEN", 220); add("ING-PCS-BHAKARI", 2); add("ING-JAWAR", 160);
+        add("ING-CHICKEN", 220); add("ING-PCS-BHAKARI", 2);
       } else if (nm.includes("chicken thali")) {
-        add("ING-CHICKEN", 240); add("ING-PCS-CHAPATI", 2); add("ING-PCS-BHAKARI", 1); add("ING-KOKAM-MILK", 100);
+        add("ING-CHICKEN", 240); add("ING-RICE", 150); add("ING-PCS-CHAPATI", 2);
       } else if (nm.includes("mutton bhakri")) {
-        add("ING-MUTTON", 220); add("ING-PCS-BHAKARI", 2); add("ING-JAWAR", 160);
+        add("ING-MUTTON", 220); add("ING-PCS-BHAKARI", 2);
       } else if (nm.includes("special mutton") || nm.includes("gaavcurry's mutton")) {
-        add("ING-MUTTON", 300); add("ING-EGGS", 1); add("ING-PCS-CHAPATI", 2); add("ING-PCS-BHAKARI", 1);
+        add("ING-MUTTON", 300); add("ING-EGGS", 1); add("ING-RICE", 150);
       } else if (nm.includes("mutton thali")) {
-        add("ING-MUTTON", 240); add("ING-PCS-CHAPATI", 2); add("ING-PCS-BHAKARI", 1);
+        add("ING-MUTTON", 240); add("ING-RICE", 150); add("ING-PCS-CHAPATI", 2);
       } else if (nm.includes("special egg")) {
-        add("ING-EGGS", 3); add("ING-PCS-CHAPATI", 2); add("ING-PCS-BHAKARI", 1);
+        add("ING-EGGS", 3); add("ING-RICE", 150);
       } else if (nm.includes("egg thali")) {
-        add("ING-EGGS", 2); add("ING-PCS-CHAPATI", 2); add("ING-PCS-BHAKARI", 1);
+        add("ING-EGGS", 2); add("ING-RICE", 150);
       } else if (nm.includes("surmai")) {
-        add("ING-SURMAI", 1); add("ING-SUKAT", 30); add("ING-KOKAM-MILK", 100); add("ING-PCS-CHAPATI", 2); add("ING-PCS-BHAKARI", 1);
+        add("ING-SURMAI", 1); add("ING-RICE", 150); add("ING-KOKAM-MILK", 100);
       } else if (nm.includes("pomfret")) {
-        add("ING-POMFRET", 1); add("ING-SUKAT", 30); add("ING-KOKAM-MILK", 100); add("ING-PCS-CHAPATI", 2); add("ING-PCS-BHAKARI", 1);
+        add("ING-POMFRET", 1); add("ING-RICE", 150); add("ING-KOKAM-MILK", 100);
       } else if (nm.includes("bangda")) {
-        add("ING-BANGDA", 1); add("ING-SUKAT", 30); add("ING-KOKAM-MILK", 100); add("ING-PCS-CHAPATI", 2); add("ING-PCS-BHAKARI", 1);
+        add("ING-BANGDA", 1); add("ING-RICE", 150); add("ING-KOKAM-MILK", 100);
       } else if (nm.includes("bombil")) {
-        add("ING-BOMBIL", 3); add("ING-SUKAT", 30); add("ING-KOKAM-MILK", 100); add("ING-PCS-CHAPATI", 2); add("ING-PCS-BHAKARI", 1);
+        add("ING-BOMBIL", 3); add("ING-RICE", 150); add("ING-KOKAM-MILK", 100);
       } else if (nm.includes("prawns")) {
-        add("ING-PRAWNS", 160); add("ING-SUKAT", 30); add("ING-KOKAM-MILK", 100); add("ING-PCS-CHAPATI", 2); add("ING-PCS-BHAKARI", 1);
+        add("ING-PRAWNS", 160); add("ING-RICE", 150); add("ING-KOKAM-MILK", 100);
       } else if (nm.includes("jawla") || nm.includes("sukat")) {
-        add("ING-SUKAT", 80); add("ING-KOKAM-MILK", 100); add("ING-PCS-BHAKARI", 1); add("ING-JAWAR", 80);
+        add("ING-SUKAT", 80); add("ING-PCS-BHAKARI", 1); add("ING-RICE", 150);
       } else {
-        add("ING-VANGI-VEG", 150); add("ING-MATKI-DAL", 80); add("ING-PCS-CHAPATI", 2); add("ING-PCS-BHAKARI", 1); add("ING-PCS-PAPAD", 1); add("ING-CURD", 150);
+        add("ING-VANGI-VEG", 150); add("ING-MATKI-DAL", 80); add("ING-RICE", 150); add("ING-PCS-CHAPATI", 2);
       }
     }
     return [...map.entries()].map(([ingredientId, quantity]) => ({ ingredientId, quantity }));
   }
 
-  if (nm.includes("bhakari")) { add("ING-PCS-BHAKARI", 1); add("ING-JAWAR", 80); }
-  else if (nm.includes("chapati")) { add("ING-PCS-CHAPATI", 1); add("ING-WHEAT", 50); }
-  else if (nm.includes("puri") && !nm.includes("bhaji") && !nm.includes("aamras")) { add("ING-PCS-PURI", pcsCount || 5); add("ING-WHEAT", 100); }
-  else if (nm.includes("kombdi vade")) { add("ING-PCS-VADE", pcsCount || 5); add("ING-VADE-MIX", 150); }
+  if (nm.includes("bhakari")) { add("ING-PCS-BHAKARI", 1); }
+  else if (nm.includes("chapati")) { add("ING-PCS-CHAPATI", 1); }
+  else if (nm.includes("puri") && !nm.includes("bhaji") && !nm.includes("aamras")) { add("ING-PCS-PURI", pcsCount || 5); }
+  else if (nm.includes("kombdi vade")) { add("ING-PCS-VADE", pcsCount || 5); }
   else if (nm.includes("paratha")) {
-    add("ING-PCS-PARATHA", 1); add("ING-WHEAT", 90);
+    add("ING-PCS-PARATHA", 1);
     if (nm.includes("paneer")) add("ING-PANEER", 80);
   }
   else if (nm.includes("papad")) { add("ING-PCS-PAPAD", 1); }
   else if (nm.includes("thecha")) { add("ING-VANGI-VEG", 40); }
-  else if (nm.includes("sabudana vada")) { add("ING-PCS-SABUVADA", pcsCount || 2); add("ING-SABUDANA", 140); }
+  else if (nm.includes("sabudana vada")) { add("ING-PCS-SABUVADA", pcsCount || 2); }
   else if (nm.includes("sabudana") || nm.includes("upvas")) { add("ING-SABUDANA", 160); add("ING-PCS-CONTAINER", 1); }
   else if (nm.includes("mineral water")) { add("ING-PCS-WATER", 1); }
   else if (nm.includes("cold drink")) { add("ING-PCS-COLDDRINK", 1); }
@@ -222,7 +221,7 @@ function autoBuildRecipeForDish(dish) {
   else if (nm.includes("buttermilk") || nm.includes("lassi")) { add("ING-CURD", 220); }
   else if (nm.includes("gulabjamun")) { add("ING-PCS-GULAB", pcsCount || 2); }
   else if (nm.includes("puranpoli")) { add("ING-PCS-PURANPOLI", pcsCount || 2); }
-  else if (nm.includes("modak")) { add("ING-PCS-MODAK", pcsCount || 2); add("ING-RICE-FLOUR", 90); }
+  else if (nm.includes("modak")) { add("ING-PCS-MODAK", pcsCount || 2); }
   else if (nm.includes("aamras")) { add("ING-AAMRAS", 180); }
   else if (nm.includes("shrikhand")) { add("ING-CURD", 150); }
   else if (nm.includes("kheer") || nm.includes("sheera")) { add("ING-WHEAT", 80); }
@@ -335,8 +334,8 @@ function ensureInventorySeeded() {
   }
 
   const recCnt = sql.prepare("SELECT COUNT(*) AS cnt FROM dish_recipes").get()?.cnt || 0;
-  const seededV2 = sql.prepare("SELECT value FROM kv_store WHERE key = 'inventory_seeded_v2_264'").get();
-  if ((!seededV2 || recCnt === 0) && Array.isArray(db.menu) && db.menu.length > 0) {
+  const seededV3 = sql.prepare("SELECT value FROM kv_store WHERE key = 'inventory_seeded_v3_clean'").get();
+  if ((!seededV3 || recCnt === 0) && Array.isArray(db.menu) && db.menu.length > 0) {
     runInTransaction(() => {
       const insIng = sql.prepare(
         `INSERT OR IGNORE INTO ingredients (id, name, category, unit, current_stock, low_stock_threshold, cost_per_unit, updated_at)
@@ -345,19 +344,18 @@ function ensureInventorySeeded() {
       for (const ing of DEFAULT_INGREDIENTS) {
         insIng.run(ing.id, ing.name, ing.category, ing.unit, ing.currentStock, ing.lowStockThreshold, ing.costPerUnit, now);
       }
-      const hasRecStmt = sql.prepare("SELECT 1 FROM dish_recipes WHERE dish_id = ? LIMIT 1");
+      sql.prepare("DELETE FROM dish_recipes").run();
       const insRec = sql.prepare(
         `INSERT OR IGNORE INTO dish_recipes (dish_id, ingredient_id, quantity) VALUES (?, ?, ?)`
       );
       for (const dish of db.menu || []) {
         if (!dish?.id) continue;
-        if (hasRecStmt.get(dish.id)) continue;
         const autoRec = autoBuildRecipeForDish(dish);
         for (const r of autoRec) {
           insRec.run(dish.id, r.ingredientId, r.quantity);
         }
       }
-      sql.prepare("INSERT OR REPLACE INTO kv_store (key, value, updated_at) VALUES ('inventory_seeded_v2_264', '1', ?)").run(now);
+      sql.prepare("INSERT OR REPLACE INTO kv_store (key, value, updated_at) VALUES ('inventory_seeded_v3_clean', '1', ?)").run(now);
     });
   }
 }
