@@ -245,20 +245,24 @@ function ensureInventorySeeded() {
   sql.prepare("INSERT OR REPLACE INTO kv_store (key, value, updated_at) VALUES ('inventory_seeded_v1', '1', ?)").run(now);
   }
 
-  const keepIds = new Set(DEFAULT_INGREDIENTS.map((i) => i.id));
-  const placeholders = [...keepIds].map(() => "?").join(",");
-  const nonCountableCnt = sql.prepare(`SELECT COUNT(*) AS cnt FROM ingredients WHERE id NOT IN (${placeholders})`).get(...keepIds)?.cnt || 0;
-  if (nonCountableCnt > 0) {
-    runInTransaction(() => {
-      sql.prepare(`DELETE FROM ingredients WHERE id NOT IN (${placeholders})`).run(...keepIds);
-      const insIng = sql.prepare(
-        `INSERT OR IGNORE INTO ingredients (id, name, category, unit, current_stock, low_stock_threshold, cost_per_unit, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-      );
-      for (const ing of DEFAULT_INGREDIENTS) {
-        insIng.run(ing.id, ing.name, ing.category, ing.unit, ing.currentStock, ing.lowStockThreshold, ing.costPerUnit, now);
-      }
-    });
+  const prunedV6 = sql.prepare("SELECT value FROM kv_store WHERE key = 'inventory_pruned_v6_noncountable'").get();
+  if (!prunedV6) {
+    const keepIds = new Set(DEFAULT_INGREDIENTS.map((i) => i.id));
+    const placeholders = [...keepIds].map(() => "?").join(",");
+    const nonCountableCnt = sql.prepare(`SELECT COUNT(*) AS cnt FROM ingredients WHERE id NOT IN (${placeholders})`).get(...keepIds)?.cnt || 0;
+    if (nonCountableCnt > 0) {
+      runInTransaction(() => {
+        sql.prepare(`DELETE FROM ingredients WHERE id NOT IN (${placeholders})`).run(...keepIds);
+        const insIng = sql.prepare(
+          `INSERT OR IGNORE INTO ingredients (id, name, category, unit, current_stock, low_stock_threshold, cost_per_unit, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+        );
+        for (const ing of DEFAULT_INGREDIENTS) {
+          insIng.run(ing.id, ing.name, ing.category, ing.unit, ing.currentStock, ing.lowStockThreshold, ing.costPerUnit, now);
+        }
+      });
+    }
+    sql.prepare("INSERT OR REPLACE INTO kv_store (key, value, updated_at) VALUES ('inventory_pruned_v6_noncountable', '1', ?)").run(now);
   }
 
   // Clean up any accidental Kolhapuri -> Puri recipe match from earlier seed
