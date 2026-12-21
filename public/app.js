@@ -6455,6 +6455,8 @@ window.openRapidPosModal = async function (prefillTableLabel = "") {
     }
     const tblEl = document.getElementById("posTableNo");
     if (tblEl) tblEl.value = prefillTableLabel;
+  } else {
+    onPosOrderTypeChange();
   }
   if (!state.customers || state.customers.length === 0) {
     try {
@@ -6484,7 +6486,7 @@ window.onPosOrderTypeChange = function () {
   const addr = document.getElementById("posCustAddress");
   if (tbl) tbl.style.display = type === "DINE_IN" ? "block" : "none";
   if (addr) addr.style.display = type === "DELIVERY" ? "block" : "none";
-  const paySel = document.getElementById("posPaymentMethod");
+  const paySel = document.getElementById("posPayMethod");
   if (paySel) {
     const isDel = type === "DELIVERY";
     Array.from(paySel.options).forEach((opt) => {

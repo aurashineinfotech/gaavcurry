@@ -2683,12 +2683,35 @@ app.post("/api/orders", async (req, res) => {
   const isTakeawayPos = String(orderType || "").toUpperCase() === "TAKEAWAY";
   const isCounterPos = isDineInPos || isTakeawayPos;
 
-  const custLocationInput =
-    isCounterPos
-      ? { eligible: true, distanceKm: 0, deliveryCharge: 0 }
-      : (customer.lat && customer.lng)
-        ? { latitude: Number(customer.lat), longitude: Number(customer.lng), address: customer.address }
-        : (customer.mapLocation || customer.address || customer.areaId || areaId);
+  let custLocationInput;
+  if (isCounterPos) {
+    custLocationInput = { eligible: true, distanceKm: 0, deliveryCharge: 0 };
+  } else {
+    const cleanAddr = String(customer.address || "").trim();
+    if (cleanAddr.length < 10 || /^(dine-?in|takeaway|na|n\/a|none|test|mumbai|india)$/i.test(cleanAddr)) {
+      return res.status(400).json({
+        ok: false,
+        error: "❌ Please enter a complete delivery address (at least 10 characters) for Home Delivery."
+      });
+    }
+    const rawLocIn =
+      customer.lat && customer.lng
+        ? { latitude: Number(customer.lat), longitude: Number(customer.lng), address: cleanAddr }
+        : (customer.mapLocation || cleanAddr || customer.areaId || areaId);
+    const prelimPos = calculateCartPricing({ items, thaliSharing });
+    const resolvedPos = await resolveMumbaiLocationAsync(rawLocIn, prelimPos.subtotal || 0, {
+      maxDeliveryRadiusKm: Math.min(10, Number(db.config?.deliveryRadiusKm) || MAX_DELIVERY_RADIUS_KM),
+      freeDeliveryEnabled: db.config?.freeDeliveryEnabled !== false,
+      freeDeliveryThreshold: db.config?.freeDeliveryThreshold ?? 499,
+      freeDeliveryMaxKm: db.config?.freeDeliveryMaxKm ?? 6
+    });
+    custLocationInput = await applyLiveDeliveryQuoteToLocation(resolvedPos, {
+      address: cleanAddr,
+      lat: customer.lat,
+      lng: customer.lng,
+      subtotal: prelimPos.subtotal || 0
+    });
+  }
 
   const pricing = calculateCartPricing({
     items,

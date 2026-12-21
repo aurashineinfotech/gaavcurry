@@ -52,7 +52,8 @@ function buildMoneyReport({ db, ds, toIstDateKey }) {
   const allOrders = ds.filteredOrders || [];
 
   const isCancelled = (o) => ["Cancelled", "Rejected"].includes(o?.status);
-  const validOrders = allOrders.filter((o) => !isCancelled(o));
+  const isUnpaidDraft = (o) => ["Payment Pending", "Payment Verification Pending"].includes(o?.status);
+  const validOrders = allOrders.filter((o) => !isCancelled(o) && !isUnpaidDraft(o));
   const cancelledOrders = allOrders.filter((o) => isCancelled(o));
 
   let grossSales = 0;

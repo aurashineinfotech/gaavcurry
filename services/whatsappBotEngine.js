@@ -24,6 +24,41 @@ const {
 
 const { deductInventoryForOrder } = require("./inventoryService");
 const { isCashfreeConfigured } = require("./cashfreeService");
+const { getLiveShiprocketDeliveryQuote } = require("./shiprocketService");
+
+async function applyBotLiveDeliveryQuote(loc, address, subtotal = 0) {
+  if (!loc || !loc.eligible || !loc.latitude || !loc.longitude) return loc;
+  try {
+    const dCfg = db?.config?.deliveryApi || {};
+    const q = await getLiveShiprocketDeliveryQuote({
+      pickup: {
+        address: dCfg.pickupAddress || process.env.BORZO_PICKUP_ADDRESS,
+        lat: dCfg.pickupLat || process.env.BORZO_PICKUP_LAT,
+        lng: dCfg.pickupLng || process.env.BORZO_PICKUP_LNG
+      },
+      customer: {
+        address: address || loc.locality || "",
+        latitude: loc.latitude,
+        longitude: loc.longitude
+      }
+    });
+    if (q.ok && Number.isFinite(q.deliveryCharge) && q.deliveryCharge > 0) {
+      const freeEnabled = db.config?.freeDeliveryEnabled !== false;
+      const freeThresh = Number(db.config?.freeDeliveryThreshold ?? 499);
+      const freeMaxKm = Number(db.config?.freeDeliveryMaxKm ?? 6);
+      const qualifiesFree = freeEnabled && Number(subtotal) >= freeThresh && Number(loc.distanceKm || 0) <= freeMaxKm;
+      return {
+        ...loc,
+        standardCharge: q.deliveryCharge,
+        deliveryCharge: qualifiesFree ? 0 : q.deliveryCharge,
+        isFreeDelivery: qualifiesFree,
+        isLiveQuote: true,
+        liveCourierName: q.courierName
+      };
+    }
+  } catch (_) {}
+  return loc;
+}
 
 const {
   resolveMumbaiLocation,
@@ -2250,13 +2285,14 @@ async function _handleIncomingWhatsAppMessageCore({
       return s + (Number(m?.price) || 0) * (Number(c.qty) || 1);
     }, 0);
 
-    const loc = await resolveMumbaiLocationAsync(locationInput, baseSubtotal, {
+    let loc = await resolveMumbaiLocationAsync(locationInput, baseSubtotal, {
       requireVerifiedLocation: true,
       maxDeliveryRadiusKm: Number(db.config?.deliveryRadiusKm) || MAX_DELIVERY_RADIUS_KM,
       freeDeliveryEnabled: db.config?.freeDeliveryEnabled !== false,
       freeDeliveryThreshold: db.config?.freeDeliveryThreshold ?? 499,
       freeDeliveryMaxKm: db.config?.freeDeliveryMaxKm ?? 6
     });
+    loc = await applyBotLiveDeliveryQuote(loc, typeof locationInput === "string" ? locationInput : locationInput.address, baseSubtotal);
 
     const mapUrl = getCustomerMapUrl(session.phone);
 
@@ -2586,7 +2622,7 @@ async function confirmWhatsAppCustomerMapLocation({
     return s + (Number(m?.price) || 0) * (Number(c.qty) || 1);
   }, 0);
 
-  const loc = resolveMumbaiLocation(
+  let loc = resolveMumbaiLocation(
     { latitude: Number(lat), longitude: Number(lng), address: flatAddress },
     baseSubtotal,
     {
@@ -2596,6 +2632,7 @@ async function confirmWhatsAppCustomerMapLocation({
       freeDeliveryMaxKm: db.config?.freeDeliveryMaxKm ?? 6
     }
   );
+  loc = await applyBotLiveDeliveryQuote(loc, flatAddress, baseSubtotal);
 
   if (!loc.eligible) {
     return {
