@@ -271,7 +271,7 @@ function classifyDishCuisineAndSubCat(item) {
     return { cuisine: "Punjabi", subCategory: "Veg Starters" };
   }
   if (
-    /mix veg|green peas masala|mushroom masala|mushroom kadai|mushroom handi|alu matar|aloo matar|veg kolhapuri|veg kadai|kaju kadai|kaju masala|paneer lasooni|paneer hyd|paneer kaju|paneer tawa|paneer butter|matar paneer|paneer masala|paneer bhurji|paneer do pyaja|paneer koliwada masala|paneer mushroom masala|paneer chingari|kadai paneer/i.test(nm)
+    /mix veg|green peas masala|mushroom masala|mushroom kadai|mushroom handi|alu matar|aloo matar|veg kolhapuri|veg kadai|kaju kadai|kaju masala|paneer lasooni|paneer hyd|paneer kaju|paneer tawa|paneer butter|matar paneer|paneer masala|paneer bhurji|paneer do pyaza|paneer do pyaja|paneer koliwada masala|paneer mushroom masala|paneer chingari|kadai paneer/i.test(nm)
   ) {
     return { cuisine: "Punjabi", subCategory: "Punjabi Bhaji" };
   }
