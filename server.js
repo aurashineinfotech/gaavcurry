@@ -1205,6 +1205,25 @@ app.post("/api/public/web-order", async (req, res) => {
     });
   }
 
+  if (isDineIn && operatingStatus.isDineInPaused) {
+    return res.status(400).json({
+      ok: false,
+      error: operatingStatus.bannerMessage || "⏸️ Dine-In ordering is temporarily paused."
+    });
+  }
+  if (!isPickupOrDineIn && operatingStatus.isDeliveryPaused && operatingStatus.isSchedulePaused) {
+    return res.status(400).json({
+      ok: false,
+      error: operatingStatus.bannerMessage || "⏸️ Delivery & Scheduled Pre-Orders are temporarily paused."
+    });
+  }
+  if (!isPickupOrDineIn && !isLiveSlotLabel(deliverySlot) && operatingStatus.isSchedulePaused) {
+    return res.status(400).json({
+      ok: false,
+      error: "⏸️ Scheduled Pre-Orders are temporarily paused right now."
+    });
+  }
+
   const cleanPhone = normalizePhone(cleanPhoneDigits);
   let resolvedLoc;
   if (isPickupOrDineIn) {
@@ -3528,7 +3547,7 @@ app.get("/api/reports/items/export", requireAdmin, async (req, res) => {
 
 // ================= OWNER DASHBOARD: STORE CONTROLS (PAUSE / RESUME / TOGGLE) =================
 app.post("/api/store/pause", (req, res) => {
-  const { minutes, autoResumeIso, exactTime, exactDate, reason = "Kitchen Rush" } = req.body;
+  const { minutes, autoResumeIso, exactTime, exactDate, reason = "Kitchen Rush", pauseChannels } = req.body;
   let targetMs = Date.now();
 
   if (autoResumeIso) {
@@ -3547,9 +3566,19 @@ app.post("/api/store/pause", (req, res) => {
     targetMs = Date.now() + (Number(minutes) || 30) * 60 * 1000;
   }
 
+  const ch = {
+    delivery: pauseChannels?.delivery !== false,
+    schedule: pauseChannels?.schedule === true,
+    dineIn: pauseChannels?.dineIn === true
+  };
+  if (!ch.delivery && !ch.schedule && !ch.dineIn) {
+    return res.status(400).json({ ok: false, error: "Select at least one mode to pause (Delivery, Schedule, or Dine-In)." });
+  }
+
   const pausedUntil = new Date(targetMs).toISOString();
   db.config.pausedUntil = pausedUntil;
   db.config.pauseReason = reason;
+  db.config.pausedChannels = ch;
   db.config.shopOpen = true;
   saveDb(db);
 
@@ -3560,18 +3589,20 @@ app.post("/api/store/pause", (req, res) => {
     minute: "2-digit"
   });
 
+  const pausedLabel = [ch.delivery ? "Delivery" : null, ch.schedule ? "Schedule" : null, ch.dineIn ? "Dine-In" : null].filter(Boolean).join(" + ");
   addOwnerNotification({
     type: "STORE_PAUSED",
-    title: `⏸️ Kitchen Paused • Auto-Opens at ${timeFormatted}`,
-    message: `Reason: ${reason}. Auto-reopens at ${timeFormatted} (${opStatus.minsLeft || 0}m left). Pre-orders active.`
+    title: `⏸️ Paused (${pausedLabel}) • Auto-Opens at ${timeFormatted}`,
+    message: `Reason: ${reason}. Auto-reopens at ${timeFormatted} (${opStatus.minsLeft || 0}m left). ${!ch.dineIn ? "Dine-In stays OPEN." : ""}`
   });
 
-  res.json({ ok: true, pausedUntil, operatingStatus: opStatus, minsLeft: opStatus.minsLeft });
+  res.json({ ok: true, pausedUntil, pausedChannels: ch, operatingStatus: opStatus, minsLeft: opStatus.minsLeft });
 });
 
 app.post("/api/store/resume", (req, res) => {
   delete db.config.pausedUntil;
   delete db.config.pauseReason;
+  delete db.config.pausedChannels;
   db.config.shopOpen = true;
   saveDb(db);
   setKvMeta("lastRushAutoPauseMs", String(Date.now()));

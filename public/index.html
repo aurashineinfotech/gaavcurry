@@ -3008,15 +3008,34 @@
           </div>
         </div>
 
+        <!-- Separate Channel Pause Selection -->
+        <div class="form-group" style="margin-bottom:14px;">
+          <label style="font-size:0.85rem; font-weight:700; color:#1e293b; margin-bottom:6px; display:block;">🎛️ Select What to Pause (Alag-Alag Control):</label>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px;">
+            <label style="display:flex; align-items:center; gap:7px; background:#fff7ed; border:1px solid #fed7aa; border-radius:8px; padding:8px 10px; cursor:pointer; font-size:0.8rem; font-weight:700; color:#9a3412;">
+              <input type="checkbox" id="pauseChkDelivery" checked onchange="updatePauseSummaryPreview()" />
+              <span>🛵 Live Delivery</span>
+            </label>
+            <label style="display:flex; align-items:center; gap:7px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:8px 10px; cursor:pointer; font-size:0.8rem; font-weight:700; color:#334155;">
+              <input type="checkbox" id="pauseChkSchedule" onchange="updatePauseSummaryPreview()" />
+              <span>📅 Schedule Orders</span>
+            </label>
+            <label style="display:flex; align-items:center; gap:7px; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:8px; padding:8px 10px; cursor:pointer; font-size:0.8rem; font-weight:700; color:#065f46;">
+              <input type="checkbox" id="pauseChkDineIn" onchange="updatePauseSummaryPreview()" />
+              <span>🍽️ Dine-In (Table QR)</span>
+            </label>
+          </div>
+          <div style="font-size:0.72rem; color:#64748b; margin-top:4px;">Tip: Dine-In &amp; Schedule unchecked rakhoge toh woh pause mein bhi chalu rahenge.</div>
+        </div>
+
         <!-- Auto-Calculate Live Summary Box -->
         <div id="pauseSummaryBox" style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:12px; margin-bottom:16px;">
           <div style="font-size:0.8rem; font-weight:700; color:#1e40af; margin-bottom:4px;">⏱️ Auto-Schedule Preview:</div>
           <div id="pauseSummaryText" style="font-size:0.95rem; font-weight:800; color:#1d4ed8;">
             Kitchen will pause NOW and automatically OPEN at: 02:45 PM (in 30 mins)
           </div>
-          <div style="font-size:0.75rem; color:#3b82f6; margin-top:4px;">
-            ✓ Pre-orders will remain active on WhatsApp during this pause.<br>
-            ✓ When time arrives, kitchen automatically switches back to OPEN without you touching anything!
+          <div id="pauseSummarySub" style="font-size:0.75rem; color:#3b82f6; margin-top:4px;">
+            ✓ Dine-In &amp; Scheduled Pre-orders stay OPEN while Delivery is paused.
           </div>
         </div>
 
@@ -3178,6 +3197,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=20261221sr9"></script>
+  <script src="/app.js?v=20261221sr10"></script>
 </body>
 </html>

@@ -834,20 +834,52 @@ function syncSchedulerInputsAndSummary(skipInputUpdate = false) {
     day: "numeric"
   });
 
+  const ch = {
+    delivery: document.getElementById("pauseChkDelivery")?.checked !== false,
+    schedule: document.getElementById("pauseChkSchedule")?.checked === true,
+    dineIn: document.getElementById("pauseChkDineIn")?.checked === true
+  };
+  const pausedNames = [
+    ch.delivery ? "🛵 Live Delivery" : null,
+    ch.schedule ? "📅 Schedule Orders" : null,
+    ch.dineIn ? "🍽️ Dine-In" : null
+  ].filter(Boolean);
+  const openNames = [
+    !ch.delivery ? "🛵 Live Delivery" : null,
+    !ch.schedule ? "📅 Schedule Orders" : null,
+    !ch.dineIn ? "🍽️ Dine-In" : null
+  ].filter(Boolean);
+
   if (summaryText) {
-    summaryText.innerHTML = `Kitchen will pause NOW and automatically <strong>OPEN at: ${timeFormatted} (${dateFormatted})</strong> — in ${minsLeft} mins`;
+    summaryText.innerHTML = pausedNames.length
+      ? `Pausing <strong>${pausedNames.join(", ")}</strong> until <strong>${timeFormatted} (${dateFormatted})</strong> — in ${minsLeft} mins`
+      : `⚠️ Select at least 1 mode above to pause.`;
+  }
+  const summarySub = document.getElementById("pauseSummarySub");
+  if (summarySub) {
+    summarySub.innerHTML = `${openNames.length ? `✓ Staying OPEN: <strong>${openNames.join(", ")}</strong><br>` : ""}✓ Auto-reopens at ${timeFormatted} without you touching anything.`;
   }
 }
 
 window.applyPauseSchedule = async function () {
   const reason = document.getElementById("pauseInputReason")?.value || "Kitchen Rush";
+  const pauseChannels = {
+    delivery: document.getElementById("pauseChkDelivery")?.checked !== false,
+    schedule: document.getElementById("pauseChkSchedule")?.checked === true,
+    dineIn: document.getElementById("pauseChkDineIn")?.checked === true
+  };
+  if (!pauseChannels.delivery && !pauseChannels.schedule && !pauseChannels.dineIn) {
+    showDashboardToast("⚠️ Select Mode", "Kam se kam ek option (Delivery, Schedule, ya Dine-In) select karein.", "⚠️", 4000);
+    return;
+  }
   try {
     const res = await fetch("/api/store/pause", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         autoResumeIso: schedulerTargetDate.toISOString(),
-        reason
+        reason,
+        pauseChannels
       })
     });
     const data = await res.json();

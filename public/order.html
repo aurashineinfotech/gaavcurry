@@ -1398,7 +1398,15 @@
 
       const pill = document.getElementById("storeStatusPill");
       if (data.operatingStatus) {
-        pill.textContent = data.operatingStatus.isOpenForLive ? "🟢 Open Now" : "📅 Pre-Orders Open";
+        if (webState.orderType === "DINE_IN" && !data.operatingStatus.isDineInPaused) {
+          pill.textContent = "🟢 Dine-In Open";
+        } else {
+          pill.textContent = data.operatingStatus.isOpenForLive
+            ? "🟢 Open Now"
+            : data.operatingStatus.allowPreOrder !== false
+              ? "📅 Pre-Orders Open"
+              : "⏸️ Temporarily Paused";
+        }
       }
 
       if (data.savedCustomer) {

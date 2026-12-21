@@ -939,20 +939,34 @@ function getOperatingStatus(config = db.config) {
         minute: "2-digit"
       });
       const minsLeft = Math.max(1, Math.round((pauseExpiry.getTime() - Date.now()) / 60000));
+      const ch = config.pausedChannels || { delivery: true, schedule: false, dineIn: false };
+      const isDeliveryPaused = ch.delivery !== false;
+      const isSchedulePaused = ch.schedule === true;
+      const isDineInPaused = ch.dineIn === true;
+      const pausedList = [
+        isDeliveryPaused ? "Delivery" : null,
+        isSchedulePaused ? "Schedule" : null,
+        isDineInPaused ? "Dine-In" : null
+      ].filter(Boolean);
       return {
         code: "TEMPORARILY_PAUSED",
-        isOpenForLive: false,
-        allowPreOrder: true,
+        isOpenForLive: !isDeliveryPaused,
+        allowPreOrder: !isSchedulePaused,
+        isDeliveryPaused,
+        isSchedulePaused,
+        isDineInPaused,
+        pausedChannels: { delivery: isDeliveryPaused, schedule: isSchedulePaused, dineIn: isDineInPaused },
         pausedUntil: config.pausedUntil,
         minsLeft,
-        badgeText: `⏸️ PAUSED (${minsLeft}m left • opens ${resumeTimeStr})`,
-        bannerMessage: `Kitchen is temporarily paused. Auto-resumes live orders at ${resumeTimeStr}. Pre-orders accepted!`,
-        availableSlots: [...config.timings.eveningSlots, ...config.timings.nextDayLunchSlots]
+        badgeText: `⏸️ PAUSED [${pausedList.join(" + ") || "Delivery"}] (${minsLeft}m left • opens ${resumeTimeStr})`,
+        bannerMessage: `Paused: ${pausedList.join(", ") || "Delivery"} until ${resumeTimeStr}.${!isDineInPaused ? " Dine-In OPEN." : ""}${!isSchedulePaused ? " Pre-orders OPEN." : ""}`,
+        availableSlots: isSchedulePaused ? [] : [...config.timings.eveningSlots, ...config.timings.nextDayLunchSlots]
       };
     } else {
       // Auto-expired and reopened automatically — persist cleanup so stale timestamps never linger
       delete config.pausedUntil;
       delete config.pauseReason;
+      delete config.pausedChannels;
       try {
         stmts.upsertKv.run("config", JSON.stringify(config), new Date().toISOString());
       } catch (_) {}
