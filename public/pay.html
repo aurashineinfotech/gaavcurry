@@ -220,13 +220,22 @@
         <div id="manualRejectAlert" class="hidden" style="background:#fef2f2; border:1px solid #fecaca; color:#991b1b; padding:10px 12px; border-radius:10px; font-size:0.8rem; font-weight:700; margin-bottom:10px;">
           ⚠️ Payment not received yet! Please complete the UPI payment below and tap <strong>I Have Paid</strong> again.
         </div>
-        <div id="manualQrBox" style="background:#fff; border:1.5px solid #cbd5e1; border-radius:14px; padding:14px; display:inline-block; margin-bottom:10px;"></div>
-        <div style="font-size:0.8rem; color:#334155; font-weight:700; margin-bottom:8px;">
-          UPI ID: <code id="manualPayUpiId" style="background:#ecfdf5; color:#065f46; padding:3px 7px; border-radius:6px; font-weight:800;"></code>
-          <button type="button" onclick="copyUpiId()" style="margin-left:6px; border:1px solid #059669; background:#fff; color:#065f46; border-radius:6px; padding:3px 8px; font-size:0.74rem; font-weight:800; cursor:pointer;">📋 Copy</button>
-        </div>
-        <div id="payCountdownBanner" style="background:#fffbeb; border:1px solid #fcd34d; color:#92400e; padding:8px 12px; border-radius:10px; font-size:0.82rem; font-weight:800; margin-bottom:10px;">
+        <div id="payCountdownBanner" style="background:#fffbeb; border:1px solid #fcd34d; color:#92400e; padding:8px 12px; border-radius:10px; font-size:0.82rem; font-weight:800; margin-bottom:12px;">
           ⏱️ Time Left to Pay: <span id="payCountdownText" style="font-variant-numeric:tabular-nums;">20:00</span> (Auto-cancels after 20 min)
+        </div>
+        <div style="position:relative; display:flex; align-items:center; justify-content:center; margin-bottom:10px;">
+          <div id="manualQrBox" style="background:#fff; border:1.5px solid #065f46; border-radius:14px; padding:12px; display:inline-block;"></div>
+          <a href="/manual-upi-qr.png" download="GaavCurry-UPI-QR.png" title="Save QR Code" style="position:absolute; right:4px; top:50%; transform:translateY(-50%); display:inline-flex; align-items:center; gap:4px; background:#065f46; color:#fff; text-decoration:none; padding:7px 11px; border-radius:8px; font-size:0.74rem; font-weight:800; box-shadow:0 2px 6px rgba(6,95,70,0.22); white-space:nowrap;">
+            ⬇️ Save
+          </a>
+        </div>
+        <div style="font-size:0.78rem; color:#334155; font-weight:700; margin-bottom:8px;">
+          UPI ID: <code id="manualPayUpiId" style="background:#ecfdf5; color:#065f46; padding:3px 7px; border-radius:6px; font-weight:800;"></code>
+          <button type="button" onclick="copyUpiId()" style="margin-left:6px; border:1px solid #059669; background:#fff; color:#065f46; border-radius:6px; padding:3px 8px; font-size:0.74rem; font-weight:800; cursor:pointer;">📋 Copy UPI</button>
+        </div>
+        <div style="background:#f8fafc; border:1px dashed #cbd5e1; border-radius:9px; padding:8px 10px; font-size:0.74rem; color:#475569; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; text-align:left;">
+          <span>🏛️ <strong>Parampara Foods</strong> • A/C: <code>59209833628782</code> • IFSC: <code>HDFC0000182</code></span>
+          <button type="button" onclick="copyBankDetails()" style="border:1px solid #64748b; background:#fff; color:#334155; border-radius:6px; padding:3px 8px; font-size:0.72rem; font-weight:800; cursor:pointer;">📋 Copy Bank</button>
         </div>
         <div style="display:flex; flex-direction:column; gap:8px;">
           <a id="manualUpiAppLink" href="#" style="display:block; padding:11px; border-radius:10px; background:#eff6ff; border:1px solid #93c5fd; color:#1e40af; text-decoration:none; font-weight:800; font-size:0.86rem;">📱 Open UPI App (GPay / PhonePe / Paytm)</a>
@@ -237,7 +246,10 @@
       <div class="order-meta" id="orderSummaryMeta"></div>
 
       <div id="payStatusBanner" class="status-box hidden"></div>
-      <div style="margin-top:16px; padding-top:12px; border-top:1px solid #e2e8f0; text-align:center; font-size:0.75rem; color:#64748b;">
+      <div style="margin-top:12px; text-align:center;">
+        <a href="/order" style="display:inline-block; font-size:0.8rem; font-weight:800; color:#065f46; text-decoration:none; padding:6px 12px; border:1px solid #a7f3d0; border-radius:8px; background:#ecfdf5;">← Back to Menu / Checkout</a>
+      </div>
+      <div style="margin-top:14px; padding-top:12px; border-top:1px solid #e2e8f0; text-align:center; font-size:0.75rem; color:#64748b;">
         <strong style="color:#0f172a;">PARAMPARA FOODS</strong> &bull; +91 7834001234 &bull; gaavcurry2013@gmail.com
       </div>
     </div>
@@ -380,7 +392,7 @@
         banner.className = "status-box";
         banner.style.background = "#fee2e2";
         banner.style.color = "#991b1b";
-        banner.innerHTML = `❌ <strong>Order Cancelled</strong><br/>Payment was not received within 20 minutes. Please place a fresh order when ready.`;
+        banner.innerHTML = `❌ <strong>Order Cancelled</strong><br/>Payment was not received within 20 minutes. Please place a fresh order when ready.<br/><a href="/order" class="btn-track-live" style="background:#dc2626;">← Back to Menu / Checkout</a>`;
         if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
         return;
       }
@@ -464,6 +476,12 @@
       if (!currentUpiId) return;
       navigator.clipboard?.writeText(currentUpiId);
       alert("Copied UPI ID: " + currentUpiId);
+    }
+
+    function copyBankDetails() {
+      const txt = "Account Name: Parampara Foods\nAccount Number: 59209833628782\nIFSC: HDFC0000182\nBranch: Thakur Complex";
+      navigator.clipboard?.writeText(txt);
+      alert("Copied Bank Details!");
     }
 
     async function launchCashfreeCheckout() {

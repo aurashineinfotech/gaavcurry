@@ -716,29 +716,8 @@
               <span style="line-height:1.25;">💵 Pay at Counter</span>
             </label>
           </div>
-          <div id="manualUpiInfoBox" style="display:none; margin-top:8px; background:#fffbeb; border:1px solid #fcd34d; border-radius:8px; padding:10px; font-size:0.76rem; color:#78350f;">
-            <div style="text-align:center; margin-bottom:8px;">
-              <div style="position:relative; width:100%; display:flex; align-items:center; justify-content:center;">
-                <img src="/manual-upi-qr.png" alt="Scan to Pay QR" style="width:160px; height:160px; background:#fff; padding:6px; border-radius:10px; border:1.5px solid #065f46; display:block;" />
-                <a href="/manual-upi-qr.png" download="GaavCurry-UPI-QR.png" title="Save QR Code" style="position:absolute; right:4px; top:50%; transform:translateY(-50%); display:inline-flex; align-items:center; gap:4px; background:#065f46; color:#fff; text-decoration:none; padding:6px 10px; border-radius:8px; font-size:0.72rem; font-weight:800; box-shadow:0 2px 6px rgba(6,95,70,0.22); white-space:nowrap;">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                  <span>Save</span>
-                </a>
-              </div>
-              <div style="font-size:0.72rem; font-weight:800; color:#065f46; margin-top:4px;">Scan QR with any UPI App (GPay / PhonePe / Paytm)</div>
-            </div>
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-              <span>🏦 <strong>Manual UPI ID:</strong> <code id="manualUpiIdText" style="font-weight:800; color:#065f46; background:#ecfdf5; padding:2px 6px; border-radius:4px;">paytmqr6vnxny@ptys</code></span>
-              <button type="button" onclick="copyManualUpiId()" style="border:1px solid #d97706; background:#fff; color:#92400e; border-radius:6px; padding:2px 8px; font-size:0.72rem; font-weight:800; cursor:pointer;">📋 Copy UPI</button>
-            </div>
-            <div id="manualBankInfoRow" style="margin-top:6px; padding-top:6px; border-top:1px dashed #fcd34d; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; font-size:0.72rem; color:#78350f;">
-              <span id="manualBankText">🏛️ <strong>Parampara Foods</strong> • A/C: <code>59209833628782</code> • IFSC: <code>HDFC0000182</code> (Thakur Complex)</span>
-              <button type="button" onclick="copyManualBankDetails()" style="border:1px solid #d97706; background:#fff; color:#92400e; border-radius:6px; padding:2px 8px; font-size:0.7rem; font-weight:800; cursor:pointer;">📋 Copy Bank</button>
-            </div>
-            <div style="margin-top:6px; font-size:0.71rem; color:#92400e; font-weight:700;">⏱️ Note: Unpaid UPI orders auto-cancel after <strong>20 minutes</strong>.</div>
-            <button type="button" onclick="submitManualPaidDirect()" style="margin-top:8px; width:100%; background:#065f46; color:#fff; border:none; border-radius:9px; padding:10px 12px; font-size:0.84rem; font-weight:800; cursor:pointer; box-shadow:0 3px 10px rgba(6,95,70,0.22);">
-              ✅ I Have Paid — Place Order Now
-            </button>
+          <div id="manualUpiInfoBox" style="display:none; margin-top:8px; background:#fffbeb; border:1px solid #fcd34d; border-radius:8px; padding:9px 11px; font-size:0.75rem; color:#78350f; font-weight:700;">
+            📲 You will get the dynamic UPI QR, Bank details &amp; <strong>✅ I Have Paid</strong> button on the next Payment Page (⏱️ 20-min limit).
           </div>
         </div>
 
@@ -930,7 +909,7 @@
       if (!btn) return;
       if (!webState.isPickupOrDineIn) {
         btn.textContent = mode === "MANUAL_UPI"
-          ? "📲 Place Order & Pay via UPI QR"
+          ? "📲 Place Order & Proceed to Payment →"
           : "💳 Proceed to Cashfree Payment";
         return;
       }
@@ -938,13 +917,13 @@
         btn.textContent = mode === "PAY_AT_COUNTER"
           ? `✅ Place Dine-In Order (${webState.tableNo}) — Pay at Counter`
           : mode === "MANUAL_UPI"
-          ? `📲 Place Dine-In Order (${webState.tableNo}) — Pay via UPI QR`
+          ? `📲 Place Dine-In Order (${webState.tableNo}) & Proceed to Payment →`
           : `⚡ Place Dine-In Order (${webState.tableNo}) & Pay (Cashfree)`;
       } else {
         btn.textContent = mode === "PAY_AT_COUNTER"
           ? "✅ Place Takeaway Order — Pay at Counter"
           : mode === "MANUAL_UPI"
-          ? "📲 Place Takeaway Order — Pay via UPI QR"
+          ? "📲 Place Takeaway Order & Proceed to Payment →"
           : "⚡ Place Takeaway Order & Pay (Cashfree)";
       }
     };
