@@ -1681,6 +1681,10 @@ function renderOrdersTable() {
         </td>
         <td>
           <div class="table-action-btns" style="flex-wrap:wrap;">
+            ${(isVerifyPending || isPaymentPending || payStatus === "PAY_AT_COUNTER") && !isPaidUpi && order.status !== "Cancelled" && order.status !== "Rejected" ? `
+              <button class="btn-tbl-action" style="background:#059669; color:#fff; font-weight:800;" onclick="verifyOrderPayment('${order.orderId}', 'APPROVE')" title="Verify &amp; Mark Payment as Paid">✅ Verify Paid</button>
+              ${isVerifyPending ? `<button class="btn-tbl-action" style="background:#dc2626; color:#fff; font-weight:700;" onclick="verifyOrderPayment('${order.orderId}', 'REJECT')" title="Mark Not Paid &amp; Notify Customer">❌ Not Paid</button>` : ""}
+            ` : ""}
             <button class="btn-tbl-action" onclick="acknowledgeOrderBell('${order.orderId}'); openOrderDetailModal('${order.orderId}')" title="View Full Details">👁️ View</button>
             <button class="btn-tbl-action" onclick="openOrderEditModal('${order.orderId}')" title="Edit Customer Details / Slot">✏️ Edit</button>
             <button class="btn-tbl-action kot" onclick="acknowledgeOrderBell('${order.orderId}'); openKotModal('${order.orderId}')" title="Print 80mm KOT">🖨️ KOT</button>
