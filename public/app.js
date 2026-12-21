@@ -568,27 +568,10 @@ async function startAuthenticatedApp() {
   });
 }
 
-let _initialBuildVersion = null;
-function showAppUpdateBanner() {
-  if (document.getElementById("gcAppUpdateBanner")) return;
-  const bar = document.createElement("div");
-  bar.id = "gcAppUpdateBanner";
-  bar.style.cssText = "position:fixed; top:14px; left:50%; transform:translateX(-50%); z-index:99999; background:#065f46; color:#fff; padding:10px 18px; border-radius:999px; box-shadow:0 8px 28px rgba(0,0,0,0.28); display:flex; align-items:center; gap:12px; font-size:0.84rem; font-weight:800; border:2px solid #a7f3d0;";
-  bar.innerHTML = `
-    <span>✨ New Update Available!</span>
-    <button type="button" onclick="window.location.href = window.location.pathname + '?_u=' + Date.now()" style="background:#fff; color:#065f46; border:none; border-radius:999px; padding:5px 14px; font-size:0.78rem; font-weight:900; cursor:pointer;">🔄 Refresh Now</button>
-  `;
-  document.body.appendChild(bar);
-}
-
 async function fetchBootstrap(silent = false) {
   try {
     const res = await fetch("/api/bootstrap");
     const data = await res.json();
-    if (data.buildVersion) {
-      if (!_initialBuildVersion) _initialBuildVersion = data.buildVersion;
-      else if (_initialBuildVersion !== data.buildVersion) showAppUpdateBanner();
-    }
     state.menu = data.menu || [];
     state.categories = data.categories || [];
     state.inventoryIngredients = data.inventoryIngredients || [];
@@ -6993,6 +6976,46 @@ window.clearDeliveryConfig = async function () {
   await loadDeliveryConfig();
   showDelFeedback("🧪 Switched to Simulated Test Mode.");
 };
+
+// ================= COLLAPSED SIDEBAR HOVER TOOLTIPS (WITHOUT EXPANDING SIDEBAR) =================
+(function initCollapsedSidebarTooltips() {
+  let tipEl = null;
+  function getTip() {
+    if (!tipEl) {
+      tipEl = document.createElement("div");
+      tipEl.id = "sidebarHoverTooltip";
+      tipEl.style.cssText = "position:fixed; display:none; background:#0f172a; color:#ffffff; padding:6px 11px; border-radius:7px; font-size:0.78rem; font-weight:700; white-space:nowrap; box-shadow:0 6px 18px rgba(15,23,42,0.25); z-index:99999; pointer-events:none; transform:translateY(-50%);";
+      document.body.appendChild(tipEl);
+    }
+    return tipEl;
+  }
+
+  document.addEventListener("mouseover", (e) => {
+    const sidebar = document.getElementById("adminSidebar") || document.querySelector(".admin-sidebar");
+    if (!sidebar || !sidebar.classList.contains("collapsed")) return;
+    const item = e.target.closest(".sidebar-nav-item");
+    if (!item || !sidebar.contains(item)) return;
+    const label = (item.querySelector(".nav-text")?.textContent || item.getAttribute("title") || "").trim();
+    if (!label) return;
+    const rect = item.getBoundingClientRect();
+    const tip = getTip();
+    tip.textContent = label;
+    tip.style.left = `${rect.right + 10}px`;
+    tip.style.top = `${rect.top + rect.height / 2}px`;
+    tip.style.display = "block";
+  });
+
+  document.addEventListener("mouseout", (e) => {
+    const item = e.target.closest(".sidebar-nav-item");
+    if (!item) return;
+    if (e.relatedTarget && item.contains(e.relatedTarget)) return;
+    if (tipEl) tipEl.style.display = "none";
+  });
+
+  document.addEventListener("click", () => {
+    if (tipEl) tipEl.style.display = "none";
+  });
+})();
 
 // ================= DINE-IN TABLE-WISE LIVE BOARD =================
 
