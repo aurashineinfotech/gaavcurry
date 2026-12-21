@@ -225,11 +225,13 @@
           UPI ID: <code id="manualPayUpiId" style="background:#ecfdf5; color:#065f46; padding:3px 7px; border-radius:6px; font-weight:800;"></code>
           <button type="button" onclick="copyUpiId()" style="margin-left:6px; border:1px solid #059669; background:#fff; color:#065f46; border-radius:6px; padding:3px 8px; font-size:0.74rem; font-weight:800; cursor:pointer;">📋 Copy</button>
         </div>
+        <div id="payCountdownBanner" style="background:#fffbeb; border:1px solid #fcd34d; color:#92400e; padding:8px 12px; border-radius:10px; font-size:0.82rem; font-weight:800; margin-bottom:10px;">
+          ⏱️ Time Left to Pay: <span id="payCountdownText" style="font-variant-numeric:tabular-nums;">20:00</span> (Auto-cancels after 20 min)
+        </div>
         <div style="display:flex; flex-direction:column; gap:8px;">
           <a id="manualUpiAppLink" href="#" style="display:block; padding:11px; border-radius:10px; background:#eff6ff; border:1px solid #93c5fd; color:#1e40af; text-decoration:none; font-weight:800; font-size:0.86rem;">📱 Open UPI App (GPay / PhonePe / Paytm)</a>
           <button type="button" id="btnClaimPaid" class="btn-confirm-paid" style="background:#065f46;" onclick="claimManualPaid()">✅ I Have Paid</button>
         </div>
-        <div style="margin-top:8px; font-size:0.74rem; color:#64748b;">⏱️ Order auto-cancels if payment is not completed within 20 minutes.</div>
       </div>
 
       <div class="order-meta" id="orderSummaryMeta"></div>
@@ -254,6 +256,31 @@
     let cashfreeInstance = null;
     let cashfreeActiveMode = false;
     let pollTimer = null;
+    let countdownTimer = null;
+    let payDeadlineMs = 0;
+
+    function startPayCountdown(refIso) {
+      const refMs = new Date(refIso || Date.now()).getTime();
+      if (!isNaN(refMs) && refMs > 0) {
+        payDeadlineMs = refMs + 20 * 60 * 1000;
+      }
+      if (countdownTimer) return;
+      const tick = () => {
+        const el = document.getElementById("payCountdownText");
+        if (!el || !payDeadlineMs) return;
+        const remSec = Math.max(0, Math.floor((payDeadlineMs - Date.now()) / 1000));
+        const mm = String(Math.floor(remSec / 60)).padStart(2, "0");
+        const ss = String(remSec % 60).padStart(2, "0");
+        el.textContent = `${mm}:${ss}`;
+        if (remSec <= 0) {
+          clearInterval(countdownTimer);
+          countdownTimer = null;
+          loadPayDetails(true);
+        }
+      };
+      tick();
+      countdownTimer = setInterval(tick, 1000);
+    }
 
     function initCashfreeSdkOnce(env) {
       if (!cashfreeInstance && typeof window.Cashfree === "function") {
@@ -322,6 +349,9 @@
             `<strong>Slot:</strong> ${escapeHtml(data.deliverySlot)}`;
         }
 
+        if (data.rejectedAt || data.createdAt) {
+          startPayCountdown(data.rejectedAt || data.createdAt);
+        }
         renderPaymentState(data.paymentStatus, data.orderStatus, Boolean(data.rejectedAt));
 
         // If returning from Cashfree redirect (?cf_order=...), verify immediately; otherwise auto-open Cashfree Checkout!

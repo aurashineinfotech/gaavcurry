@@ -735,7 +735,10 @@
               <span id="manualBankText">🏛️ <strong>Parampara Foods</strong> • A/C: <code>59209833628782</code> • IFSC: <code>HDFC0000182</code> (Thakur Complex)</span>
               <button type="button" onclick="copyManualBankDetails()" style="border:1px solid #d97706; background:#fff; color:#92400e; border-radius:6px; padding:2px 8px; font-size:0.7rem; font-weight:800; cursor:pointer;">📋 Copy Bank</button>
             </div>
-            <div style="margin-top:4px; font-size:0.71rem; color:#92400e;">Pay via GPay / PhonePe / Paytm / Bank Transfer or Cash at Counter.</div>
+            <div style="margin-top:6px; font-size:0.71rem; color:#92400e; font-weight:700;">⏱️ Note: Unpaid UPI orders auto-cancel after <strong>20 minutes</strong>.</div>
+            <button type="button" onclick="submitManualPaidDirect()" style="margin-top:8px; width:100%; background:#065f46; color:#fff; border:none; border-radius:9px; padding:10px 12px; font-size:0.84rem; font-weight:800; cursor:pointer; box-shadow:0 3px 10px rgba(6,95,70,0.22);">
+              ✅ I Have Paid — Place Order Now
+            </button>
           </div>
         </div>
 
@@ -2149,8 +2152,20 @@
       } catch (_) {}
     };
 
+    window.submitManualPaidDirect = function () {
+      webState._alreadyPaidClaim = true;
+      const form = document.getElementById("webCheckoutForm");
+      if (form && typeof form.requestSubmit === "function") {
+        form.requestSubmit();
+      } else {
+        submitDirectWebOrder(new Event("submit"));
+      }
+    };
+
     window.submitDirectWebOrder = async function (e) {
-      e.preventDefault();
+      if (e && typeof e.preventDefault === "function") e.preventDefault();
+      const alreadyPaidClaim = Boolean(webState._alreadyPaidClaim);
+      webState._alreadyPaidClaim = false;
       const items = getCartItemsArray();
       if (items.length === 0) return;
       if (!webState.isPickupOrDineIn) {
@@ -2185,6 +2200,7 @@
             orderType: webState.orderMode,
             tableNo: webState.tableNo,
             paymentMode,
+            alreadyPaidClaim,
             items
           })
         });

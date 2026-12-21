@@ -1426,6 +1426,7 @@ app.post("/api/public/web-order", async (req, res) => {
     longitude: isPickupOrDineIn ? null : (resolvedLoc.longitude || null)
   };
 
+  const isManualClaimPaid = !isCounterPay && !useCashfree && Boolean(req.body?.alreadyPaidClaim);
   const order = {
     orderId,
     otp,
@@ -1442,7 +1443,7 @@ app.post("/api/public/web-order", async (req, res) => {
       : isTakeaway
       ? "Takeaway • Ready in 20–25 mins"
       : (deliverySlot || "Deliver Now"),
-    status: isCounterPay ? "Preparing" : "Payment Pending",
+    status: isCounterPay ? "Preparing" : isManualClaimPaid ? "Payment Verification Pending" : "Payment Pending",
     ownerDecision: "Accepted",
     items: finalItems,
     thaliSharing: pricing.thaliSharing,
@@ -1486,7 +1487,8 @@ app.post("/api/public/web-order", async (req, res) => {
       : {
           method: "UPI",
           provider: isDineIn ? "Dine-In Manual UPI" : isTakeaway ? "Takeaway Manual UPI" : "Delivery Manual UPI",
-          status: "PENDING_UPI_QR",
+          status: isManualClaimPaid ? "AWAITING_OWNER_VERIFY" : "PENDING_UPI_QR",
+          submittedAt: isManualClaimPaid ? new Date().toISOString() : undefined,
           razorpayPaymentId: null,
           razorpayLinkId: null,
           shortUrl: payUrl,
@@ -1564,6 +1566,34 @@ app.post("/api/public/web-order", async (req, res) => {
         : `🛍️ Takeaway #${order.orderId} • ₹${order.total} (Pay via Counter)`,
       message: `${customerObj.name} (+${cleanPhone}) • ${customerObj.areaName} • Items: ${itemSummary}${order.kitchenNotes ? ` • Chef Note: ${order.kitchenNotes}` : ""}`
     });
+  } else if (isManualClaimPaid) {
+    addOwnerNotification({
+      type: "PAYMENT_VERIFY_REQUEST",
+      orderId: order.orderId,
+      title: `🔔 Verify Payment ₹${order.total} • #${order.orderId}`,
+      message: `${customerObj.name} (+${cleanPhone}) clicked "I Have Paid" at checkout. Check UPI app & click ✅ Verify Paid or ❌ Not Paid.`
+    });
+    const ownerWa = String(db.config?.ownerPhone || process.env.OWNER_WHATSAPP || "").replace(/\D/g, "");
+    if (ownerWa) {
+      try {
+        await sendWhatsAppMessage(ownerWa.length === 10 ? `91${ownerWa}` : ownerWa, {
+          type: "interactive",
+          interactive: {
+            type: "button",
+            header: { type: "text", text: `🔔 Verify Payment #${order.orderId}` },
+            body: {
+              text: `Customer *${customerObj.name}* (${cleanPhone}) clicked *I Have Paid* for *₹${order.total}*.\nCheck your bank/UPI app & tap below:`
+            },
+            action: {
+              buttons: [
+                { type: "reply", reply: { id: `OWNER_APPROVE_PAY_${order.orderId}`, title: "✅ Verify Paid" } },
+                { type: "reply", reply: { id: `OWNER_REJECT_PAY_${order.orderId}`, title: "❌ Not Paid" } }
+              ]
+            }
+          }
+        });
+      } catch (_) {}
+    }
   }
 
   // Send ONLY ONE clean "Your order is confirmed" message when confirmed immediately (Pay via Counter).
@@ -1886,6 +1916,7 @@ app.get("/api/pay/:orderId", async (req, res) => {
     deliverySlot: order.deliverySlot,
     orderStatus: order.status,
     paymentStatus: order.payment?.status || "PENDING_UPI_QR",
+    createdAt: order.createdAt,
     rejectedAt: order.payment?.rejectedAt || null,
     proofUrl: order.payment?.proofUrl || "",
     trackUrl: getOrderTrackUrl(order.orderId),
