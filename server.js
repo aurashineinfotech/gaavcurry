@@ -1249,6 +1249,12 @@ app.post("/api/public/web-order", async (req, res) => {
       error: operatingStatus.bannerMessage || "⏸️ Dine-In ordering is temporarily paused."
     });
   }
+  if (isDineIn && operatingStatus.isOpenForDineIn === false) {
+    return res.status(400).json({
+      ok: false,
+      error: "🍽️ Dine-In is open 11:30 AM – 4:00 PM & 7:30 PM – 12:00 AM. Kitchen is currently closed."
+    });
+  }
   if (!isPickupOrDineIn && operatingStatus.isDeliveryPaused && operatingStatus.isSchedulePaused) {
     return res.status(400).json({
       ok: false,

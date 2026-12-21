@@ -922,6 +922,7 @@ function getOperatingStatus(config = db.config) {
     return {
       code: "HOLIDAY_CLOSED",
       isOpenForLive: false,
+      isOpenForDineIn: false,
       allowPreOrder: false,
       badgeText: "🔴 KITCHEN CLOSED",
       bannerMessage: "Namaskar! 🙏 Gaav Curry kitchen is currently closed for holiday / maintenance. Ordering is temporarily turned off by owner.",
@@ -948,9 +949,13 @@ function getOperatingStatus(config = db.config) {
         isSchedulePaused ? "Schedule" : null,
         isDineInPaused ? "Dine-In" : null
       ].filter(Boolean);
+      const istPauseCheck = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+      const pMins = istPauseCheck.getHours() * 60 + istPauseCheck.getMinutes();
+      const withinDineInHours = (pMins >= 11 * 60 + 30 && pMins < 16 * 60) || (pMins >= 19 * 60 + 30 && pMins < 24 * 60);
       return {
         code: "TEMPORARILY_PAUSED",
         isOpenForLive: !isDeliveryPaused,
+        isOpenForDineIn: !isDineInPaused && withinDineInHours,
         allowPreOrder: !isSchedulePaused,
         isDeliveryPaused,
         isSchedulePaused,
@@ -974,6 +979,7 @@ function getOperatingStatus(config = db.config) {
   }
 
   let mode = config.operatingMode || "AUTO";
+  let isDineInExtendedWindow = false;
   if (mode === "AUTO") {
     // Evaluate IST time
     const now = new Date();
@@ -982,16 +988,20 @@ function getOperatingStatus(config = db.config) {
     const lunchStart = 11 * 60 + 30; // 11:30 AM (690)
     const lunchEnd = 16 * 60;        // 4:00 PM (960)
     const dinnerStart = 19 * 60 + 30;// 7:30 PM (1170)
-    const dinnerEnd = 23 * 60 + 30;  // 11:30 PM (1410)
+    const dinnerDeliveryEnd = 23 * 60 + 30; // 11:30 PM (1410) for Delivery
+    const dinnerDineInEnd = 24 * 60;        // 12:00 AM Midnight (1440) for Dine-In
 
     if (mins >= lunchStart && mins < lunchEnd) {
       mode = "LIVE_LUNCH";
     } else if (mins >= lunchEnd && mins < dinnerStart) {
       mode = "BREAK_TIME";
-    } else if (mins >= dinnerStart && mins <= dinnerEnd) {
+    } else if (mins >= dinnerStart && mins <= dinnerDeliveryEnd) {
       mode = "LIVE_DINNER";
     } else {
       mode = "AFTER_HOURS";
+      if (mins > dinnerDeliveryEnd && mins < dinnerDineInEnd) {
+        isDineInExtendedWindow = true; // 11:30 PM - 12:00 AM: Delivery closed, Dine-In OPEN
+      }
     }
   }
 
@@ -999,6 +1009,7 @@ function getOperatingStatus(config = db.config) {
     return {
       code: "LIVE_LUNCH",
       isOpenForLive: true,
+      isOpenForDineIn: true,
       allowPreOrder: true,
       badgeText: "OPEN • LUNCH (11:30 AM – 4:00 PM)",
       bannerMessage: "Open now for Lunch! Deliver Now (up to 10 km), or pre-order for evening.",
@@ -1010,9 +1021,10 @@ function getOperatingStatus(config = db.config) {
     return {
       code: "LIVE_DINNER",
       isOpenForLive: true,
+      isOpenForDineIn: true,
       allowPreOrder: true,
-      badgeText: "OPEN • DINNER (7:30 PM – 11:30 PM)",
-      bannerMessage: "Open now for Dinner! Deliver Now (up to 10 km), or pre-order for tomorrow lunch.",
+      badgeText: "OPEN • DINNER (7:30 PM – 11:30 PM • Dine-In till 12 AM)",
+      bannerMessage: "Open now for Dinner! Delivery till 11:30 PM, Dine-In till 12:00 AM.",
       availableSlots: ["Deliver Now", ...config.timings.eveningSlots, ...config.timings.nextDayLunchSlots]
     };
   }
@@ -1021,6 +1033,7 @@ function getOperatingStatus(config = db.config) {
     return {
       code: "BREAK_TIME",
       isOpenForLive: false,
+      isOpenForDineIn: false,
       allowPreOrder: true,
       badgeText: "ON BREAK • REOPENS 7:30 PM",
       bannerMessage: "On break, reopens 7:30 PM. Pre-order for evening now.",
@@ -1031,8 +1044,9 @@ function getOperatingStatus(config = db.config) {
   return {
     code: "AFTER_HOURS",
     isOpenForLive: false,
+    isOpenForDineIn: isDineInExtendedWindow,
     allowPreOrder: true,
-    badgeText: "OPENS 11:30 AM • PRE-ORDER LUNCH",
+    badgeText: isDineInExtendedWindow ? "DINE-IN OPEN TILL 12 AM • PRE-ORDER DELIVERY" : "OPENS 11:30 AM • PRE-ORDER LUNCH",
     bannerMessage: "Closed, opens tomorrow 11:30 AM. Pre-order for tomorrow lunch.",
     availableSlots: [...config.timings.nextDayLunchSlots, ...config.timings.eveningSlots]
   };

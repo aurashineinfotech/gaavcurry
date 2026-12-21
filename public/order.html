@@ -1397,8 +1397,12 @@
 
       const pill = document.getElementById("storeStatusPill");
       if (data.operatingStatus) {
-        if (webState.orderType === "DINE_IN" && !data.operatingStatus.isDineInPaused) {
-          pill.textContent = "🟢 Dine-In Open";
+        if (webState.isDineIn || qMode === "dinein" || qTable) {
+          pill.textContent = data.operatingStatus.isOpenForDineIn
+            ? "🟢 Dine-In Open"
+            : data.operatingStatus.isDineInPaused
+              ? "⏸️ Dine-In Paused"
+              : "🔴 Dine-In Closed";
         } else {
           pill.textContent = data.operatingStatus.isOpenForLive
             ? "🟢 Open Now"
