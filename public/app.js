@@ -4735,6 +4735,11 @@ window.openOrderDetailModal = function (orderId) {
   const order = state.orders.find((o) => o.orderId === orderId);
   if (!order) return;
 
+  const channel = typeof getOrderChannel === "function" ? getOrderChannel(order) : (order.orderType || "DELIVERY");
+  const isDineIn = channel === "DINE_IN";
+  const isTakeaway = channel === "TAKEAWAY";
+  const isPickupOrDineIn = isDineIn || isTakeaway;
+
   document.getElementById("modalOrderTitle").textContent = `Order #${order.orderId} Details`;
   document.getElementById("modalOrderSubtitle").textContent = `Placed on ${formatDateTime(order.createdAt)} • Slot: ${order.deliverySlot}`;
 
@@ -4748,10 +4753,10 @@ window.openOrderDetailModal = function (orderId) {
         <span style="font-size:0.85rem; font-weight:700; color:#047857;">📞 ${escapeHtml(order.customer.phone)}</span>
       </div>
       <div style="font-size:0.85rem; color:#334155; margin-bottom:4px;">
-        📍 <strong>Delivery Address:</strong> ${escapeHtml(order.customer.address)}
+        ${isDineIn ? "🍽️ <strong>Dine-In:</strong>" : isTakeaway ? "🛍️ <strong>Takeaway:</strong>" : "📍 <strong>Delivery Address:</strong>"} ${escapeHtml(order.customer.address)}
       </div>
       <div style="font-size:0.8rem; color:#64748b;">
-        Landmark: ${escapeHtml(order.customer.landmark || "Not specified")} • Area: ${escapeHtml(order.customer.areaName || order.customer.areaId)}
+        ${isPickupOrDineIn ? `Channel: ${escapeHtml(order.customer.areaName || (isDineIn ? "Dine-In" : "Takeaway"))}` : `Landmark: ${escapeHtml(order.customer.landmark || "Not specified")} • Area: ${escapeHtml(order.customer.areaName || order.customer.areaId)}`}
       </div>
       ${order.kitchenNotes ? `<div style="font-size:0.8rem; color:#d97706; margin-top:6px; font-weight:600;">⚠️ Kitchen Notes: ${escapeHtml(order.kitchenNotes)}</div>` : ""}
     </div>
@@ -4785,14 +4790,16 @@ window.openOrderDetailModal = function (orderId) {
         <span>Items Subtotal:</span>
         <strong>₹${order.subtotal}</strong>
       </div>
+      ${(!isPickupOrDineIn || (order.deliveryCharge || 0) > 0) ? `
       <div style="display:flex; justify-content:space-between; margin-bottom:4px; font-size:0.85rem;">
         <span>Delivery Fee (${escapeHtml(order.customer.areaName || "")}):</span>
         <strong>${order.deliveryCharge === 0 ? "FREE" : `₹${order.deliveryCharge}`}</strong>
-      </div>
+      </div>` : ""}
+      ${(!isDineIn || (order.packingCharge || 0) > 0) ? `
       <div style="display:flex; justify-content:space-between; margin-bottom:4px; font-size:0.85rem;">
         <span>Hygiene Packaging:</span>
         <strong>${(order.packingCharge !== undefined && order.packingCharge > 0) ? `₹${order.packingCharge}` : "FREE / Waived (₹0)"}</strong>
-      </div>
+      </div>` : ""}
       ${(order.gstEnabled && order.gstAmount > 0) ? `
       <div style="display:flex; justify-content:space-between; margin-bottom:4px; font-size:0.85rem; color:#0369a1;">
         <span>GST (${order.gstRate || 5}% ${order.gstType === "INCLUSIVE" ? "incl." : "added"} • GSTIN: ${escapeHtml(order.gstNumber || "27AABCG4821M1Z5")}):</span>
@@ -4804,6 +4811,12 @@ window.openOrderDetailModal = function (orderId) {
       </div>
     </div>
 
+    ${isPickupOrDineIn ? `
+    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px 16px;">
+      <strong style="font-size:0.9rem; color:#0f172a;">${isDineIn ? "🍽️ Dine-In Service" : "🛍️ Takeaway / Counter Pickup"}</strong>
+      <span style="font-size:0.8rem; color:#64748b; display:block;">${escapeHtml(order.customer.areaName || (isDineIn ? "Table Order" : "Self Pickup"))} • No delivery rider required</span>
+    </div>
+    ` : `
     <div style="background:${order.partner?.ok === false || ["PENDING_WALLET_TOPUP", "FAILED_MANUAL_NEEDED"].includes(order.partner?.bookingStatus) ? "#fef2f2" : "#ecfdf5"}; border:1px solid ${order.partner?.ok === false || ["PENDING_WALLET_TOPUP", "FAILED_MANUAL_NEEDED"].includes(order.partner?.bookingStatus) ? "#fecaca" : "#a7f3d0"}; border-radius:8px; padding:12px 16px;">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
         <div>
@@ -4821,6 +4834,7 @@ window.openOrderDetailModal = function (orderId) {
         ` : ""}
       </div>
     </div>
+    `}
   `;
 
   const needsPayVerify =
