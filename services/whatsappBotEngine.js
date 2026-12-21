@@ -723,14 +723,17 @@ async function approveOrderUpiPayment(orderId, approvedBy = "Owner") {
       ? "• 🛍️ Takeaway"
       : `• 🛵 Delivery: ${order.customer.address}`;
 
+  const trackLine = !isDineInOrder && !isTakeawayOrder && trackUrl ? `\n• Live Track: ${trackUrl}` : "";
+  const itemsLine = (order.items || []).map((i) => `${i.qty}× ${i.name}`).join(", ");
   await sendWhatsAppMessage(order.customer.phone, {
     type: "text",
     text: {
       body:
         `✅ *Your order is confirmed! (#${order.orderId})*\n` +
         `${confirmLine}\n` +
+        `• Items: ${itemsLine}\n` +
         `• Amount Paid: *₹${order.total}*\n` +
-        `• Invoice: ${invoiceUrl}`
+        `• Invoice: ${invoiceUrl}${trackLine}`
     }
   });
 
@@ -906,7 +909,62 @@ async function _handleIncomingWhatsAppMessageCore({
     }
   }
 
-  // Manual "I Have Paid" / CUST_PAID_ removed — all online payments are auto-verified via Cashfree
+  // Customer taps "✅ I Have Paid" (initial or retry after Owner marked "Not Paid")
+  if (rawInput.startsWith("CUST_PAID_")) {
+    const ordId = rawInput.replace("CUST_PAID_", "").trim();
+    const ord = (db.orders || []).find((o) => o.orderId === ordId);
+    if (!ord) {
+      const reply = { type: "text", text: { body: `⚠️ Order #${ordId} not found.` } };
+      await sendWhatsAppMessage(session.phone, reply);
+      return { session, reply };
+    }
+    if (ord.payment?.status === "PAID") {
+      const reply = {
+        type: "text",
+        text: { body: `✅ Order *#${ordId}* is already *PAID & Confirmed*!\n🧾 Invoice: ${getInvoiceUrl(ord.orderId)}` }
+      };
+      await sendWhatsAppMessage(session.phone, reply);
+      return { session, reply };
+    }
+    ord.status = "Payment Verification Pending";
+    ord.payment = { ...(ord.payment || {}), method: ord.payment?.method || "MANUAL_UPI", status: "AWAITING_OWNER_VERIFY", submittedAt: new Date().toISOString() };
+    saveDb(db);
+
+    addOwnerNotification({
+      type: "PAYMENT_VERIFY_REQUEST",
+      orderId: ord.orderId,
+      title: `🔔 Verify Payment ₹${ord.total} • #${ord.orderId}`,
+      message: `${ord.customer?.name || "Customer"} tapped "I Have Paid". Open Live Orders and click ✅ Verify Paid or ❌ Not Paid.`
+    });
+
+    if (ownerPhoneClean) {
+      await sendWhatsAppMessage(ownerPhoneClean, {
+        type: "interactive",
+        interactive: {
+          type: "button",
+          header: { type: "text", text: `🔔 Verify Payment #${ord.orderId}` },
+          body: {
+            text: `Customer *${ord.customer?.name || "Guest"}* (${ord.customer?.phone || ""}) clicked *I Have Paid* for *₹${ord.total}*.\nCheck your bank/UPI app & tap below:`
+          },
+          action: {
+            buttons: [
+              { type: "reply", reply: { id: `OWNER_APPROVE_PAY_${ord.orderId}`, title: "✅ Verify Paid" } },
+              { type: "reply", reply: { id: `OWNER_REJECT_PAY_${ord.orderId}`, title: "❌ Not Paid" } }
+            ]
+          }
+        }
+      });
+    }
+
+    const reply = {
+      type: "text",
+      text: {
+        body: `⏳ *Payment Verification Sent (#${ord.orderId})*\nWe've notified the kitchen owner to verify *₹${ord.total}*.\nOnce verified, you'll receive your confirmed order & invoice right here! 🙏`
+      }
+    };
+    await sendWhatsAppMessage(session.phone, reply);
+    return { session, reply };
+  }
 
   // WhatsApp Bot Automation Disabled Toggle (for now)
   if (db.config?.whatsappBotEnabled === false || db.config?.automations?.whatsappBotEnabled === false) {
