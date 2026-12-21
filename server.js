@@ -276,17 +276,17 @@ function classifyDishCuisineAndSubCat(item) {
     return { cuisine: "Punjabi", subCategory: "Punjabi Bhaji" };
   }
   if (
-    /egg chilly|chicken ghee|chicken ghe roast|chicken pakoda|chicken crispy|chicken chilly|chicken lollypop|chicken lolly|chicken manchurian|chicken schezwan|chicken 65|prawns garlic|prawns butter garlic|prawns manchurian|prawns chilly/i.test(nm)
+    /egg chilly|egg pakoda|chicken ghee|chicken ghe roast|chicken pakoda|chicken crispy|chicken chilly|chicken lollypop|chicken lolly|chicken manchurian|chicken schezwan|chicken 65|prawns garlic|prawns butter garlic|prawns manchurian|prawns chilly|prawns koliwada/i.test(nm)
   ) {
     return { cuisine: "Punjabi", subCategory: "Non-Veg Starters" };
   }
   if (
-    /chicken kadai|chicken handi|chicken bhuna|chicken do pyaza|chicken tawa|kadai mutton|mutton handi/i.test(nm)
+    /chicken kadai|chicken handi|chicken bhuna|chicken do pyaza|chicken tawa|chicken kheema|chicken kharda \(boneless\)|kadai mutton|mutton handi/i.test(nm)
   ) {
     return { cuisine: "Punjabi", subCategory: "Non-Veg Main Course" };
   }
   if (
-    /dal khichdi|green piece pulav|green peas pulav|lemon rice|hydrabadi biryani|hyderabadi biryani|paneer pulav|paneer biryani|mushroom biryani|paneer mushroom biryani|egg pulav|egg biryani/i.test(nm)
+    /dal khichdi|green piece pulav|green peas pulav|lemon rice|hydrabadi biryani|hyderabadi biryani|paneer pulav|paneer biryani|mushroom biryani|paneer mushroom biryani|egg pulav|egg biryani|prawns bhat/i.test(nm)
   ) {
     return { cuisine: "Punjabi", subCategory: "Rice & Biryani" };
   }
