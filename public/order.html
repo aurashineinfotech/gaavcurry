@@ -1863,11 +1863,15 @@
         `;
       }).join("");
 
-      // Smart Free Delivery / Thali Welcome Solkadhi Progress Banner
+      // Smart Free Delivery / Dine-In / Takeaway / Thali Welcome Solkadhi Progress Banner
       const prog = document.getElementById("freeOfferProgress");
       const freeMin = webState.freeDelivMin || 499;
       const freeMaxKm = webState.freeDeliveryMaxKm || 6;
-      if (!webState.freeDeliveryEnabled) {
+      if (webState.isDineIn) {
+        prog.innerHTML = `🍽️ <strong>Dine-In (${esc(webState.tableNo)})</strong> • Freshly served at your table${hasThali ? " • 🎁 <strong>Free Solkadhi</strong> with Thali!" : ""}`;
+      } else if (webState.isTakeaway) {
+        prog.innerHTML = `🛍️ <strong>Takeaway Self-Pickup</strong> • ₹0 Delivery Charges${hasThali ? " • 🎁 <strong>Free Solkadhi</strong> with Thali!" : ""}`;
+      } else if (!webState.freeDeliveryEnabled) {
         prog.innerHTML = hasThali
           ? `🎁 <strong>Free Solkadhi</strong> with Thali • 🛍️ Takeaway has <strong>₹0 Delivery</strong>!`
           : `🛵 Live delivery rates apply • 🛍️ Switch to <strong>Takeaway</strong> for <strong>₹0 Delivery</strong>!`;
@@ -2046,7 +2050,7 @@
         }
         const packRowEl = document.getElementById("billPackingRow");
         const delivRowEl = document.getElementById("billDeliveryRow");
-        if (packRowEl) packRowEl.style.display = webState.isDineIn ? "none" : "flex";
+        if (packRowEl) packRowEl.style.display = (webState.isDineIn || (webState.isTakeaway && !(p.packingCharge > 0))) ? "none" : "flex";
         if (delivRowEl) delivRowEl.style.display = webState.isPickupOrDineIn ? "none" : "flex";
         document.getElementById("billPacking").textContent = p.packingCharge > 0 ? `₹${p.packingCharge}` : "FREE";
         document.getElementById("billDelivery").textContent = p.isFreeDelivery ? "FREE (₹0)" : `₹${p.deliveryCharge}`;
