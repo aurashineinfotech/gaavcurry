@@ -58,19 +58,73 @@ function playKitchenOrderBell(urgent = false) {
 
   try {
     const now = ctx.currentTime;
-    const notes = urgent ? [880, 1174.66, 880, 1318.51] : [783.99, 1046.5, 1318.51];
-    notes.forEach((freq, idx) => {
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.setValueAtTime(-12, now);
+    comp.ratio.setValueAtTime(8, now);
+    comp.connect(ctx.destination);
+
+    // Loud, unmistakable double-ring kitchen alarm for NEW orders
+    const pattern = urgent
+      ? [
+          { f: 987.77, t: 0.0, d: 0.16 },
+          { f: 1318.51, t: 0.14, d: 0.16 },
+          { f: 1567.98, t: 0.28, d: 0.24 },
+          { f: 987.77, t: 0.62, d: 0.16 },
+          { f: 1318.51, t: 0.76, d: 0.16 },
+          { f: 1567.98, t: 0.90, d: 0.30 }
+        ]
+      : [
+          { f: 880, t: 0.0, d: 0.15 },
+          { f: 1174.66, t: 0.14, d: 0.18 },
+          { f: 1567.98, t: 0.28, d: 0.25 }
+        ];
+
+    pattern.forEach(({ f, t, d }) => {
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc1.type = "triangle";
+      osc2.type = "square";
+      osc1.frequency.setValueAtTime(f, now + t);
+      osc2.frequency.setValueAtTime(f * 2, now + t);
+      gain.gain.setValueAtTime(0.001, now + t);
+      gain.gain.exponentialRampToValueAtTime(urgent ? 0.85 : 0.6, now + t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + t + d);
+      osc1.connect(gain);
+      osc2.connect(gain);
+      gain.connect(comp);
+      osc1.start(now + t);
+      osc2.start(now + t);
+      osc1.stop(now + t + d + 0.02);
+      osc2.stop(now + t + d + 0.02);
+    });
+  } catch (_) {}
+}
+
+// Distinct gentle 2-note "Ding-Dong" ONLY for general notifications (separate from Order Ring!)
+function playNotificationChime() {
+  if (!state.soundEnabled) return;
+  const ctx = ensureAudioContext();
+  if (!ctx) return;
+
+  try {
+    const now = ctx.currentTime;
+    const notes = [
+      { f: 587.33, t: 0.0, d: 0.20 },
+      { f: 880.0, t: 0.18, d: 0.28 }
+    ];
+    notes.forEach(({ f, t, d }) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = urgent ? "triangle" : "sine";
-      osc.frequency.setValueAtTime(freq, now + idx * 0.16);
-      gain.gain.setValueAtTime(0.001, now + idx * 0.16);
-      gain.gain.exponentialRampToValueAtTime(0.32, now + idx * 0.16 + 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.16 + 0.28);
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(f, now + t);
+      gain.gain.setValueAtTime(0.001, now + t);
+      gain.gain.exponentialRampToValueAtTime(0.36, now + t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + t + d);
       osc.connect(gain);
       gain.connect(ctx.destination);
-      osc.start(now + idx * 0.16);
-      osc.stop(now + idx * 0.16 + 0.3);
+      osc.start(now + t);
+      osc.stop(now + t + d + 0.02);
     });
   } catch (_) {}
 }
@@ -136,7 +190,9 @@ function getUnacknowledgedRingingOrders() {
 
 const _desktopNotifiedOrderIds = new Set();
 const _autoPrintedKotIds = new Set();
+const _seenNotifIds = new Set();
 let _initialKotSeedDone = false;
+let _initialNotifSeedDone = false;
 
 function evaluateKitchenBellQueue() {
   const ringingOrders = getUnacknowledgedRingingOrders();
@@ -170,7 +226,7 @@ function evaluateKitchenBellQueue() {
           return;
         }
         playKitchenOrderBell(true);
-      }, 6500);
+      }, 4500);
     }
   } else if (_bellIntervalId) {
     clearInterval(_bellIntervalId);
@@ -601,6 +657,18 @@ async function fetchBootstrap(silent = false) {
     state.operatingStatus = data.operatingStatus || {};
     state.integrationReadiness = data.integrationReadiness || {};
     state.ownerNotifications = data.ownerNotifications || [];
+    if (!_initialNotifSeedDone) {
+      state.ownerNotifications.forEach((n) => _seenNotifIds.add(n.id));
+      _initialNotifSeedDone = true;
+    } else {
+      const newGeneralNotifs = state.ownerNotifications.filter(
+        (n) => n.id && !_seenNotifIds.has(n.id) && !["NEW_ORDER", "PAYMENT_CONFIRMED", "PAYMENT_VERIFY_REQUEST"].includes(n.type)
+      );
+      state.ownerNotifications.forEach((n) => { if (n.id) _seenNotifIds.add(n.id); });
+      if (newGeneralNotifs.length > 0 && getUnacknowledgedRingingOrders().length === 0) {
+        playNotificationChime();
+      }
+    }
     if (data.borzoWallet) {
       state.borzoWallet = data.borzoWallet;
       updateBorzoWalletUI(data.borzoWallet);
