@@ -1023,8 +1023,8 @@
       <!-- Fleet Logistics -->
       <div class="card-box">
         <div class="card-box-header">
-          <span class="card-label">🛵 Hyperlocal Fleet Delivery</span>
-          <span style="font-size:0.7rem; font-weight:800; color:#0284c7; background:#e0f2fe; padding:2px 8px; border-radius:12px;">Express Delivery</span>
+          <span class="card-label" id="logisticsTitleLabel">🛵 Hyperlocal Fleet Delivery</span>
+          <span id="logisticsBadgeLabel" style="font-size:0.7rem; font-weight:800; color:#0284c7; background:#e0f2fe; padding:2px 8px; border-radius:12px;">Express Delivery</span>
         </div>
         <p style="font-size:0.86rem; font-weight:800; color:#0f172a;" id="displayRiderName">2-Wheeler Express Delivery</p>
         <p style="font-size:0.78rem; color:#64748b;" id="displaySlotTime">Delivery Slot: Deliver Now</p>
@@ -1055,12 +1055,12 @@
     <div class="customer-info-box">
       <div class="customer-grid">
         <div>
-          <div class="cust-heading">Billed &amp; Delivered To</div>
+          <div class="cust-heading" id="custHeadingLeft">Billed &amp; Delivered To</div>
           <div class="cust-name" id="displayCustomerName">Customer Name</div>
           <div class="cust-phone" id="displayCustomerPhone">📞 +91 98765 43210</div>
         </div>
         <div>
-          <div class="cust-heading">Dropoff Location &amp; Landmark</div>
+          <div class="cust-heading" id="custHeadingRight">Dropoff Location &amp; Landmark</div>
           <div class="cust-address" id="displayCustomerAddress">Flat 302, Nahar Amrit Shakti, Chandivali, Mumbai</div>
           <div class="cust-landmark" id="displayCustomerLandmark">Near Chandivali Studio • 1.4 km from Kitchen</div>
         </div>
@@ -1226,17 +1226,48 @@
         logBarEl.style.gridTemplateColumns = "1fr";
       }
 
-      // 3. Logistics & Rider
+      // 3. Logistics & Rider / Channel
+      const isDineIn = order.orderType === "DINE_IN";
+      const isTakeaway = order.orderType === "TAKEAWAY";
+      const isPickupOrDineIn = isDineIn || isTakeaway;
+
+      const logTitleEl = document.getElementById("logisticsTitleLabel");
+      const logBadgeEl = document.getElementById("logisticsBadgeLabel");
       const riderNameEl = document.getElementById("displayRiderName");
       const slotTimeEl = document.getElementById("displaySlotTime");
       const liveMapBtn = document.getElementById("btnLiveMapTracker");
+      const custHeadLeft = document.getElementById("custHeadingLeft");
+      const custHeadRight = document.getElementById("custHeadingRight");
 
-      riderNameEl.textContent = `${order.partner?.name || "Express Delivery"} (${order.partner?.bike || "2-Wheeler"})`;
-      slotTimeEl.textContent = `Delivery Slot: ${order.deliverySlot || "Deliver Now"}`;
-
-      if (order.partner?.trackingUrl) {
-        liveMapBtn.href = order.partner.trackingUrl;
-        liveMapBtn.style.display = "inline-flex";
+      if (isDineIn) {
+        if (logTitleEl) logTitleEl.textContent = "🍽️ Dine-In Service";
+        if (logBadgeEl) {
+          logBadgeEl.textContent = "Table Service";
+          logBadgeEl.style.background = "#fef3c7";
+          logBadgeEl.style.color = "#92400e";
+        }
+        riderNameEl.textContent = `Dine-In • ${order.tableNo || order.customer?.landmark || "Table"}`;
+        slotTimeEl.textContent = "Order Type: Dine-In (Served at Table)";
+        if (custHeadLeft) custHeadLeft.textContent = "Billed To";
+        if (custHeadRight) custHeadRight.textContent = "Table & Service Details";
+      } else if (isTakeaway) {
+        if (logTitleEl) logTitleEl.textContent = "🛍️ Takeaway / Self-Pickup";
+        if (logBadgeEl) {
+          logBadgeEl.textContent = "Counter Pickup";
+          logBadgeEl.style.background = "#dbeafe";
+          logBadgeEl.style.color = "#1e40af";
+        }
+        riderNameEl.textContent = "Self-Pickup • Chandivali Kitchen";
+        slotTimeEl.textContent = `Pickup: ${order.deliverySlot || "Ready in 20–25 mins"}`;
+        if (custHeadLeft) custHeadLeft.textContent = "Billed To";
+        if (custHeadRight) custHeadRight.textContent = "Pickup Location";
+      } else {
+        riderNameEl.textContent = `${order.partner?.name || "Express Delivery"} (${order.partner?.bike || "2-Wheeler"})`;
+        slotTimeEl.textContent = `Delivery Slot: ${order.deliverySlot || "Deliver Now"}`;
+        if (order.partner?.trackingUrl) {
+          liveMapBtn.href = order.partner.trackingUrl;
+          liveMapBtn.style.display = "inline-flex";
+        }
       }
 
       // 4. Customer Info
@@ -1285,20 +1316,31 @@
         document.getElementById("valThaliExtra").textContent = `+₹${extraAmt}`;
       }
 
-      // Packaging
+      // Packaging & Delivery (hidden for Dine-In / Takeaway unless > 0)
+      const packRow = document.getElementById("rowPackaging");
       const packEl = document.getElementById("displayPackagingVal");
-      if (order.packingCharge && order.packingCharge > 0) {
-        packEl.textContent = `₹${order.packingCharge}`;
+      if (isPickupOrDineIn && !(order.packingCharge > 0)) {
+        if (packRow) packRow.style.display = "none";
       } else {
-        packEl.innerHTML = `<span class="pill-free">FREE / WAIVED (₹0)</span>`;
+        if (packRow) packRow.style.display = "flex";
+        if (order.packingCharge && order.packingCharge > 0) {
+          packEl.textContent = `₹${order.packingCharge}`;
+        } else {
+          packEl.innerHTML = `<span class="pill-free">FREE / WAIVED (₹0)</span>`;
+        }
       }
 
-      // Delivery
+      const delRow = document.getElementById("rowDeliveryFee");
       const delEl = document.getElementById("displayDeliveryVal");
-      if (order.deliveryCharge === 0 || order.isFreeDelivery) {
-        delEl.innerHTML = `<span class="pill-free">FREE DELIVERY (₹0)</span>`;
+      if (isPickupOrDineIn && !(order.deliveryCharge > 0)) {
+        if (delRow) delRow.style.display = "none";
       } else {
-        delEl.textContent = `₹${order.deliveryCharge}`;
+        if (delRow) delRow.style.display = "flex";
+        if (order.deliveryCharge === 0 || order.isFreeDelivery) {
+          delEl.innerHTML = `<span class="pill-free">FREE DELIVERY (₹0)</span>`;
+        } else {
+          delEl.textContent = `₹${order.deliveryCharge}`;
+        }
       }
 
       // GST Tax
@@ -1318,20 +1360,42 @@
       const paymentTitle = document.getElementById("displayPaymentTitle");
       const paymentSub = document.getElementById("displayPaymentSub");
 
+      const paySt = String(order.payment?.status || "").toUpperCase();
+      const isPaidSt = ["PAID", "CAPTURED", "SUCCESS"].includes(paySt);
       const isCOD = order.payment?.method === "COD";
-      if (isCOD) {
+      const isCounter = order.payment?.method === "COUNTER" || paySt === "PAY_AT_COUNTER";
+      if (isCOD && !isPaidSt) {
         stampBorder.style.borderColor = "#d97706";
         stampBorder.style.color = "#d97706";
         paymentTitle.textContent = "💵 CASH ON DELIVERY";
         paymentTitle.style.color = "#b45309";
         paymentSub.textContent = `Pay ₹${order.total} in cash to delivery rider at doorstep`;
         paymentSub.style.color = "#b45309";
+      } else if (isCounter && !isPaidSt) {
+        stampBorder.style.borderColor = "#d97706";
+        stampBorder.style.color = "#d97706";
+        paymentTitle.textContent = "💵 PAY VIA COUNTER";
+        paymentTitle.style.color = "#b45309";
+        paymentSub.textContent = `Pay ₹${order.total} at the counter`;
+        paymentSub.style.color = "#b45309";
+      } else if (!isPaidSt) {
+        stampBorder.style.borderColor = "#dc2626";
+        stampBorder.style.color = "#dc2626";
+        paymentTitle.textContent = paySt === "EXPIRED" ? "❌ ORDER CANCELLED" : "⏳ PAYMENT PENDING";
+        paymentTitle.style.color = "#991b1b";
+        paymentSub.textContent = paySt === "EXPIRED" ? "Payment window expired" : "Awaiting payment verification";
+        paymentSub.style.color = "#991b1b";
       } else {
         stampBorder.style.borderColor = "#059669";
         stampBorder.style.color = "#059669";
-        paymentTitle.textContent = "✅ PAID VIA RAZORPAY UPI";
+        const providerStr = String(order.payment?.provider || "");
+        paymentTitle.textContent = isCounter
+          ? "✅ PAID AT COUNTER"
+          : providerStr.toLowerCase().includes("cashfree")
+            ? "✅ PAID VIA CASHFREE"
+            : "✅ PAID VIA UPI";
         paymentTitle.style.color = "#065f46";
-        paymentSub.textContent = `Ref: ${order.payment?.razorpayPaymentId || "pay_GaaV_verified"} • 100% Tax Settled`;
+        paymentSub.textContent = `Ref: ${order.payment?.razorpayPaymentId || order.payment?.cashfreeOrderId || order.orderId} • 100% Tax Settled`;
         paymentSub.style.color = "#047857";
       }
     }
