@@ -304,7 +304,9 @@ function scheduleOrderAfterPayment(order, now = new Date()) {
     return order;
   }
 
-  const prepDelayMins = Math.max(1, Number(db.config?.borzoPrepDelayMins ?? 15));
+  const totalItemQty = (order.items || []).reduce((sum, i) => sum + (Number(i.qty) || 1), 0);
+  const prepDelayMins = totalItemQty > 5 ? 20 : 10;
+  order.prepDelayMins = prepDelayMins;
   const wakeupLeadMins = Math.max(15, Number(db.config?.preOrderWakeupLeadMins ?? 60));
   const autoDispatchEnabled =
     db.config?.autoAssignPorter !== false &&

@@ -5184,7 +5184,8 @@ app.post("/api/webhooks/razorpay", async (req, res) => {
     }
 
     const invoiceUrl = getInvoiceUrl(order.orderId);
-    const prepDelayMins = Number(db.config?.borzoPrepDelayMins ?? 15);
+    const totalItemQty = (order.items || []).reduce((sum, i) => sum + (Number(i.qty) || 1), 0);
+    const prepDelayMins = Number(order.prepDelayMins ?? (totalItemQty > 5 ? 20 : 10));
     const borzoTimeStr = order.borzoScheduledAt ? formatTimeIST(order.borzoScheduledAt) : `in ${prepDelayMins} mins`;
     const itemSummary = (order.items || []).map((i) => `${i.name} x${i.qty}`).join(", ");
 
@@ -5194,17 +5195,17 @@ app.post("/api/webhooks/razorpay", async (req, res) => {
       title: `💳 PAID ₹${order.total} • #${order.orderId} (${order.deliverySlot})`,
       message:
         order.orderType === "PRE_ORDER" && order.status === "Scheduled"
-          ? `Slot Order Scheduled! Kitchen wakeup at ${formatTimeIST(order.prepStartAt)} • Borzo auto-books at ${borzoTimeStr}`
-          : `Start Cooking Now! Borzo auto-books at ${borzoTimeStr} (${prepDelayMins}m prep)`
+          ? `Slot Order Scheduled! Kitchen wakeup at ${formatTimeIST(order.prepStartAt)} • Rider auto-books at ${borzoTimeStr}`
+          : `Start Cooking Now! Rider auto-books at ${borzoTimeStr} (${prepDelayMins}m prep • ${totalItemQty} items)`
     });
 
     // Notify customer on WhatsApp that payment is verified & share accurate prep/dispatch timeline
     const custTimelineMsg =
       order.orderType === "PRE_ORDER" && order.status === "Scheduled"
-        ? `📅 *Scheduled Slot:* ${order.deliverySlot}\n⏰ *Kitchen Prep Starts:* ${formatTimeIST(order.prepStartAt)} (1 hr before slot)\n🛵 *Borzo Auto-Dispatch:* ${borzoTimeStr}`
+        ? `📅 *Scheduled Slot:* ${order.deliverySlot}\n⏰ *Kitchen Prep Starts:* ${formatTimeIST(order.prepStartAt)} (1 hr before slot)\n🛵 *Express Rider Auto-Dispatch:* ${borzoTimeStr}`
         : order.orderType === "PRE_ORDER"
-          ? `📅 *Delivery Slot:* ${order.deliverySlot}\n👨‍🍳 *Kitchen Status:* Cooking Fresh Now for Your Slot!\n🛵 *Borzo Rider Auto-Books:* ${borzoTimeStr}`
-          : `👨‍🍳 *Kitchen Status:* Cooking Fresh Meal Now!\n🛵 *Borzo Rider Auto-Books:* ${borzoTimeStr} (in ~${prepDelayMins} mins once packed)`;
+          ? `📅 *Delivery Slot:* ${order.deliverySlot}\n👨‍🍳 *Kitchen Status:* Cooking Fresh Now for Your Slot!\n🛵 *Express Rider Auto-Books:* ${borzoTimeStr}`
+          : `👨‍🍳 *Kitchen Status:* Cooking Fresh Meal Now!\n🛵 *Express Rider Auto-Books:* ${borzoTimeStr} (in ~${prepDelayMins} mins once packed)`;
 
     await sendWhatsAppMessage(order.customer.phone, {
       type: "text",
