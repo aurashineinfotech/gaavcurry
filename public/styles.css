@@ -934,57 +934,6 @@ body {
   display: none;
 }
 
-/* Expand collapsed sidebar smoothly on mouse hover */
-@media (hover: hover) {
-  .admin-sidebar.collapsed:hover {
-    width: 240px;
-    box-shadow: 6px 0 24px rgba(15, 23, 42, 0.12);
-    z-index: 120;
-  }
-  .admin-sidebar.collapsed:hover .sidebar-header {
-    padding: 12px 14px;
-    justify-content: space-between;
-  }
-  .admin-sidebar.collapsed:hover .sidebar-brand-mini {
-    display: flex !important;
-  }
-  .admin-sidebar.collapsed:hover .btn-sidebar-collapse {
-    margin: 0;
-  }
-  .admin-sidebar.collapsed:hover .sidebar-scrollable {
-    padding: 10px 8px;
-  }
-  .admin-sidebar.collapsed:hover .sidebar-category {
-    margin-bottom: 14px;
-  }
-  .admin-sidebar.collapsed:hover .category-label {
-    display: block !important;
-  }
-  .admin-sidebar.collapsed:hover .sidebar-nav-list {
-    align-items: stretch;
-  }
-  .admin-sidebar.collapsed:hover .sidebar-nav-item {
-    width: 100%;
-    height: auto;
-    justify-content: flex-start;
-    padding: 9px 12px;
-    gap: 10px;
-    border-radius: 8px;
-  }
-  .admin-sidebar.collapsed:hover .sidebar-nav-item .nav-text {
-    display: inline !important;
-  }
-  .admin-sidebar.collapsed:hover .sidebar-nav-badge {
-    display: inline-flex !important;
-  }
-  .admin-sidebar.collapsed:hover .sidebar-pulse-widget {
-    display: block;
-  }
-  .admin-sidebar.collapsed:hover .sidebar-collapsed-pulse {
-    display: none !important;
-  }
-}
-
 .pulse-widget-header {
   display: flex;
   align-items: center;
