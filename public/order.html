@@ -702,14 +702,18 @@
 
         <div id="dineInPaymentBox" class="form-group" style="display:none; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:10px 12px;">
           <label style="margin-bottom:8px; display:block;">💳 How would you like to pay?</label>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:8px;">
             <label id="payOptOnlineCard" style="display:flex; align-items:center; justify-content:flex-start; gap:8px; background:#f0fdf4; border:1.5px solid #16a34a; border-radius:9px; padding:10px 12px; cursor:pointer; font-size:0.78rem; font-weight:800; color:#0f172a; margin:0;">
-              <input type="radio" name="dineInPayMode" value="UPI_NOW" checked onchange="updateDineInSubmitLabel()" style="width:17px !important; height:17px; margin:0; padding:0; flex-shrink:0; accent-color:#16a34a;" />
+              <input type="radio" name="dineInPayMode" value="CASHFREE" checked onchange="updateDineInSubmitLabel()" style="width:17px !important; height:17px; margin:0; padding:0; flex-shrink:0; accent-color:#16a34a;" />
               <span style="line-height:1.25;">⚡ Pay Online (Cashfree)</span>
+            </label>
+            <label id="payOptManualUpiCard" style="display:flex; align-items:center; justify-content:flex-start; gap:8px; background:#fff; border:1.5px solid #cbd5e1; border-radius:9px; padding:10px 12px; cursor:pointer; font-size:0.78rem; font-weight:800; color:#0f172a; margin:0;">
+              <input type="radio" name="dineInPayMode" value="MANUAL_UPI" onchange="updateDineInSubmitLabel()" style="width:17px !important; height:17px; margin:0; padding:0; flex-shrink:0; accent-color:#16a34a;" />
+              <span style="line-height:1.25;">📲 Manual UPI QR</span>
             </label>
             <label id="payOptCounterCard" style="display:flex; align-items:center; justify-content:flex-start; gap:8px; background:#fff; border:1.5px solid #cbd5e1; border-radius:9px; padding:10px 12px; cursor:pointer; font-size:0.78rem; font-weight:800; color:#0f172a; margin:0;">
               <input type="radio" name="dineInPayMode" value="PAY_AT_COUNTER" onchange="updateDineInSubmitLabel()" style="width:17px !important; height:17px; margin:0; padding:0; flex-shrink:0; accent-color:#16a34a;" />
-              <span style="line-height:1.25;">💵 Manual Payment (Counter / Cash / UPI)</span>
+              <span style="line-height:1.25;">💵 Pay at Counter</span>
             </label>
           </div>
           <div id="manualUpiInfoBox" style="display:none; margin-top:8px; background:#fffbeb; border:1px solid #fcd34d; border-radius:8px; padding:10px; font-size:0.76rem; color:#78350f;">
@@ -855,9 +859,13 @@
       const cfg = String(webState.checkoutPaymentMode || "BOTH").toUpperCase();
       const diPay = document.getElementById("dineInPaymentBox");
       const onlineCard = document.getElementById("payOptOnlineCard");
+      const manualUpiCard = document.getElementById("payOptManualUpiCard");
       const counterCard = document.getElementById("payOptCounterCard");
       const onlineRadio = onlineCard?.querySelector('input[type="radio"]');
+      const manualUpiRadio = manualUpiCard?.querySelector('input[type="radio"]');
       const counterRadio = counterCard?.querySelector('input[type="radio"]');
+
+      const allowCounter = Boolean(webState.isPickupOrDineIn);
 
       if (cfg === "CASHFREE") {
         if (diPay) diPay.style.display = "none";
@@ -865,48 +873,75 @@
       } else if (cfg === "MANUAL") {
         if (diPay) diPay.style.display = "block";
         if (onlineCard) onlineCard.style.display = "none";
-        if (counterCard) counterCard.style.display = "flex";
-        if (counterRadio) counterRadio.checked = true;
+        if (manualUpiCard) manualUpiCard.style.display = "flex";
+        if (counterCard) counterCard.style.display = allowCounter ? "flex" : "none";
+        if (!allowCounter && manualUpiRadio) {
+          manualUpiRadio.checked = true;
+        } else if (allowCounter && (!manualUpiRadio?.checked && !counterRadio?.checked)) {
+          if (counterRadio) counterRadio.checked = true;
+        }
       } else {
         if (diPay) diPay.style.display = "block";
         if (onlineCard) onlineCard.style.display = "flex";
-        if (counterCard) counterCard.style.display = "flex";
+        if (manualUpiCard) manualUpiCard.style.display = "flex";
+        if (counterCard) counterCard.style.display = allowCounter ? "flex" : "none";
+        if (!allowCounter && counterRadio?.checked && onlineRadio) {
+          onlineRadio.checked = true;
+        }
       }
       updateDineInSubmitLabel();
     };
 
+    window.getSelectedCheckoutPayMode = function () {
+      const cfg = String(webState.checkoutPaymentMode || "BOTH").toUpperCase();
+      if (cfg === "CASHFREE") return "CASHFREE";
+      const checked = document.querySelector('input[name="dineInPayMode"]:checked')?.value;
+      if (cfg === "MANUAL") {
+        if (!webState.isPickupOrDineIn) return "MANUAL_UPI";
+        return checked === "MANUAL_UPI" ? "MANUAL_UPI" : "PAY_AT_COUNTER";
+      }
+      if (!webState.isPickupOrDineIn && checked === "PAY_AT_COUNTER") return "CASHFREE";
+      return checked || "CASHFREE";
+    };
+
     window.updateDineInSubmitLabel = function () {
       const btn = document.getElementById("btnSubmitWebOrder");
-      const cfg = String(webState.checkoutPaymentMode || "BOTH").toUpperCase();
-      const mode = cfg === "MANUAL"
-        ? "PAY_AT_COUNTER"
-        : cfg === "CASHFREE"
-          ? "UPI_NOW"
-          : (document.querySelector('input[name="dineInPayMode"]:checked')?.value || "UPI_NOW");
+      const mode = getSelectedCheckoutPayMode();
       const onlineCard = document.getElementById("payOptOnlineCard");
+      const manualUpiCard = document.getElementById("payOptManualUpiCard");
       const counterCard = document.getElementById("payOptCounterCard");
       const manualBox = document.getElementById("manualUpiInfoBox");
-      if (manualBox) manualBox.style.display = mode === "PAY_AT_COUNTER" ? "block" : "none";
-      if (onlineCard && counterCard) {
-        onlineCard.style.borderColor = mode === "UPI_NOW" ? "#16a34a" : "#cbd5e1";
-        onlineCard.style.background = mode === "UPI_NOW" ? "#f0fdf4" : "#fff";
+      if (manualBox) manualBox.style.display = mode === "MANUAL_UPI" ? "block" : "none";
+      if (onlineCard) {
+        onlineCard.style.borderColor = mode === "CASHFREE" ? "#16a34a" : "#cbd5e1";
+        onlineCard.style.background = mode === "CASHFREE" ? "#f0fdf4" : "#fff";
+      }
+      if (manualUpiCard) {
+        manualUpiCard.style.borderColor = mode === "MANUAL_UPI" ? "#16a34a" : "#cbd5e1";
+        manualUpiCard.style.background = mode === "MANUAL_UPI" ? "#f0fdf4" : "#fff";
+      }
+      if (counterCard) {
         counterCard.style.borderColor = mode === "PAY_AT_COUNTER" ? "#16a34a" : "#cbd5e1";
         counterCard.style.background = mode === "PAY_AT_COUNTER" ? "#f0fdf4" : "#fff";
       }
       if (!btn) return;
       if (!webState.isPickupOrDineIn) {
-        btn.textContent = mode === "PAY_AT_COUNTER"
-          ? "✅ Place Order (Manual Payment)"
+        btn.textContent = mode === "MANUAL_UPI"
+          ? "📲 Place Order & Pay via UPI QR"
           : "💳 Proceed to Cashfree Payment";
         return;
       }
       if (webState.isDineIn) {
         btn.textContent = mode === "PAY_AT_COUNTER"
-          ? `✅ Place Dine-In Order (${webState.tableNo}) — Manual / Counter`
+          ? `✅ Place Dine-In Order (${webState.tableNo}) — Pay at Counter`
+          : mode === "MANUAL_UPI"
+          ? `📲 Place Dine-In Order (${webState.tableNo}) — Pay via UPI QR`
           : `⚡ Place Dine-In Order (${webState.tableNo}) & Pay (Cashfree)`;
       } else {
         btn.textContent = mode === "PAY_AT_COUNTER"
-          ? "✅ Place Takeaway Order — Manual / Counter"
+          ? "✅ Place Takeaway Order — Pay at Counter"
+          : mode === "MANUAL_UPI"
+          ? "📲 Place Takeaway Order — Pay via UPI QR"
           : "⚡ Place Takeaway Order & Pay (Cashfree)";
       }
     };
@@ -973,7 +1008,7 @@
         if (diBanner) diBanner.style.display = "block";
         if (diText) diText.innerHTML = `🍽️ Dine-In Order — <span id="dineInCheckoutTableLabel">${esc(webState.tableNo)}</span>`;
         if (diTableWrap) diTableWrap.style.display = "flex";
-        if (diPay) diPay.style.display = "block";
+        if (diPay) syncOwnerPaymentModeUI();
         if (slotGrp) slotGrp.style.display = "none";
         if (packRow) packRow.style.display = "none";
         if (delivRow) delivRow.style.display = "none";
@@ -2083,12 +2118,7 @@
       btn.textContent = "⏳ Creating Order...";
 
       try {
-        const cfgPay = String(webState.checkoutPaymentMode || "BOTH").toUpperCase();
-        const paymentMode = cfgPay === "MANUAL"
-          ? "PAY_AT_COUNTER"
-          : cfgPay === "CASHFREE"
-            ? "UPI_NOW"
-            : (document.querySelector('input[name="dineInPayMode"]:checked')?.value || "UPI_NOW");
+        const paymentMode = getSelectedCheckoutPayMode();
         const res = await fetch("/api/public/web-order", {
           method: "POST",
           headers: { "Content-Type": "application/json" },

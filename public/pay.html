@@ -215,6 +215,23 @@
         </button>
       </div>
 
+      <!-- Option 2: Manual UPI QR + "I Have Paid" -->
+      <div id="manualPayWrap" class="hidden" style="text-align:center; margin-bottom:14px;">
+        <div id="manualRejectAlert" class="hidden" style="background:#fef2f2; border:1px solid #fecaca; color:#991b1b; padding:10px 12px; border-radius:10px; font-size:0.8rem; font-weight:700; margin-bottom:10px;">
+          ⚠️ Payment not received yet! Please complete the UPI payment below and tap <strong>I Have Paid</strong> again.
+        </div>
+        <div id="manualQrBox" style="background:#fff; border:1.5px solid #cbd5e1; border-radius:14px; padding:14px; display:inline-block; margin-bottom:10px;"></div>
+        <div style="font-size:0.8rem; color:#334155; font-weight:700; margin-bottom:8px;">
+          UPI ID: <code id="manualPayUpiId" style="background:#ecfdf5; color:#065f46; padding:3px 7px; border-radius:6px; font-weight:800;"></code>
+          <button type="button" onclick="copyUpiId()" style="margin-left:6px; border:1px solid #059669; background:#fff; color:#065f46; border-radius:6px; padding:3px 8px; font-size:0.74rem; font-weight:800; cursor:pointer;">📋 Copy</button>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <a id="manualUpiAppLink" href="#" style="display:block; padding:11px; border-radius:10px; background:#eff6ff; border:1px solid #93c5fd; color:#1e40af; text-decoration:none; font-weight:800; font-size:0.86rem;">📱 Open UPI App (GPay / PhonePe / Paytm)</a>
+          <button type="button" id="btnClaimPaid" class="btn-confirm-paid" style="background:#065f46;" onclick="claimManualPaid()">✅ I Have Paid</button>
+        </div>
+        <div style="margin-top:8px; font-size:0.74rem; color:#64748b;">⏱️ Order auto-cancels if payment is not completed within 20 minutes.</div>
+      </div>
+
       <div class="order-meta" id="orderSummaryMeta"></div>
 
       <div id="payStatusBanner" class="status-box hidden"></div>
@@ -277,6 +294,7 @@
         }
 
         currentTrackUrl = data.trackUrl || "";
+        currentUpiId = data.upiId || "";
         if (!isSilentPoll) {
           loadingEl.classList.add("hidden");
           mainEl.classList.remove("hidden");
@@ -291,6 +309,12 @@
             document.getElementById("cashfreeWrap").classList.remove("hidden");
           } else {
             cashfreeActiveMode = false;
+            const qrBox = document.getElementById("manualQrBox");
+            if (qrBox && data.qrSvg) qrBox.innerHTML = data.qrSvg;
+            const upiEl = document.getElementById("manualPayUpiId");
+            if (upiEl) upiEl.textContent = currentUpiId;
+            const appLink = document.getElementById("manualUpiAppLink");
+            if (appLink && data.upiUri) appLink.href = data.upiUri;
           }
 
           document.getElementById("orderSummaryMeta").innerHTML =
@@ -298,7 +322,7 @@
             `<strong>Slot:</strong> ${escapeHtml(data.deliverySlot)}`;
         }
 
-        renderPaymentState(data.paymentStatus);
+        renderPaymentState(data.paymentStatus, data.orderStatus, Boolean(data.rejectedAt));
 
         // If returning from Cashfree redirect (?cf_order=...), verify immediately; otherwise auto-open Cashfree Checkout!
         const returnedCfOrder = urlParams.get("cf_order");
@@ -314,12 +338,26 @@
       }
     }
 
-    function renderPaymentState(paymentStatus) {
+    function renderPaymentState(paymentStatus, orderStatus, wasRejected) {
       const cfWrap = document.getElementById("cashfreeWrap");
+      const manualWrap = document.getElementById("manualPayWrap");
+      const rejectAlert = document.getElementById("manualRejectAlert");
       const banner = document.getElementById("payStatusBanner");
+
+      if (orderStatus === "Cancelled" || paymentStatus === "EXPIRED") {
+        cfWrap.classList.add("hidden");
+        if (manualWrap) manualWrap.classList.add("hidden");
+        banner.className = "status-box";
+        banner.style.background = "#fee2e2";
+        banner.style.color = "#991b1b";
+        banner.innerHTML = `❌ <strong>Order Cancelled</strong><br/>Payment was not received within 20 minutes. Please place a fresh order when ready.`;
+        if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+        return;
+      }
 
       if (paymentStatus === "PAID") {
         cfWrap.classList.add("hidden");
+        if (manualWrap) manualWrap.classList.add("hidden");
         banner.className = "status-box status-paid";
         banner.innerHTML =
           `✅ <strong>Your order is confirmed!</strong><br/>` +
@@ -336,8 +374,52 @@
             window.location.href = currentTrackUrl;
           }, 1800);
         }
-      } else {
+      } else if (paymentStatus === "AWAITING_OWNER_VERIFY") {
+        cfWrap.classList.add("hidden");
+        if (manualWrap) manualWrap.classList.add("hidden");
+        banner.className = "status-box status-wait";
+        banner.innerHTML =
+          `⏳ <strong>Payment Verification Pending</strong><br/>` +
+          `We have notified the kitchen! Your order &amp; rider will start as soon as payment is verified.`;
         startAutoPolling();
+      } else {
+        if (!cashfreeActiveMode && manualWrap) {
+          manualWrap.classList.remove("hidden");
+          if (rejectAlert) {
+            if (wasRejected) rejectAlert.classList.remove("hidden");
+            else rejectAlert.classList.add("hidden");
+          }
+          banner.className = "status-box hidden";
+        }
+        startAutoPolling();
+      }
+    }
+
+    async function claimManualPaid() {
+      const btn = document.getElementById("btnClaimPaid");
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "⏳ Notifying Kitchen...";
+      }
+      try {
+        const res = await fetch(`/api/public/order/${encodeURIComponent(orderId)}/claim-paid${querySuffix}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ k: keyParam })
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          renderPaymentState(data.paymentStatus || "AWAITING_OWNER_VERIFY", data.status, false);
+        } else {
+          alert("⚠️ " + (data.error || "Could not submit payment confirmation."));
+        }
+      } catch (err) {
+        alert("Network error: " + err.message);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "✅ I Have Paid";
+        }
       }
     }
 

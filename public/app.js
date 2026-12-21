@@ -1789,7 +1789,7 @@ function renderOrdersTable() {
               ${order.orderType === "DINE_IN" || order.orderType === "TAKEAWAY" ? escapeHtml(order.partner?.name || order.orderType) : `🛵 ${escapeHtml(order.partner?.name || "Express Rider")}`}
             </span>
             <span style="font-size:0.72rem; color:#64748b;">${escapeHtml(order.partner?.bike || "2-Wheeler")}</span>
-            ${isBorzoManualPending && order.status !== "Delivered" && order.status !== "Cancelled" ? `
+            ${isBorzoManualPending && !isVerifyPending && !isPaymentPending && order.status !== "Delivered" && order.status !== "Cancelled" ? `
               <button class="btn-tbl-action" style="background:#059669; color:#fff; font-weight:700; display:block; margin-top:4px; padding:4px 8px;" onclick="acknowledgeOrderBell('${order.orderId}'); bookBorzoNow('${order.orderId}')">
                 🚀 Book Now
               </button>
@@ -7329,9 +7329,10 @@ function renderDineInBoard() {
                 <div style="display:flex; gap:5px; flex-wrap:wrap;">${kBadge} ${payBadge}</div>
               </div>
               <div style="display:flex; gap:5px; flex-wrap:wrap;">
-                ${o.status === "Order Received" || o.status === "Payment Pending" ? `<button class="btn-tbl-action dispatch" onclick="acknowledgeOrderBell('${o.orderId}'); quickUpdateStatus('${o.orderId}', 'Preparing')">👨‍🍳 Prep</button>` : ""}
+                ${o.status === "Order Received" ? `<button class="btn-tbl-action dispatch" onclick="acknowledgeOrderBell('${o.orderId}'); quickUpdateStatus('${o.orderId}', 'Preparing')">👨‍🍳 Prep</button>` : ""}
                 ${o.status === "Preparing" ? `<button class="btn-tbl-action dispatch" onclick="quickUpdateStatus('${o.orderId}', 'Delivered')">✅ Served</button>` : ""}
-                ${!paid ? `<button class="btn-tbl-action" style="background:#059669; color:#fff;" onclick="verifyOrderPayment('${o.orderId}', 'APPROVE')">💵 Mark Paid</button>` : ""}
+                ${!paid ? `<button class="btn-tbl-action" style="background:#059669; color:#fff; font-weight:800;" onclick="verifyOrderPayment('${o.orderId}', 'APPROVE')">✅ Verify Paid</button>` : ""}
+                ${!paid && o.payment?.status === "AWAITING_OWNER_VERIFY" ? `<button class="btn-tbl-action" style="background:#dc2626; color:#fff; font-weight:700;" onclick="verifyOrderPayment('${o.orderId}', 'REJECT')">❌ Not Paid</button>` : ""}
                 <button class="btn-tbl-action kot" onclick="openKotModal('${o.orderId}')">🖨️ KOT</button>
                 <button class="btn-tbl-action" style="background:#0284c7; color:#fff;" onclick="openOrderInvoice('${o.orderId}')">🧾 Bill</button>
                 <button class="btn-tbl-action" onclick="openOrderDetailModal('${o.orderId}')">👁️</button>

@@ -1353,13 +1353,16 @@ app.post("/api/public/web-order", async (req, res) => {
   const otp = "";
   const isPreOrder = !isPickupOrDineIn && (!operatingStatus.isOpenForLive || !isLiveSlotLabel(deliverySlot));
   const ownerPayCfg = String(db.config?.checkoutPaymentMode || "BOTH").toUpperCase();
+  const reqPayMode = String(paymentMode || "").toUpperCase();
+  const cfAllowed = ownerPayCfg !== "MANUAL" && isCashfreeConfigured();
   const isCounterPay =
     isPickupOrDineIn &&
-    (ownerPayCfg === "MANUAL"
-      ? true
-      : ownerPayCfg === "CASHFREE"
-        ? false
-        : String(paymentMode || "").toUpperCase() === "PAY_AT_COUNTER");
+    ownerPayCfg !== "CASHFREE" &&
+    (reqPayMode === "PAY_AT_COUNTER" || (ownerPayCfg === "MANUAL" && reqPayMode !== "MANUAL_UPI"));
+  const useCashfree =
+    !isCounterPay &&
+    cfAllowed &&
+    (reqPayMode === "CASHFREE" || reqPayMode === "UPI_NOW" || ownerPayCfg === "CASHFREE" || !reqPayMode);
   const payKey = computeInvoiceAccessKey(orderId, db, saveDb);
   const payUrl = getDirectUpiPayUrl(orderId);
   const trackUrl = getOrderTrackUrl(orderId);
@@ -1470,11 +1473,19 @@ app.post("/api/public/web-order", async (req, res) => {
           shortUrl: payUrl,
           upiId: db.config?.merchantUpiId || process.env.MERCHANT_UPI_ID || "paytmqr6vnxny@ptys"
         }
+      : useCashfree
+      ? {
+          method: "UPI",
+          provider: "Cashfree PG",
+          status: "PENDING_CASHFREE",
+          razorpayPaymentId: null,
+          razorpayLinkId: null,
+          shortUrl: payUrl,
+          upiId: db.config?.merchantUpiId || process.env.MERCHANT_UPI_ID || "paytmqr6vnxny@ptys"
+        }
       : {
           method: "UPI",
-          provider: isCashfreeConfigured()
-            ? "Cashfree PG"
-            : (isDineIn ? "Dine-In QR UPI (0% Fee)" : "Direct Web Menu UPI QR (0% Fee)"),
+          provider: isDineIn ? "Dine-In Manual UPI" : isTakeaway ? "Takeaway Manual UPI" : "Delivery Manual UPI",
           status: "PENDING_UPI_QR",
           razorpayPaymentId: null,
           razorpayLinkId: null,
@@ -1572,7 +1583,7 @@ app.post("/api/public/web-order", async (req, res) => {
   }
 
   let cashfreeSession = null;
-  if (!isCounterPay && isCashfreeConfigured()) {
+  if (useCashfree) {
     try {
       const pubBase = (global.LIVE_PUBLIC_BASE_URL || process.env.PUBLIC_INVOICE_BASE_URL || "https://gaavcurry.aurafam.in").replace(/\/$/, "");
       const cfKey = computeInvoiceAccessKey(order.orderId, db, saveDb);
@@ -1751,6 +1762,90 @@ app.get("/pay/:orderId", (req, res) => {
   res.sendFile(path.join(__dirname, "public", "pay.html"));
 });
 
+app.post("/api/public/order/:orderId/claim-paid", async (req, res) => {
+  const { orderId } = req.params;
+  const order = (db.orders || []).find((o) => o.orderId === orderId);
+  if (!order) return res.status(404).json({ ok: false, error: "Order not found." });
+
+  const keyParam = req.query.k || req.body?.k;
+  const hasValidKey = verifyInvoiceAccessKey(order.orderId, keyParam, db, saveDb);
+  const hasOwnerSession = !!getValidSession(extractOwnerToken(req));
+  if (!hasValidKey && !hasOwnerSession) {
+    return res.status(403).json({
+      ok: false,
+      code: "PAY_KEY_REQUIRED",
+      error: "Valid payment link is required."
+    });
+  }
+
+  if (order.status === "Cancelled" || order.payment?.status === "EXPIRED") {
+    return res.status(400).json({
+      ok: false,
+      error: "This order was cancelled (payment window expired). Please place a fresh order."
+    });
+  }
+  if (order.payment?.status === "PAY_AT_COUNTER") {
+    return res.status(400).json({
+      ok: false,
+      error: "Counter pay orders are verified directly at the counter."
+    });
+  }
+  if (order.payment?.status === "PAID") {
+    return res.json({
+      ok: true,
+      alreadyPaid: true,
+      status: order.status,
+      paymentStatus: "PAID",
+      trackUrl: getOrderTrackUrl(order.orderId)
+    });
+  }
+
+  order.status = "Payment Verification Pending";
+  order.payment = {
+    ...(order.payment || {}),
+    method: order.payment?.method || "UPI",
+    status: "AWAITING_OWNER_VERIFY",
+    submittedAt: new Date().toISOString()
+  };
+  saveDb(db);
+
+  addOwnerNotification({
+    type: "PAYMENT_VERIFY_REQUEST",
+    orderId: order.orderId,
+    title: `🔔 Verify Payment ₹${order.total} • #${order.orderId}`,
+    message: `${order.customer?.name || "Customer"} clicked "I Have Paid". Check bank/UPI app & click ✅ Verify Paid or ❌ Not Paid.`
+  });
+
+  const ownerWa = String(db.config?.ownerPhone || process.env.OWNER_WHATSAPP || "").replace(/\D/g, "");
+  if (ownerWa) {
+    try {
+      await sendWhatsAppMessage(ownerWa.length === 10 ? `91${ownerWa}` : ownerWa, {
+        type: "interactive",
+        interactive: {
+          type: "button",
+          header: { type: "text", text: `🔔 Verify Payment #${order.orderId}` },
+          body: {
+            text: `Customer *${order.customer?.name || "Guest"}* (${order.customer?.phone || ""}) clicked *I Have Paid* for *₹${order.total}*.\nCheck your bank/UPI app & tap below:`
+          },
+          action: {
+            buttons: [
+              { type: "reply", reply: { id: `OWNER_APPROVE_PAY_${order.orderId}`, title: "✅ Verify Paid" } },
+              { type: "reply", reply: { id: `OWNER_REJECT_PAY_${order.orderId}`, title: "❌ Not Paid" } }
+            ]
+          }
+        }
+      });
+    } catch (_) {}
+  }
+
+  return res.json({
+    ok: true,
+    status: order.status,
+    paymentStatus: "AWAITING_OWNER_VERIFY",
+    trackUrl: getOrderTrackUrl(order.orderId)
+  });
+});
+
 app.get("/api/pay/:orderId", async (req, res) => {
   const { orderId } = req.params;
   const order = (db.orders || []).find((o) => o.orderId === orderId);
@@ -1791,10 +1886,11 @@ app.get("/api/pay/:orderId", async (req, res) => {
     deliverySlot: order.deliverySlot,
     orderStatus: order.status,
     paymentStatus: order.payment?.status || "PENDING_UPI_QR",
+    rejectedAt: order.payment?.rejectedAt || null,
     proofUrl: order.payment?.proofUrl || "",
     trackUrl: getOrderTrackUrl(order.orderId),
     cashfree: {
-      enabled: cfCreds.enabled,
+      enabled: cfCreds.enabled && String(order.payment?.provider || "").toLowerCase().includes("cashfree"),
       env: cfCreds.env
     },
     botWhatsappNumber: db.config?.botWhatsappNumber || ""

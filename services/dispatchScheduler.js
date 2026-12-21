@@ -591,23 +591,57 @@ async function processScheduledOrdersTick(now = new Date()) {
       }
     }
 
-    // ================= 3. SILENT CLEANUP OF UNPAID DRAFTS (45m CASHFREE / 4h MANUAL UPI RETRY) =================
-    const beforeCount = (db.orders || []).length;
-    db.orders = (db.orders || []).filter((order) => {
-      if (!order || order.status !== "Payment Pending") return true;
-      if (order.payment?.status === "PAID" || order.payment?.status === "PAY_AT_COUNTER") return true;
-      const createdMs = new Date(order.createdAt || 0).getTime();
-      if (isNaN(createdMs)) return true;
-      const ageMins = (nowMs - createdMs) / 60000;
-      const isCashfreeDraft = String(order.payment?.provider || "").toLowerCase().includes("cashfree");
-      const maxWaitMins = isCashfreeDraft ? 45 : 240;
-      if (ageMins >= maxWaitMins) {
+    // ================= 3. 20-MINUTE AUTO-CANCEL OF UNPAID DELIVERY / UPI ORDERS =================
+    let cancelledAnyUnpaid = false;
+    for (const order of (db.orders || [])) {
+      if (!order) continue;
+      if (order.status !== "Payment Pending" && order.status !== "Payment Verification Pending") continue;
+      if (order.payment?.status === "PAID" || order.payment?.status === "PAY_AT_COUNTER" || order.payment?.status === "EXPIRED") continue;
+
+      const isDeliveryOrder = order.orderType !== "DINE_IN" && order.orderType !== "TAKEAWAY";
+      const payMethodUpper = String(order.payment?.method || "").toUpperCase();
+      const payStatusUpper = String(order.payment?.status || "").toUpperCase();
+      const isUpiChosen =
+        ["UPI", "MANUAL_UPI", "CASHFREE"].includes(payMethodUpper) ||
+        ["PENDING_UPI_QR", "AWAITING_OWNER_VERIFY", "PENDING_CASHFREE"].includes(payStatusUpper);
+
+      if (!isDeliveryOrder && !isUpiChosen) continue;
+
+      const refTs = order.payment?.rejectedAt || order.createdAt || 0;
+      const refMs = new Date(refTs).getTime();
+      if (isNaN(refMs) || refMs <= 0) continue;
+      const ageMins = (nowMs - refMs) / 60000;
+
+      if (ageMins >= 20) {
+        order.status = "Cancelled";
+        order.cancelledAt = new Date(nowMs).toISOString();
+        order.cancelledReason = "Auto-cancelled: Payment not received within 20 minutes";
+        order.payment = {
+          ...(order.payment || {}),
+          status: "EXPIRED"
+        };
+        if (order.partner && order.partner.bookingStatus !== "DINE_IN" && order.partner.bookingStatus !== "TAKEAWAY") {
+          order.partner.bookingStatus = "CANCELLED";
+        }
         actions.expiredUnpaidOrders.push(order.orderId);
-        return false;
+        cancelledAnyUnpaid = true;
+
+        try {
+          if (order.customer?.phone) {
+            await sendWhatsAppMessage(order.customer.phone, {
+              type: "text",
+              text: {
+                body:
+                  `❌ *Order Cancelled (#${order.orderId})*\n` +
+                  `Payment was not received within 20 minutes, so this order has been automatically cancelled.\n\n` +
+                  `Whenever you're ready, you can place a fresh order anytime! 🙏`
+              }
+            });
+          }
+        } catch (_) {}
       }
-      return true;
-    });
-    if ((db.orders || []).length !== beforeCount) {
+    }
+    if (cancelledAnyUnpaid) {
       saveDb(db);
     }
 
