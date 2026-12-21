@@ -39,3 +39,8 @@ android/capacitor-cordova-android-plugins/build/
 android/local.properties
 android/gradle/wrapper/*.zip
 .agent/skills/cashfree-skills/
+
+# Windows Electron Desktop build artifacts
+desktop/node_modules/
+desktop/dist/
+desktop/package-lock.json
