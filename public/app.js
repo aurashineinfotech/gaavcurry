@@ -5694,15 +5694,23 @@ window.renderInventoryMovementsTable = function () {
   }).join("");
 };
 
+let pendingDishIngredientTarget = null;
+
+window.openNewIngredientFromDishModal = function (targetContainerId) {
+  pendingDishIngredientTarget = targetContainerId || null;
+  openIngredientModal("");
+};
+
 window.openIngredientModal = function (id = "") {
-  const ing = id ? invState.ingredients.find((x) => x.id === id) : null;
+  if (id) pendingDishIngredientTarget = null;
+  const ing = id ? (invState.ingredients || state.inventoryIngredients || []).find((x) => x.id === id) : null;
   document.getElementById("invIngModalTitle").textContent = ing ? "✏️ Edit Ingredient" : "➕ Add Kitchen Ingredient";
   document.getElementById("invIngId").value = ing ? ing.id : "";
   document.getElementById("invIngName").value = ing ? ing.name : "";
   document.getElementById("invIngCategory").value = ing ? ing.category : "Poultry & Meat";
-  document.getElementById("invIngUnit").value = ing ? ing.unit : "g";
+  document.getElementById("invIngUnit").value = ing ? ing.unit : "pcs";
   document.getElementById("invIngStock").value = ing ? ing.currentStock : 0;
-  document.getElementById("invIngThreshold").value = ing ? ing.lowStockThreshold : 1000;
+  document.getElementById("invIngThreshold").value = ing ? ing.lowStockThreshold : 10;
   document.getElementById("inventoryIngredientModal").classList.remove("hidden");
 };
 
@@ -5725,6 +5733,25 @@ window.submitIngredientModal = async function (e) {
   if (!res.ok || !data.ok) return alert("⚠️ " + (data.error || "Failed to save ingredient"));
   closeModal("inventoryIngredientModal");
   await loadInventoryView();
+  state.inventoryIngredients = invState.ingredients || state.inventoryIngredients || [];
+
+  if (pendingDishIngredientTarget) {
+    const targetId = pendingDishIngredientTarget;
+    pendingDishIngredientTarget = null;
+    const created = (state.inventoryIngredients || []).find(
+      (x) => (data.ingredient?.id && x.id === data.ingredient.id) || x.name.toLowerCase() === payload.name.toLowerCase()
+    );
+    document.querySelectorAll(`#${targetId} .dm-ing-select`).forEach((sel) => {
+      const prev = sel.value;
+      sel.innerHTML = (state.inventoryIngredients || [])
+        .map((i) => `<option value="${esc(i.id)}" ${i.id === prev ? "selected" : ""}>${esc(i.name)} (${esc(i.unit)})</option>`)
+        .join("");
+    });
+    if (created) {
+      addDishModalRecipeRow(targetId, created.id, 1);
+    }
+    showDashboardToast("✅ Ingredient Added", `${payload.name} Kitchen Stock mein add ho gaya & Dish mein select kar diya!`, "📦", 4000);
+  }
 };
 
 window.deleteIngredientById = async function (id, name) {
