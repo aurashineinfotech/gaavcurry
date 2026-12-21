@@ -1678,25 +1678,39 @@ function renderOrdersTable() {
 
   tbody.innerHTML = filtered.map((order) => {
     const payStatus = order.payment?.status || "PAID";
-    const isPaidUpi = order.payment && payStatus === "PAID";
+    const isPaidUpi = Boolean(order.payment && ["PAID", "CAPTURED", "SUCCESS"].includes(String(payStatus).toUpperCase()));
     const isVerifyPending =
       order.status === "Payment Verification Pending" || payStatus === "AWAITING_OWNER_VERIFY";
     const isPaymentPending =
-      order.status === "Payment Pending" || payStatus === "PENDING_UPI_QR" || payStatus === "PENDING_PAYMENT_LINK";
+      order.status === "Payment Pending" || payStatus === "PENDING_UPI_QR" || payStatus === "PENDING_PAYMENT_LINK" || payStatus === "PENDING_CASHFREE";
     const borzoTracking = order.partner?.trackingUrl || "";
     const itemsPreview = (order.items || []).map((i) => `${i.qty}x ${i.name}`).join(", ");
 
     let payModeClass = "upi";
-    let payModeLabel = "⚡ CASHFREE • PAID";
-    if (payStatus === "PAY_AT_COUNTER" || order.payment?.method === "COUNTER") {
+    let payModeLabel = "✅ PAID";
+    if (isPaidUpi) {
+      payModeClass = "upi";
+      if (order.payment?.method === "COUNTER") {
+        payModeLabel = "✅ COUNTER • PAID";
+      } else if (String(order.payment?.provider || "").toLowerCase().includes("cashfree")) {
+        payModeLabel = "⚡ CASHFREE • PAID";
+      } else if (order.payment?.method === "COD") {
+        payModeLabel = "💵 COD • PAID";
+      } else {
+        payModeLabel = "✅ UPI • PAID";
+      }
+    } else if (payStatus === "PAY_AT_COUNTER" || order.payment?.method === "COUNTER") {
       payModeClass = "cod";
       payModeLabel = "💵 PAY VIA COUNTER";
-    } else if (!isPaidUpi && order.payment?.method === "COD") {
+    } else if (order.payment?.method === "COD") {
       payModeClass = "cod";
       payModeLabel = "💵 COD";
+    } else if (payStatus === "EXPIRED") {
+      payModeClass = "pending";
+      payModeLabel = "❌ EXPIRED";
     } else if (isPaymentPending || isVerifyPending) {
       payModeClass = "pending";
-      payModeLabel = "⏳ UNPAID";
+      payModeLabel = isVerifyPending ? "🔔 VERIFY PAID?" : "⏳ UNPAID";
     }
 
     let statusClass = "new";
