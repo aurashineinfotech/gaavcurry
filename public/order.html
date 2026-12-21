@@ -1392,7 +1392,9 @@
       renderCustomerOrdersUi();
       webState.vegShareExtra = data.thaliSharingVegExtra || 100;
       webState.nonVegShareExtra = data.thaliSharingNonVegExtra || 150;
+      webState.freeDeliveryEnabled = data.freeDeliveryEnabled !== false;
       webState.freeDelivMin = data.freeDeliveryThreshold ?? 499;
+      webState.freeDeliveryMaxKm = data.freeDeliveryMaxKm ?? 6;
 
       const pill = document.getElementById("storeStatusPill");
       if (data.operatingStatus) {
@@ -1757,10 +1759,15 @@
       // Smart Free Delivery / Thali Welcome Solkadhi Progress Banner
       const prog = document.getElementById("freeOfferProgress");
       const freeMin = webState.freeDelivMin || 499;
-      if (rawSub < freeMin) {
-        prog.innerHTML = `🛵 Add <strong>₹${freeMin - rawSub}</strong> more for <strong>FREE Delivery</strong> (within 6 km)!`;
+      const freeMaxKm = webState.freeDeliveryMaxKm || 6;
+      if (!webState.freeDeliveryEnabled) {
+        prog.innerHTML = hasThali
+          ? `🎁 <strong>Free Solkadhi</strong> with Thali • 🛍️ Takeaway has <strong>₹0 Delivery</strong>!`
+          : `🛵 Live delivery rates apply • 🛍️ Switch to <strong>Takeaway</strong> for <strong>₹0 Delivery</strong>!`;
+      } else if (rawSub < freeMin) {
+        prog.innerHTML = `🛵 Add <strong>₹${freeMin - rawSub}</strong> more for <strong>FREE Delivery</strong> (within ${freeMaxKm} km)!`;
       } else {
-        prog.innerHTML = `🎉 <strong>FREE Delivery Unlocked</strong> (within 6 km)!${hasThali ? " + 🎁 Free Solkadhi!" : ""}`;
+        prog.innerHTML = `🎉 <strong>FREE Delivery Unlocked</strong> (within ${freeMaxKm} km)!${hasThali ? " + 🎁 Free Solkadhi!" : ""}`;
       }
 
       // Thali Sharing Selector

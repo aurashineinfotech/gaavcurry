@@ -921,7 +921,9 @@ app.get("/api/public/menu", (req, res) => {
     operatingStatus: getOperatingStatus(db.config),
     thaliSharingVegExtra: db.config?.thaliSharingVegExtra || 100,
     thaliSharingNonVegExtra: db.config?.thaliSharingNonVegExtra || 150,
+    freeDeliveryEnabled: db.config?.freeDeliveryEnabled !== false,
     freeDeliveryThreshold: db.config?.freeDeliveryThreshold ?? 499,
+    freeDeliveryMaxKm: db.config?.freeDeliveryMaxKm ?? 6,
     checkoutPaymentMode: db.config?.checkoutPaymentMode || "BOTH",
     merchantUpiId: db.config?.merchantUpiId || process.env.MERCHANT_UPI_ID || "paytmqr6vnxny@ptys",
     bankDetails: db.config?.bankDetails || {
