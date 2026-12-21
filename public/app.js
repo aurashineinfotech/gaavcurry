@@ -10,6 +10,7 @@ const state = {
   analyticsPeriod: "today",
   ordersFilter: "ALL",
   orderTypeFilter: "ALL",
+  dineInFilter: "ALL",
   orderSearchQuery: "",
   customerSearchQuery: "",
   menu: [],
@@ -1143,6 +1144,9 @@ window.switchTab = function (tabName) {
   } else if (tabName === "orders") {
     document.getElementById("viewOrders")?.classList.add("active");
     renderOrdersTable();
+  } else if (tabName === "dinein") {
+    document.getElementById("viewDineIn")?.classList.add("active");
+    renderDineInBoard();
   } else if (tabName === "chat") {
     document.getElementById("viewChat")?.classList.add("active");
     loadChatThreads();
@@ -1426,6 +1430,7 @@ function renderOrdersTable() {
   if (state.kdsMode) {
     renderKdsBoard();
   }
+  renderDineInBoard();
   const tbody = document.getElementById("ordersTableBody");
   if (!tbody) return;
 
@@ -6822,3 +6827,201 @@ window.clearDeliveryConfig = async function () {
   await loadDeliveryConfig();
   showDelFeedback("🧪 Switched to Simulated Test Mode.");
 };
+
+// ================= DINE-IN TABLE-WISE LIVE BOARD =================
+
+window.setDineInFilter = function (filter) {
+  state.dineInFilter = filter;
+  document.querySelectorAll(".btn-filter[data-dinein-filter]").forEach((btn) => {
+    btn.classList.toggle("active", btn.getAttribute("data-dinein-filter") === filter);
+  });
+  renderDineInBoard();
+};
+
+function parseDineInTableNum(order) {
+  const raw = String(order.tableNo || order.customer?.landmark || order.deliverySlot || "");
+  const m = raw.match(/\b(\d{1,2})\b/);
+  if (!m) return null;
+  const n = Number(m[1]);
+  return n >= 1 && n <= 15 ? n : null;
+}
+
+function isDineInOrderPaid(order) {
+  const st = String(order.payment?.status || "").toUpperCase();
+  return st === "PAID" || st === "CAPTURED" || st === "SUCCESS";
+}
+
+function renderDineInBoard() {
+  const dineInOrders = (state.orders || []).filter(
+    (o) => o.orderType === "DINE_IN" && o.status !== "Cancelled" && o.status !== "Rejected"
+  );
+  const activeDineInCount = dineInOrders.filter((o) => o.status !== "Delivered").length;
+  const badge = document.getElementById("sidebarDineInBadge");
+  if (badge) badge.textContent = activeDineInCount;
+
+  const grid = document.getElementById("dineInTablesGrid");
+  if (!grid) return;
+
+  const tableMap = new Map();
+  for (let t = 1; t <= 15; t++) tableMap.set(t, []);
+  const otherOrders = [];
+
+  dineInOrders.forEach((o) => {
+    const tNum = parseDineInTableNum(o);
+    if (tNum) tableMap.get(tNum).push(o);
+    else otherOrders.push(o);
+  });
+
+  let occupiedCount = 0;
+  let prepOrdersCount = 0;
+  let paidOrdersCount = 0;
+  let totalRevenue = 0;
+
+  let cntActiveTables = 0;
+  let cntPrepTables = 0;
+  let cntPaidTables = 0;
+  let cntUnpaidTables = 0;
+  let cntVacantTables = 0;
+
+  const tableCards = [];
+  for (let t = 1; t <= 15; t++) {
+    const list = tableMap.get(t);
+    const hasOrders = list.length > 0;
+    const hasActive = list.some((o) => o.status !== "Delivered");
+    const hasPrep = list.some((o) => o.status === "Preparing" || o.status === "Order Received");
+    const allPaid = hasOrders && list.every(isDineInOrderPaid);
+    const hasUnpaid = list.some((o) => !isDineInOrderPaid(o));
+
+    if (hasActive) occupiedCount++;
+    if (hasOrders) cntActiveTables++;
+    else cntVacantTables++;
+    if (hasPrep) cntPrepTables++;
+    if (allPaid) cntPaidTables++;
+    if (hasUnpaid) cntUnpaidTables++;
+
+    list.forEach((o) => {
+      if (o.status === "Preparing" || o.status === "Order Received") prepOrdersCount++;
+      if (isDineInOrderPaid(o)) paidOrdersCount++;
+      totalRevenue += Number(o.total) || 0;
+    });
+
+    tableCards.push({
+      tableNum: t,
+      label: `Table ${t}`,
+      orders: list,
+      hasOrders,
+      hasActive,
+      hasPrep,
+      allPaid,
+      hasUnpaid
+    });
+  }
+
+  if (otherOrders.length > 0) {
+    otherOrders.forEach((o) => {
+      if (o.status === "Preparing" || o.status === "Order Received") prepOrdersCount++;
+      if (isDineInOrderPaid(o)) paidOrdersCount++;
+      totalRevenue += Number(o.total) || 0;
+    });
+    tableCards.unshift({
+      tableNum: 0,
+      label: "Other / Unassigned Table",
+      orders: otherOrders,
+      hasOrders: true,
+      hasActive: otherOrders.some((o) => o.status !== "Delivered"),
+      hasPrep: otherOrders.some((o) => o.status === "Preparing" || o.status === "Order Received"),
+      allPaid: otherOrders.every(isDineInOrderPaid),
+      hasUnpaid: otherOrders.some((o) => !isDineInOrderPaid(o))
+    });
+  }
+
+  const elOcc = document.getElementById("dineInKpiOccupied");
+  if (elOcc) elOcc.textContent = `${occupiedCount} / 15`;
+  const elPrep = document.getElementById("dineInKpiPreparing");
+  if (elPrep) elPrep.textContent = prepOrdersCount;
+  const elPaid = document.getElementById("dineInKpiPaid");
+  if (elPaid) elPaid.textContent = paidOrdersCount;
+  const elRev = document.getElementById("dineInKpiRevenue");
+  if (elRev) elRev.textContent = `₹${Math.round(totalRevenue).toLocaleString("en-IN")}`;
+
+  const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  setTxt("countDineInActive", cntActiveTables);
+  setTxt("countDineInPrep", cntPrepTables);
+  setTxt("countDineInPaid", cntPaidTables);
+  setTxt("countDineInUnpaid", cntUnpaidTables);
+  setTxt("countDineInVacant", cntVacantTables);
+
+  const f = state.dineInFilter || "ALL";
+  const visible = tableCards.filter((c) => {
+    if (f === "ACTIVE") return c.hasOrders;
+    if (f === "PREPARING") return c.hasPrep;
+    if (f === "PAID") return c.allPaid;
+    if (f === "UNPAID") return c.hasUnpaid;
+    if (f === "VACANT") return !c.hasOrders;
+    return true;
+  });
+
+  if (visible.length === 0) {
+    grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:42px 16px; color:#64748b; background:#fff; border:1px solid #e2e8f0; border-radius:12px;">
+      <span style="font-size:1.8rem; display:block; margin-bottom:6px;">🍽️</span>
+      <strong>No tables match this filter.</strong>
+    </div>`;
+    return;
+  }
+
+  grid.innerHTML = visible.map((c) => {
+    const borderClr = !c.hasOrders ? "#e2e8f0" : c.hasPrep ? "#f59e0b" : c.hasUnpaid ? "#0284c7" : "#10b981";
+    const headerBg = !c.hasOrders ? "#f8fafc" : c.hasPrep ? "#fffbeb" : c.hasUnpaid ? "#f0f9ff" : "#ecfdf5";
+    const statusPill = !c.hasOrders
+      ? `<span style="background:#e2e8f0; color:#475569; padding:3px 9px; border-radius:999px; font-size:0.72rem; font-weight:800;">🟢 Vacant</span>`
+      : c.hasPrep
+      ? `<span style="background:#fef3c7; color:#b45309; padding:3px 9px; border-radius:999px; font-size:0.72rem; font-weight:800;">🍳 Preparing</span>`
+      : `<span style="background:#d1fae5; color:#065f46; padding:3px 9px; border-radius:999px; font-size:0.72rem; font-weight:800;">✅ Served</span>`;
+
+    const ordersHtml = !c.hasOrders
+      ? `<div style="padding:18px 14px; text-align:center; color:#94a3b8; font-size:0.82rem;">No active order on ${escapeHtml(c.label)}</div>`
+      : c.orders.map((o) => {
+          const paid = isDineInOrderPaid(o);
+          const payBadge = paid
+            ? `<span style="background:#dcfce7; color:#166534; padding:2px 8px; border-radius:6px; font-size:0.71rem; font-weight:800;">✅ PAID</span>`
+            : `<span style="background:#fef3c7; color:#92400e; padding:2px 8px; border-radius:6px; font-size:0.71rem; font-weight:800;">💵 ${escapeHtml(o.payment?.status === "AWAITING_OWNER_VERIFY" ? "Verify UPI" : "Counter / Unpaid")}</span>`;
+          const kBadge = o.status === "Delivered"
+            ? `<span style="background:#d1fae5; color:#065f46; padding:2px 8px; border-radius:6px; font-size:0.71rem; font-weight:800;">✅ Served</span>`
+            : `<span style="background:#dbeafe; color:#1e40af; padding:2px 8px; border-radius:6px; font-size:0.71rem; font-weight:800;">${escapeHtml(o.status)}</span>`;
+          const itemsTxt = (o.items || []).map((i) => `${i.qty}× ${escapeHtml(i.name)}`).join(", ");
+          const timeStr = o.createdAt ? new Date(o.createdAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "";
+
+          return `
+            <div style="border-top:1px dashed #e2e8f0; padding:10px 12px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:4px;">
+                <strong style="font-size:0.8rem; color:#0f172a;">#${escapeHtml(o.orderId)} • ${escapeHtml(o.customer?.name || "Guest")}</strong>
+                <span style="font-size:0.72rem; color:#64748b;">${timeStr}</span>
+              </div>
+              <div style="font-size:0.78rem; color:#334155; line-height:1.4; margin-bottom:6px;">${itemsTxt || "—"}</div>
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+                <strong style="font-size:0.88rem; color:#065f46;">₹${Math.round(Number(o.total) || 0)}</strong>
+                <div style="display:flex; gap:5px; flex-wrap:wrap;">${kBadge} ${payBadge}</div>
+              </div>
+              <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                ${o.status === "Order Received" || o.status === "Payment Pending" ? `<button class="btn-tbl-action dispatch" onclick="acknowledgeOrderBell('${o.orderId}'); quickUpdateStatus('${o.orderId}', 'Preparing')">👨‍🍳 Prep</button>` : ""}
+                ${o.status === "Preparing" ? `<button class="btn-tbl-action dispatch" onclick="quickUpdateStatus('${o.orderId}', 'Delivered')">✅ Served</button>` : ""}
+                ${!paid ? `<button class="btn-tbl-action" style="background:#059669; color:#fff;" onclick="verifyOrderPayment('${o.orderId}', 'APPROVE')">💵 Mark Paid</button>` : ""}
+                <button class="btn-tbl-action kot" onclick="openKotModal('${o.orderId}')">🖨️ KOT</button>
+                <button class="btn-tbl-action" style="background:#0284c7; color:#fff;" onclick="openOrderInvoice('${o.orderId}')">🧾 Bill</button>
+                <button class="btn-tbl-action" onclick="openOrderDetailModal('${o.orderId}')">👁️</button>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+    return `
+      <div style="background:#fff; border:1.5px solid ${borderClr}; border-radius:12px; overflow:hidden; box-shadow:0 2px 6px rgba(15,23,42,0.04);">
+        <div style="background:${headerBg}; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0;">
+          <strong style="font-size:0.95rem; color:#0f172a;">🍽️ ${escapeHtml(c.label)}</strong>
+          ${statusPill}
+        </div>
+        <div>${ordersHtml}</div>
+      </div>
+    `;
+  }).join("");
+}

@@ -277,9 +277,10 @@
               <span class="nav-icon">📈</span>
               <span class="nav-text">Money &amp; Item Reports</span>
             </button>
-            <button class="sidebar-nav-item admin-only-el" onclick="openDineInQrModal()">
-              <span class="nav-icon">🪑</span>
-              <span class="nav-text">Dine-In Table QRs</span>
+            <button class="sidebar-nav-item tab-btn" data-tab="dinein" onclick="switchTab('dinein')">
+              <span class="nav-icon">🍽️</span>
+              <span class="nav-text">Dine-In</span>
+              <span id="sidebarDineInBadge" class="sidebar-nav-badge">0</span>
             </button>
             <button class="sidebar-nav-item tab-btn" data-tab="orders" onclick="switchTab('orders')">
               <span class="nav-icon">📦</span>
@@ -638,6 +639,56 @@
         </div>
       </div>
     </div>
+  </section>
+
+  <!-- ================= VIEW: DINE-IN TABLE BOARD ================= -->
+  <section id="viewDineIn" class="dashboard-view">
+    <div class="menu-control-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+      <div>
+        <h2 class="view-title">🍽️ Dine-In Tables &amp; Live Orders</h2>
+        <span class="view-subtitle">Table-wise live orders, preparing status, and paid / counter payment tracking</span>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <button type="button" class="btn-action-primary" onclick="openRapidPosModal()" style="padding:8px 13px; font-size:0.82rem; background:#0f172a;">⌨️ + Table Bill (F2)</button>
+        <button type="button" class="btn-action-primary admin-only-el" onclick="openDineInQrModal()" style="padding:8px 12px; font-size:0.78rem; background:#065f46;" title="Generate / Print Table 1–15 QR Codes">📱 Generate QR</button>
+      </div>
+    </div>
+
+    <div class="section-kpi-bar">
+      <div class="section-kpi-chip">
+        <span class="kpi-chip-label">OCCUPIED TABLES</span>
+        <strong class="kpi-chip-val text-orange" id="dineInKpiOccupied">0 / 15</strong>
+        <span class="kpi-chip-sub">Active Dine-In tables</span>
+      </div>
+      <div class="section-kpi-chip">
+        <span class="kpi-chip-label">PREPARING ORDERS</span>
+        <strong class="kpi-chip-val text-blue" id="dineInKpiPreparing">0</strong>
+        <span class="kpi-chip-sub">In kitchen right now</span>
+      </div>
+      <div class="section-kpi-chip">
+        <span class="kpi-chip-label">PAID DINE-IN</span>
+        <strong class="kpi-chip-val text-green" id="dineInKpiPaid">0</strong>
+        <span class="kpi-chip-sub">Cashfree / UPI / Counter Paid</span>
+      </div>
+      <div class="section-kpi-chip">
+        <span class="kpi-chip-label">DINE-IN REVENUE</span>
+        <strong class="kpi-chip-val text-green" id="dineInKpiRevenue">₹0</strong>
+        <span class="kpi-chip-sub">Non-cancelled Dine-In total</span>
+      </div>
+    </div>
+
+    <div class="orders-toolbar" style="margin-bottom:16px;">
+      <div class="orders-filters" id="dineInFilterBar">
+        <button class="btn-filter active" data-dinein-filter="ALL" onclick="setDineInFilter('ALL')">All Tables (15)</button>
+        <button class="btn-filter" data-dinein-filter="ACTIVE" onclick="setDineInFilter('ACTIVE')">🔥 Active (<span id="countDineInActive">0</span>)</button>
+        <button class="btn-filter" data-dinein-filter="PREPARING" onclick="setDineInFilter('PREPARING')">🍳 Preparing (<span id="countDineInPrep">0</span>)</button>
+        <button class="btn-filter" data-dinein-filter="PAID" onclick="setDineInFilter('PAID')">✅ Paid (<span id="countDineInPaid">0</span>)</button>
+        <button class="btn-filter" data-dinein-filter="UNPAID" onclick="setDineInFilter('UNPAID')">💵 Unpaid / Counter (<span id="countDineInUnpaid">0</span>)</button>
+        <button class="btn-filter" data-dinein-filter="VACANT" onclick="setDineInFilter('VACANT')">🟢 Vacant (<span id="countDineInVacant">15</span>)</button>
+      </div>
+    </div>
+
+    <div id="dineInTablesGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 310px), 1fr)); gap:14px;"></div>
   </section>
 
   <!-- ================= VIEW 2: ORDERS MANAGEMENT (FULL CRUD) ================= -->
@@ -3127,6 +3178,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=20261219sr6"></script>
+  <script src="/app.js?v=20261221sr7"></script>
 </body>
 </html>
