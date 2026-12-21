@@ -4916,42 +4916,73 @@ window.openKotModal = function (orderId) {
   const kotArea = document.getElementById("kotPrintableArea");
   if (!kotArea) return;
 
+  const sub = Number(order.subtotal) || 0;
+  const disc = Number(order.couponDiscount) || 0;
+  const deliv = Number(order.deliveryCharge) || 0;
+  const pack = Number(order.packingCharge) || 0;
+  const gst = Number(order.gstAmount) || 0;
+  const halfGst = Math.round((gst / 2) * 100) / 100;
+  const payStat = order.payment?.status === "PAID" ? "PAID" : (order.payment?.method || "COUNTER");
+
   kotArea.innerHTML = `
     <div class="kot-header-center">
-      <img src="/gaavcurry-logo.png" alt="Gaav Curry" style="height:44px; width:auto; margin:0 auto 4px; display:block; object-fit:contain;" />
-      <h4>GAAV CURRY • KITCHEN ORDER TICKET</h4>
-      <div>Chandivali Kitchen (Powai, Mumbai)</div>
-      <div style="font-weight:900; font-size:16px; margin: 4px 0;">ORDER #${order.orderId}</div>
-      <div>Slot: ${escapeHtml(order.deliverySlot)} | ${formatTime(order.createdAt)}</div>
+      <img src="/gaavcurry-logo.png" alt="Gaav Curry" style="height:42px; width:auto; margin:0 auto 4px; display:block; object-fit:contain;" />
+      <div style="font-weight:900; font-size:13px; letter-spacing:0.4px;">PARAMPARA FOODS</div>
+      <h4 style="margin:2px 0;">GAAV CURRY • CHAV MAHARASHTRACHI</h4>
+      <div style="font-size:10.5px;">Shop No 2, Chandivali Farm Rd, Powai, Mumbai - 400072</div>
+      <div style="font-size:10.5px;">Tel: +91 7834001234</div>
+      <div style="font-size:10.5px; font-weight:700; margin-top:2px;">GSTIN: ${escapeHtml(order.gstNumber || "27ABBFP6763D1Z6")}</div>
+      <div style="font-size:10.5px; font-weight:700;">FSSAI: 11522013000289</div>
+      <div style="font-weight:900; font-size:15px; margin:6px 0 2px; border-top:1px dashed #334155; padding-top:4px;">BILL / KOT #${escapeHtml(order.orderId)}</div>
+      <div style="font-size:11px;">${escapeHtml(order.deliverySlot || order.orderType)} | ${formatDateTime(order.createdAt)}</div>
     </div>
 
-    <div><strong>Customer:</strong> ${escapeHtml(order.customer.name)} (${order.customer.phone})</div>
-    <div><strong>Address:</strong> ${escapeHtml(order.customer.address)}</div>
-    ${order.customer.landmark ? `<div><strong>Landmark:</strong> ${escapeHtml(order.customer.landmark)}</div>` : ""}
-    ${order.kitchenNotes ? `<div style="font-weight:bold; margin-top:4px;">⚠️ NOTE: ${escapeHtml(order.kitchenNotes)}</div>` : ""}
+    <div style="font-size:11.5px; line-height:1.4; margin-bottom:4px;">
+      <div><strong>Customer:</strong> ${escapeHtml(order.customer?.name || "Guest")} (${escapeHtml(order.customer?.phone || "")})</div>
+      <div><strong>Address:</strong> ${escapeHtml(order.customer?.address || "")}</div>
+      ${order.kitchenNotes ? `<div style="font-weight:bold; margin-top:3px;">⚠️ NOTE: ${escapeHtml(order.kitchenNotes)}</div>` : ""}
+    </div>
 
-    <table class="kot-items-table">
+    <table class="kot-items-table" style="width:100%; border-collapse:collapse; font-size:11.5px;">
       <thead>
-        <tr>
-          <th>QTY</th>
-          <th>ITEM DESCRIPTION</th>
+        <tr style="border-top:1px dashed #334155; border-bottom:1px dashed #334155;">
+          <th style="text-align:left; padding:4px 0;">ITEM</th>
+          <th style="text-align:center; padding:4px 4px;">QTY</th>
+          <th style="text-align:right; padding:4px 4px;">RATE</th>
+          <th style="text-align:right; padding:4px 0;">AMT</th>
         </tr>
       </thead>
       <tbody>
-        ${(order.items || []).map((i) => `
-          <tr>
-            <td style="font-weight:900; font-size:15px; width:45px;">${i.qty} x</td>
-            <td style="font-weight:bold; font-size:14px;">${escapeHtml(i.name)}</td>
-          </tr>
-        `).join("")}
+        ${(order.items || []).map((i) => {
+          const rate = Number(i.price) || 0;
+          const amt = Number(i.lineTotal ?? rate * (Number(i.qty) || 1));
+          return `
+            <tr>
+              <td style="padding:3px 0; font-weight:700;">${escapeHtml(i.name)}</td>
+              <td style="text-align:center; padding:3px 4px; font-weight:800;">${i.qty}</td>
+              <td style="text-align:right; padding:3px 4px;">₹${rate}</td>
+              <td style="text-align:right; padding:3px 0; font-weight:800;">₹${amt}</td>
+            </tr>
+          `;
+        }).join("")}
       </tbody>
     </table>
 
-    <div class="kot-footer-center">
-      <div>TOTAL: <strong>₹${order.total} (${order.payment.method})</strong></div>
-      ${(order.gstEnabled && order.gstAmount > 0) ? `<div style="font-size:11px; margin-top:2px; font-weight:bold;">Includes GST (${order.gstRate}%): ₹${order.gstAmount} | GSTIN: ${escapeHtml(order.gstNumber || "27AABCG4821M1Z5")}</div>` : ""}
-      ${order.otp ? `<div style="font-size:15px; margin-top:4px;">BORZO OTP: <strong>${escapeHtml(order.otp)}</strong></div>` : ""}
-      <div style="font-size:11px; margin-top:4px;">*** PACK HOT &amp; SEAL WITH HYGIENE TAPE ***</div>
+    <div style="border-top:1px dashed #334155; margin-top:4px; padding-top:5px; font-size:11.5px; line-height:1.5;">
+      <div style="display:flex; justify-content:space-between;"><span>Items Subtotal</span><span>₹${sub}</span></div>
+      ${disc > 0 ? `<div style="display:flex; justify-content:space-between;"><span>Discount${order.couponApplied ? ` (${escapeHtml(order.couponApplied)})` : ""}</span><span>-₹${disc}</span></div>` : ""}
+      ${deliv > 0 ? `<div style="display:flex; justify-content:space-between;"><span>Delivery Charge</span><span>+₹${deliv}</span></div>` : ""}
+      ${pack > 0 ? `<div style="display:flex; justify-content:space-between;"><span>Packing Charge</span><span>+₹${pack}</span></div>` : ""}
+      ${gst > 0 ? `<div style="display:flex; justify-content:space-between;"><span>CGST (2.5%) + SGST (2.5%)</span><span>+₹${gst} (${halfGst}+${halfGst})</span></div>` : ""}
+      <div style="display:flex; justify-content:space-between; font-size:14px; font-weight:900; border-top:1px dashed #334155; border-bottom:1px dashed #334155; padding:4px 0; margin-top:4px;">
+        <span>GRAND TOTAL (${escapeHtml(payStat)})</span>
+        <span>₹${order.total}</span>
+      </div>
+    </div>
+
+    <div class="kot-footer-center" style="margin-top:6px;">
+      ${order.otp ? `<div style="font-size:14px; margin-bottom:3px;">DELIVERY OTP: <strong>${escapeHtml(order.otp)}</strong></div>` : ""}
+      <div style="font-size:10.5px;">*** THANK YOU! VISIT AGAIN ***</div>
     </div>
   `;
 
@@ -6876,7 +6907,7 @@ window.submitRapidPosOrder = async function () {
     closeRapidPosModal();
     await fetchBootstrap(true);
     showDashboardToast("✅ Bill Saved!", `Order #${data.order?.orderId || ""} • ₹${data.order?.total || 0}`, "⚡", 4000);
-    if (state.automations?.autoThermalKotPrint !== false && data.order?.orderId && typeof openKotModal === "function") {
+    if (state.automations?.autoThermalKotPrint === true && data.order?.orderId && typeof openKotModal === "function") {
       openKotModal(data.order.orderId);
     }
   } catch (err) {
