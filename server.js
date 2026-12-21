@@ -911,10 +911,45 @@ app.get("/api/public/menu", (req, res) => {
     }
   }
 
+  const invOverview = getInventoryOverview({ period: "today" });
+  const pieceMap = {};
+  for (const r of invOverview.recipes || []) {
+    const pcsList = (r.ingredients || []).filter(
+      (ing) =>
+        ing &&
+        ing.unit === "pcs" &&
+        Number(ing.quantity) > 0 &&
+        !["ING-PCS-THALIBOX", "ING-PCS-CONTAINER"].includes(ing.ingredientId)
+    );
+    if (pcsList.length === 0) continue;
+    const isThaliDish = String(r.dishId || "").startsWith("THA-") || String(r.category || "").toLowerCase() === "thalis";
+    if (pcsList.length === 1 && !isThaliDish) {
+      const q = Number(pcsList[0].quantity);
+      pieceMap[r.dishId] = `${q} ${q === 1 ? "pc" : "pcs"}`;
+    } else {
+      pieceMap[r.dishId] = pcsList
+        .slice(0, 2)
+        .map((ing) => {
+          const q = Number(ing.quantity);
+          const shortName = String(ing.ingredientName || "")
+            .replace(/\s*\(Pieces\)\s*/gi, "")
+            .replace(/\s*Pieces\s*/gi, "")
+            .replace(/\s*\([^)]*\)\s*/g, "")
+            .split("/")[0]
+            .trim()
+            .split(/\s+/)
+            .slice(-1)[0] || "";
+          return `${q} ${q === 1 ? "pc" : "pcs"}${shortName ? ` ${shortName}` : ""}`;
+        })
+        .join(", ");
+    }
+  }
+  const enrichedMenu = (db.menu || []).map((m) => (pieceMap[m.id] ? { ...m, piecesLabel: pieceMap[m.id] } : m));
+
   const activeCoupons = (db.config?.coupons || []).filter((c) => c.active !== false);
   res.json({
     ok: true,
-    menu: db.menu || [],
+    menu: enrichedMenu,
     categories: db.categories || [],
     coupons: activeCoupons,
     slots: getAvailableTimeSlots(),

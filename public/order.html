@@ -1614,7 +1614,7 @@
           <div class="dish-left">
             <div class="dish-badges">
               <span>${d.isVeg ? "🟢" : "🔴"}</span>
-              <span class="dish-title">${esc(d.name)}</span>
+              <span class="dish-title">${esc(d.name)}${d.piecesLabel && !/\(\s*\d+\s*pcs?/i.test(d.name) ? ` <span style="font-size:0.78rem; font-weight:700; color:#065f46;">(${esc(d.piecesLabel)})</span>` : ""}</span>
               ${d.badge ? `<span class="badge-tag">${esc(d.badge)}</span>` : ""}
             </div>
             ${d.marathi ? `<div class="dish-marathi">${esc(d.marathi)}</div>` : ""}
