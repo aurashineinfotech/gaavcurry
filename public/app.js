@@ -527,22 +527,45 @@ async function startAuthenticatedApp() {
     } catch (_) {}
   }, 3000);
 
-  // Background polling every 10s for live orders, badges, and notifications across all tabs
-  setInterval(async () => {
-    if (document.hidden || !sessionStorage.getItem("gc_owner_token")) return;
-    if (document.hidden) return;
+  // Real-time 4s auto-sync across Orders, Dine-In, Kitchen Stock, Menu, Overview & Reports (no manual refresh needed)
+  let _liveSyncBusy = false;
+  async function runLiveDashboardSync() {
+    if (_liveSyncBusy || document.hidden || !sessionStorage.getItem("gc_owner_token")) return;
+    _liveSyncBusy = true;
     try {
       const prevOrderSig = (state.orders || []).map((o) => `${o.orderId}:${o.status}:${o.payment?.status || ""}:${o.partner?.bookingStatus || ""}`).join("|");
+      const prevMenuSig = (state.menu || []).map((m) => `${m.id}:${m.inStock}:${m.price}`).join("|");
+      const prevInvSig = (state.inventoryIngredients || []).map((i) => `${i.id}:${i.currentStock}`).join("|");
       await fetchBootstrap(true);
       const nextOrderSig = (state.orders || []).map((o) => `${o.orderId}:${o.status}:${o.payment?.status || ""}:${o.partner?.bookingStatus || ""}`).join("|");
-      if (prevOrderSig !== nextOrderSig && state.activeTab === "orders") {
-        renderOrdersTable();
+      const nextMenuSig = (state.menu || []).map((m) => `${m.id}:${m.inStock}:${m.price}`).join("|");
+      const nextInvSig = (state.inventoryIngredients || []).map((i) => `${i.id}:${i.currentStock}`).join("|");
+
+      const ordersChanged = prevOrderSig !== nextOrderSig;
+      const menuChanged = prevMenuSig !== nextMenuSig;
+      const invChanged = prevInvSig !== nextInvSig;
+
+      if (ordersChanged) {
+        if (state.activeTab === "orders") renderOrdersTable();
+        else if (state.activeTab === "dinein") renderDineInBoard();
+        else if (state.activeTab === "analytics" && state.authRole === "ADMIN") loadAnalytics(state.analyticsPeriod);
+        else if (state.activeTab === "reports" && state.authRole === "ADMIN") loadReportsView();
       }
-      if (state.activeTab !== "chat") {
-        await loadChatThreads(true);
+      if (menuChanged && state.activeTab === "menu") {
+        renderMenuControl();
       }
-    } catch (_) {}
-  }, 10000);
+      if ((invChanged || ordersChanged) && state.activeTab === "inventory") {
+        loadInventoryView();
+      }
+    } catch (_) {
+    } finally {
+      _liveSyncBusy = false;
+    }
+  }
+  setInterval(runLiveDashboardSync, 4000);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) runLiveDashboardSync();
+  });
 }
 
 async function fetchBootstrap(silent = false) {

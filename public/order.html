@@ -2196,6 +2196,48 @@
     });
 
     initWebMenu();
+
+    // Live background sync every 15s (stock, prices, store open/pause status) without losing cart
+    let _webMenuSyncBusy = false;
+    async function syncLiveWebMenu() {
+      if (_webMenuSyncBusy || document.hidden) return;
+      _webMenuSyncBusy = true;
+      try {
+        const res = await fetch("/api/public/menu");
+        const data = await res.json();
+        if (!res.ok || !data.ok || !Array.isArray(data.menu)) return;
+        const prevSig = (webState.menu || []).map((m) => `${m.id}:${m.inStock}:${m.price}:${m.piecesLabel || ""}`).join("|");
+        const nextSig = data.menu.map((m) => `${m.id}:${m.inStock}:${m.price}:${m.piecesLabel || ""}`).join("|");
+        const pill = document.getElementById("storeStatusPill");
+        if (pill && data.operatingStatus) {
+          if (webState.isDineIn) {
+            pill.textContent = data.operatingStatus.isOpenForDineIn
+              ? "🟢 Dine-In Open"
+              : data.operatingStatus.isDineInPaused
+                ? "⏸️ Dine-In Paused"
+                : "🔴 Dine-In Closed";
+          } else {
+            pill.textContent = data.operatingStatus.isOpenForLive
+              ? "🟢 Open Now"
+              : data.operatingStatus.allowPreOrder !== false
+                ? "📅 Pre-Orders Open"
+                : "⏸️ Temporarily Paused";
+          }
+        }
+        if (prevSig !== nextSig) {
+          webState.menu = data.menu;
+          renderMenu();
+          updateStickyBar();
+        }
+      } catch (_) {
+      } finally {
+        _webMenuSyncBusy = false;
+      }
+    }
+    setInterval(syncLiveWebMenu, 15000);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) syncLiveWebMenu();
+    });
   </script>
 </body>
 </html>
