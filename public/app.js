@@ -1537,7 +1537,7 @@ async function loadAnalytics(period = "today", from = "", to = "") {
                 <span style="background:${statusBg}; color:${statusColor}; font-size:0.7rem; font-weight:700; padding:3px 8px; border-radius:9999px;">
                   ${ord.status || "Pending"}
                 </span>
-                <button class="btn-tbl-action" style="padding:4px 8px; font-size:0.75rem;" onclick="viewOrderDetail('${ord.orderId}')" title="Inspect Order Details">
+                <button class="btn-tbl-action" style="padding:4px 8px; font-size:0.75rem;" onclick="openOrderDetailModal('${ord.orderId}')" title="Inspect Order Details">
                   👁️
                 </button>
               </div>
