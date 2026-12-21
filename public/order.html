@@ -1507,6 +1507,22 @@
         if (webState.activeCuisine !== "ALL" && (d.cuisine || "Maharashtrian") !== webState.activeCuisine) return false;
         return true;
       });
+      const vegFiltered = webState.menu.filter((d) => !webState.vegOnly || d.isVeg);
+      const cntAllC = vegFiltered.length;
+      const cntMahaC = vegFiltered.filter((d) => (d.cuisine || "Maharashtrian") === "Maharashtrian").length;
+      const cntPunjC = vegFiltered.filter((d) => d.cuisine === "Punjabi").length;
+      const cntChinC = vegFiltered.filter((d) => d.cuisine === "Chinese").length;
+      const cuisineBtns = [
+        { key: "ALL", label: `🍽️ All (${cntAllC})` },
+        { key: "Maharashtrian", label: `🌶️ Maharashtrian (${cntMahaC})` },
+        { key: "Punjabi", label: `🍛 Punjabi (${cntPunjC})` },
+        { key: "Chinese", label: `🥡 Chinese (${cntChinC})` }
+      ].map((c) => {
+        const isAct = webState.activeCuisine === c.key;
+        return `<button type="button" onclick="selectCuisine('${c.key}'); renderMenuPopover();" style="border:1px solid ${isAct ? "#065f46" : "#e2e8f0"}; background:${isAct ? "#065f46" : "#f8fafc"}; color:${isAct ? "#fff" : "#334155"}; border-radius:8px; padding:6px 8px; font-size:0.74rem; font-weight:800; cursor:pointer; text-align:center;">${c.label}</button>`;
+      }).join("");
+      const cuisineHeader = `<div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:4px 4px 10px; margin-bottom:6px; border-bottom:1px solid #e2e8f0;">${cuisineBtns}</div>`;
+
       const cats = getActiveCategoryList();
       const rows = cats.map((cat) => {
         const field = webState.activeCuisine === "ALL" ? "category" : "subCategory";
@@ -1523,7 +1539,7 @@
           </button>
         `;
       }).join("");
-      pop.innerHTML = rows;
+      pop.innerHTML = cuisineHeader + rows;
     }
 
     window.toggleMenuPopover = function () {
