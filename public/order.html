@@ -1429,10 +1429,8 @@
       }
 
       if (qTable || qMode === "dinein") {
-        const diPill = document.getElementById("modePillDineIn");
-        const modeGrid = document.getElementById("orderModeGrid");
-        if (diPill) diPill.style.display = "block";
-        if (modeGrid) modeGrid.style.gridTemplateColumns = "repeat(3, 1fr)";
+        const modeWrap = document.getElementById("orderModeBarWrap");
+        if (modeWrap) modeWrap.style.display = "none";
         onDineInTableChange(qTable || "Table 1");
         setOrderMode("DINE_IN");
       } else {
