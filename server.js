@@ -914,6 +914,7 @@ app.get("/api/public/menu", (req, res) => {
   const invOverview = getInventoryOverview({ period: "today" });
   const pieceMap = {};
   for (const r of invOverview.recipes || []) {
+    if (/\b(soup|fried rice|noodles|pulav|khichdi|dal)\b/i.test(String(r.dishName || ""))) continue;
     const pcsList = (r.ingredients || []).filter(
       (ing) =>
         ing &&
@@ -931,7 +932,7 @@ app.get("/api/public/menu", (req, res) => {
         .slice(0, 2)
         .map((ing) => {
           const q = Number(ing.quantity);
-          const shortName = String(ing.ingredientName || "")
+          let shortName = String(ing.ingredientName || "")
             .replace(/\s*\(Pieces\)\s*/gi, "")
             .replace(/\s*Pieces\s*/gi, "")
             .replace(/\s*\([^)]*\)\s*/g, "")
@@ -939,6 +940,8 @@ app.get("/api/public/menu", (req, res) => {
             .trim()
             .split(/\s+/)
             .slice(-1)[0] || "";
+          if (shortName.toLowerCase() === "poli") shortName = "Puran Poli";
+          if (shortName.toLowerCase() === "eggs" && q === 1) shortName = "Egg";
           return `${q} ${q === 1 ? "pc" : "pcs"}${shortName ? ` ${shortName}` : ""}`;
         })
         .join(", ");

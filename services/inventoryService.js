@@ -148,7 +148,7 @@ function autoBuildRecipeForDish(dish) {
     return [...map.entries()].map(([ingredientId, quantity]) => ({ ingredientId, quantity }));
   }
 
-  if (nm.includes("puri") && !nm.includes("bhaji") && !nm.includes("aamras")) { add("ING-PCS-PURI", pcsCount || 5); }
+  if (/\bpuri\b/i.test(nm) && !nm.includes("bhaji") && !nm.includes("aamras")) { add("ING-PCS-PURI", pcsCount || 5); }
   else if (nm.includes("kombdi vade")) { add("ING-PCS-VADE", pcsCount || 5); }
   else if (nm.includes("paratha")) { add("ING-PCS-PARATHA", 1); }
   else if (nm.includes("sabudana vada")) { add("ING-PCS-SABUVADA", pcsCount || 2); }
@@ -260,6 +260,11 @@ function ensureInventorySeeded() {
       }
     });
   }
+
+  // Clean up any accidental Kolhapuri -> Puri recipe match from earlier seed
+  try {
+    sql.prepare("DELETE FROM dish_recipes WHERE dish_id = 'VEG-119' AND ingredient_id = 'ING-PCS-PURI'").run();
+  } catch (_) {}
 
   const recCnt = sql.prepare("SELECT COUNT(*) AS cnt FROM dish_recipes").get()?.cnt || 0;
   const seededV6 = sql.prepare("SELECT value FROM kv_store WHERE key = 'inventory_seeded_v6_all_excel_pcs'").get();
