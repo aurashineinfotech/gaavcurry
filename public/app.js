@@ -559,11 +559,17 @@ async function initApp() {
 async function startAuthenticatedApp() {
   syncSoundButtonUI(false);
   await fetchBootstrap();
+  const savedTab = localStorage.getItem("gc_active_tab") || "";
   if (state.authRole === "STAFF") {
-    switchTab("orders");
+    const allowedStaff = savedTab && !["analytics", "reports"].includes(savedTab) ? savedTab : "orders";
+    switchTab(allowedStaff);
   } else {
     refreshBorzoWallet(false);
-    await loadAnalytics(state.analyticsPeriod);
+    if (savedTab && savedTab !== "analytics") {
+      switchTab(savedTab);
+    } else {
+      await loadAnalytics(state.analyticsPeriod);
+    }
   }
   await loadChatThreads();
 
@@ -1259,6 +1265,7 @@ window.switchTab = function (tabName) {
     tabName = "orders";
   }
   state.activeTab = tabName;
+  try { localStorage.setItem("gc_active_tab", tabName); } catch (_) {}
 
   // Reveal topbar and reset scroll when switching views
   document.querySelector(".owner-topbar")?.classList.remove("topbar-hidden");
