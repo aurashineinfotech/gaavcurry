@@ -1611,19 +1611,75 @@
       return copy;
     }
 
-    function renderDishCardHtml(d) {
+    function normalizeSearchText(str) {
+      return String(str || "")
+        .toLowerCase()
+        .replace(/\bbhakri\b/g, "bhakari")
+        .replace(/\bchilly\b/g, "chilli")
+        .replace(/\bbiriyani\b/g, "biryani")
+        .replace(/\bpomphret\b/g, "pomfret")
+        .replace(/\bkolambi\b/g, "prawns")
+        .replace(/\bpulao\b/g, "pulav")
+        .replace(/\blollipop\b/g, "lollypop")
+        .replace(/\bkeema\b/g, "kheema")
+        .replace(/\bomelette\b/g, "omlette")
+        .replace(/\bwada\b/g, "vada")
+        .replace(/\bpyaja\b/g, "pyaza")
+        .replace(/\baloo\b/g, "alu")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function escapeRegExp(s) {
+      return String(s || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    }
+
+    function highlightMatch(text, rawQ) {
+      const safe = esc(text);
+      const q = String(rawQ || "").trim();
+      if (q.length < 2) return safe;
+      const tokens = q.split(/\s+/).filter((t) => t.length >= 2).map(escapeRegExp);
+      if (tokens.length === 0) return safe;
+      const rx = new RegExp(`(${tokens.join("|")})`, "gi");
+      return safe.replace(rx, '<mark style="background:#fef08a; color:#0f172a; border-radius:3px; padding:0 2px;">$1</mark>');
+    }
+
+    function scoreDishMatch(d, rawQ) {
+      const normQ = normalizeSearchText(rawQ);
+      if (!normQ) return 0;
+      const tokens = normQ.split(/\s+/).filter(Boolean);
+      const normName = normalizeSearchText(d.name);
+      const normCat = normalizeSearchText((d.category || "") + " " + (d.subCategory || "") + " " + (d.cuisine || ""));
+      const normDesc = normalizeSearchText((d.description || "") + " " + (d.marathi || ""));
+      const fullText = `${normName} ${normCat} ${normDesc}`;
+      for (const tok of tokens) {
+        if (!fullText.includes(tok)) return -1;
+      }
+      const isOrderable = Boolean(d.inStock && Number(d.price) > 0);
+      let score = isOrderable ? 10000 : 0;
+      if (normName.startsWith(normQ)) score += 500;
+      else if (new RegExp(`(?:^|\\s)${escapeRegExp(normQ)}`).test(normName)) score += 300;
+      else if (tokens.every((t) => normName.includes(t))) score += 200;
+      else if (tokens.some((t) => normName.includes(t))) score += 100;
+      if (tokens.some((t) => normCat.includes(t))) score += 60;
+      if (tokens.some((t) => normDesc.includes(t))) score += 20;
+      return score;
+    }
+
+    function renderDishCardHtml(d, rawQ = "") {
       const hasPrice = Number(d.price) > 0;
       const isOrderable = Boolean(d.inStock && hasPrice);
       const qty = isOrderable ? (webState.cart[d.id] || 0) : 0;
       const photoHtml = d.imageUrl
         ? `<img src="${esc(d.imageUrl)}" alt="${esc(d.name)}" class="dish-thumb" loading="lazy" onerror="this.style.display='none'" />`
         : "";
+      const titleHtml = rawQ ? highlightMatch(d.name, rawQ) : esc(d.name);
       return `
         <div class="dish-card ${isOrderable ? "" : "soldout"}">
           <div class="dish-left">
             <div class="dish-badges">
               <span>${d.isVeg ? "🟢" : "🔴"}</span>
-              <span class="dish-title">${esc(d.name)}${d.piecesLabel && !/\(\s*\d+\s*pcs?/i.test(d.name) ? ` <span style="font-size:0.78rem; font-weight:700; color:#065f46;">(${esc(d.piecesLabel)})</span>` : ""}</span>
+              <span class="dish-title">${titleHtml}${d.piecesLabel && !/\(\s*\d+\s*pcs?/i.test(d.name) ? ` <span style="font-size:0.78rem; font-weight:700; color:#065f46;">(${esc(d.piecesLabel)})</span>` : ""}</span>
               ${d.badge ? `<span class="badge-tag">${esc(d.badge)}</span>` : ""}
             </div>
             ${d.marathi ? `<div class="dish-marathi">${esc(d.marathi)}</div>` : ""}
@@ -1686,28 +1742,47 @@
     }
 
     window.renderMenu = function () {
-      const q = (document.getElementById("searchDish").value || "").trim().toLowerCase();
+      const rawQ = (document.getElementById("searchDish").value || "").trim();
+      const q = rawQ.toLowerCase();
       const catField = webState.activeCuisine === "ALL" ? "category" : "subCategory";
-      const list = webState.menu.filter((d) => {
-        if (webState.vegOnly && !d.isVeg) return false;
-        if (webState.activeCuisine !== "ALL" && (d.cuisine || "Maharashtrian") !== webState.activeCuisine) return false;
-        if (webState.activeCategory !== "ALL" && (d[catField] || d.category) !== webState.activeCategory) return false;
-        if (q && !d.name.toLowerCase().includes(q) && !(d.description || "").toLowerCase().includes(q) && !(d.marathi || "").includes(q)) {
-          return false;
-        }
-        return true;
-      });
+
+      let list;
+      if (q) {
+        // Global Search across entire menu while respecting Veg Only
+        list = webState.menu
+          .filter((d) => !webState.vegOnly || d.isVeg)
+          .map((d) => ({ dish: d, score: scoreDishMatch(d, rawQ) }))
+          .filter((x) => x.score >= 0)
+          .sort((a, b) => b.score - a.score)
+          .map((x) => x.dish);
+      } else {
+        list = webState.menu.filter((d) => {
+          if (webState.vegOnly && !d.isVeg) return false;
+          if (webState.activeCuisine !== "ALL" && (d.cuisine || "Maharashtrian") !== webState.activeCuisine) return false;
+          if (webState.activeCategory !== "ALL" && (d[catField] || d.category) !== webState.activeCategory) return false;
+          return true;
+        });
+      }
 
       const box = document.getElementById("menuContainer");
       const countEl = document.getElementById("menuCountSummary");
-      if (countEl) countEl.textContent = `${list.length} dish${list.length === 1 ? "" : "es"}`;
+      if (countEl) {
+        countEl.textContent = q
+          ? `${list.length} dish${list.length === 1 ? "" : "es"} (All Menu)`
+          : `${list.length} dish${list.length === 1 ? "" : "es"}`;
+      }
 
       if (list.length === 0) {
         box.innerHTML = `<div style="text-align:center; padding:32px; color:#64748b;">No dishes match your filter.</div>`;
         return;
       }
 
-      if (webState.activeCategory === "ALL" && !q) {
+      if (q) {
+        box.innerHTML = list.map((d) => renderDishCardHtml(d, rawQ)).join("");
+        return;
+      }
+
+      if (webState.activeCategory === "ALL") {
         const orderedCats = getActiveCategoryList().filter((c) => c !== "ALL");
         const sections = orderedCats.map((cat) => {
           const catItems = sortDishes(list.filter((d) => (d[catField] || d.category) === cat));
@@ -1717,14 +1792,14 @@
               <span class="cat-section-title">${esc(cat)}</span>
               <span class="cat-section-count">${catItems.length}</span>
             </div>
-            ${catItems.map(renderDishCardHtml).join("")}
+            ${catItems.map((d) => renderDishCardHtml(d)).join("")}
           `;
         }).join("");
         box.innerHTML = sections;
         return;
       }
 
-      box.innerHTML = sortDishes(list).map(renderDishCardHtml).join("");
+      box.innerHTML = sortDishes(list).map((d) => renderDishCardHtml(d)).join("");
     };
 
     function getCartItemsArray() {
