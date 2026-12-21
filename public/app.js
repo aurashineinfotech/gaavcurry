@@ -6501,7 +6501,7 @@ window.posFocusAfterOrderType = function () {
   else document.getElementById("posDishSearch")?.focus();
 };
 
-window.onPosCustomerSearchInput = function () {
+window.onPosCustomerSearchInput = function (preserveIdx = false) {
   const q = (document.getElementById("posCustomerSearch")?.value || "").trim().toLowerCase();
   const dd = document.getElementById("posCustomerDropdown");
   if (!dd) return;
@@ -6514,7 +6514,9 @@ window.onPosCustomerSearchInput = function () {
     .filter((c) => (c.name || "").toLowerCase().includes(q) || (c.phone || "").includes(q))
     .slice(0, 6);
   posState.custMatches = matches;
-  posState.custHighlightIdx = 0;
+  if (!preserveIdx || posState.custHighlightIdx >= matches.length) {
+    posState.custHighlightIdx = 0;
+  }
 
   if (matches.length === 0) {
     dd.innerHTML = `<div style="padding:8px 10px; font-size:0.78rem; color:#0369a1; font-weight:700;">Press Enter to create new customer with "${esc(q)}"</div>`;
@@ -6523,9 +6525,12 @@ window.onPosCustomerSearchInput = function () {
   }
 
   dd.innerHTML = matches.map((c, idx) => `
-    <div onclick="selectPosCustomer(${idx})" style="padding:7px 10px; cursor:pointer; font-size:0.8rem; border-bottom:1px solid #f1f5f9; background:${idx === posState.custHighlightIdx ? "#e0f2fe" : "#fff"};">
-      <strong>${esc(c.name)}</strong> <span style="color:#64748b;">(${esc(c.phone)})</span>
-      <div style="font-size:0.72rem; color:#64748b;">${esc(c.address || "")}</div>
+    <div onmousedown="event.preventDefault(); selectPosCustomer(${idx})" onclick="selectPosCustomer(${idx})" style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:7px 10px; cursor:pointer; font-size:0.8rem; border-bottom:1px solid #f1f5f9; background:${idx === posState.custHighlightIdx ? "#e0f2fe" : "#fff"};">
+      <div>
+        <strong>${esc(c.name)}</strong> <span style="color:#64748b;">(${esc(c.phone)})</span>
+        <div style="font-size:0.72rem; color:#64748b;">${esc(c.address || "")}</div>
+      </div>
+      <span style="background:#0369a1; color:#fff; padding:2px 8px; border-radius:6px; font-size:0.7rem; font-weight:700; white-space:nowrap;">Select ↵</span>
     </div>
   `).join("");
   dd.style.display = "block";
@@ -6547,11 +6552,11 @@ window.onPosCustomerSearchKeydown = function (e) {
   if (e.key === "ArrowDown" && posState.custMatches.length > 0) {
     e.preventDefault();
     posState.custHighlightIdx = (posState.custHighlightIdx + 1) % posState.custMatches.length;
-    onPosCustomerSearchInput();
+    onPosCustomerSearchInput(true);
   } else if (e.key === "ArrowUp" && posState.custMatches.length > 0) {
     e.preventDefault();
     posState.custHighlightIdx = (posState.custHighlightIdx - 1 + posState.custMatches.length) % posState.custMatches.length;
-    onPosCustomerSearchInput();
+    onPosCustomerSearchInput(true);
   } else if (e.key === "Enter") {
     e.preventDefault();
     if (posState.custMatches.length > 0) {
@@ -6571,23 +6576,50 @@ window.onPosCustomerSearchKeydown = function (e) {
   }
 };
 
+function getPosDishInitials(name) {
+  return String(name || "")
+    .replace(/[^a-zA-Z0-9\s]/g, " ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => w[0].toLowerCase())
+    .join("");
+}
+
 window.renderPosDishMatches = function () {
   const q = (document.getElementById("posDishSearch")?.value || "").trim().toLowerCase();
+  const qAlpha = q.replace(/[^a-z0-9]/g, "");
   const box = document.getElementById("posDishMatches");
   if (!box) return;
   const list = (state.menu || [])
-    .filter((m) => m.inStock !== false && (!q || (m.name || "").toLowerCase().includes(q) || (m.category || "").toLowerCase().includes(q)))
+    .filter((m) => m.inStock !== false && Number(m.price) > 0)
+    .map((m) => {
+      const nm = (m.name || "").toLowerCase();
+      const cat = (m.category || "").toLowerCase();
+      const initials = getPosDishInitials(m.name);
+      if (!q) return { m, score: 1, initials };
+      let score = -1;
+      if (qAlpha && initials === qAlpha) score = 1000;
+      else if (qAlpha && initials.startsWith(qAlpha)) score = 600;
+      else if (nm.startsWith(q)) score = 400;
+      else if (nm.includes(q)) score = 200;
+      else if (cat.includes(q)) score = 100;
+      return { m, score, initials };
+    })
+    .filter((x) => x.score >= 0)
+    .sort((a, b) => b.score - a.score)
     .slice(0, 8);
-  posState.dishMatches = list;
+  posState.dishMatches = list.map((x) => x.m);
   if (posState.dishHighlightIdx >= list.length) posState.dishHighlightIdx = 0;
 
-  box.innerHTML = list.map((m, idx) => {
+  box.innerHTML = list.map(({ m, initials }, idx) => {
     const active = idx === posState.dishHighlightIdx;
     return `
       <div onclick="addDishToPosCart('${esc(m.id)}')" style="display:flex; justify-content:space-between; align-items:center; padding:7px 10px; border-radius:7px; cursor:pointer; border:1px solid ${active ? "#16a34a" : "#e2e8f0"}; background:${active ? "#f0fdf4" : "#fff"};">
         <div>
           <strong style="font-size:0.82rem;">${esc(m.name)}</strong>
-          <span style="font-size:0.72rem; color:#64748b; margin-left:6px;">${esc(m.category)}</span>
+          <span style="font-size:0.68rem; font-weight:800; color:#065f46; background:#ecfdf5; padding:1px 5px; border-radius:4px; margin-left:5px;">${esc(initials.toUpperCase())}</span>
+          <span style="font-size:0.72rem; color:#64748b; margin-left:5px;">${esc(m.category)}</span>
         </div>
         <strong style="color:#065f46; font-size:0.84rem;">₹${m.price}</strong>
       </div>
