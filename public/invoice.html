@@ -1018,41 +1018,6 @@
       </div>
     </div>
 
-    <!-- 2. Visual Order Progress Stepper -->
-    <div class="stepper-container">
-      <div class="stepper-header">
-        <div class="stepper-title">
-          <span class="live-pulse"></span>
-          <span>Live Order Tracking</span>
-        </div>
-        <div class="order-status-pill" id="displayStatusBadge">Order Received</div>
-      </div>
-
-      <div class="step-track">
-        <div class="step-progress-fill" id="stepperFill"></div>
-        <div class="step-node completed" id="step1">
-          <div class="step-icon-circle">✓</div>
-          <div class="step-label">Received</div>
-        </div>
-        <div class="step-node" id="step2">
-          <div class="step-icon-circle">👨‍🍳</div>
-          <div class="step-label">Cooking</div>
-        </div>
-        <div class="step-node" id="step3">
-          <div class="step-icon-circle">📦</div>
-          <div class="step-label">Packed</div>
-        </div>
-        <div class="step-node" id="step4">
-          <div class="step-icon-circle">🛵</div>
-          <div class="step-label">On Way</div>
-        </div>
-        <div class="step-node" id="step5">
-          <div class="step-icon-circle">🎉</div>
-          <div class="step-label">Delivered</div>
-        </div>
-      </div>
-    </div>
-
     <!-- 3. Logistics, Borzo Fleet & Doorstep OTP -->
     <div class="logistics-bar">
       <!-- Fleet Logistics -->
@@ -1374,6 +1339,7 @@
     function updateStepper(status) {
       const badge = document.getElementById("displayStatusBadge");
       const fill = document.getElementById("stepperFill");
+      if (!badge || !fill) return;
       const s1 = document.getElementById("step1");
       const s2 = document.getElementById("step2");
       const s3 = document.getElementById("step3");
