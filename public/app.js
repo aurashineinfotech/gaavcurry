@@ -548,6 +548,7 @@ async function startAuthenticatedApp() {
       if (ordersChanged) {
         if (state.activeTab === "orders") renderOrdersTable();
         else if (state.activeTab === "dinein") renderDineInBoard();
+        else if (state.activeTab === "deliverycollection" && state.authRole === "ADMIN") renderDeliveryCollectionView();
         else if (state.activeTab === "analytics" && state.authRole === "ADMIN") loadAnalytics(state.analyticsPeriod);
         else if (state.activeTab === "reports" && state.authRole === "ADMIN") loadReportsView();
       }
@@ -1196,6 +1197,9 @@ window.switchTab = function (tabName) {
   } else if (tabName === "reports") {
     document.getElementById("viewReports")?.classList.add("active");
     loadReportsView();
+  } else if (tabName === "deliverycollection") {
+    document.getElementById("viewDeliveryCollection")?.classList.add("active");
+    renderDeliveryCollectionView();
   } else if (tabName === "orders") {
     document.getElementById("viewOrders")?.classList.add("active");
     renderOrdersTable();
@@ -6968,6 +6972,84 @@ window.clearDeliveryConfig = async function () {
   if (!res.ok || !data.ok) return showDelFeedback("⚠️ Failed to clear", true);
   await loadDeliveryConfig();
   showDelFeedback("🧪 Switched to Simulated Test Mode.");
+};
+
+// ================= 🛵 DELIVERY COLLECTION TAB =================
+window.renderDeliveryCollectionView = function () {
+  const period = document.getElementById("dcPeriodSelect")?.value || "30d";
+  const now = new Date();
+  const istToday = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+  istToday.setHours(0, 0, 0, 0);
+  const cutoffMs =
+    period === "today"
+      ? istToday.getTime()
+      : period === "7d"
+        ? now.getTime() - 7 * 86400000
+        : period === "30d"
+          ? now.getTime() - 30 * 86400000
+          : 0;
+
+  const delOrders = (state.orders || []).filter((o) => {
+    if (!o) return false;
+    if (o.orderType === "DINE_IN" || o.orderType === "TAKEAWAY") return false;
+    if (["Cancelled", "Rejected"].includes(o.status)) return false;
+    if (cutoffMs > 0) {
+      const t = new Date(o.createdAt || 0).getTime();
+      if (!isNaN(t) && t < cutoffMs) return false;
+    }
+    return true;
+  });
+
+  const paidOrders = delOrders.filter((o) => o.payment?.status === "PAID");
+  const unpaidOrders = delOrders.filter((o) => o.payment?.status !== "PAID");
+
+  const paidTotal = paidOrders.reduce((s, o) => s + (Number(o.total) || 0), 0);
+  const pendingTotal = unpaidOrders.reduce((s, o) => s + (Number(o.total) || 0), 0);
+  const feeCollected = paidOrders.reduce((s, o) => s + (Number(o.deliveryCharge) || 0), 0);
+  const riderCost = paidOrders.reduce((s, o) => s + (Number(o.partner?.borzoActualFee ?? o.partner?.deliveryFee ?? 0) || 0), 0);
+  const netMargin = feeCollected - riderCost;
+
+  const setEl = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+  setEl("dcTotalSales", `₹${Math.round(paidTotal).toLocaleString("en-IN")}`);
+  setEl("dcOrderCount", `${paidOrders.length} Paid Delivery order${paidOrders.length === 1 ? "" : "s"}`);
+  setEl("dcPaidTotal", `₹${Math.round(paidTotal).toLocaleString("en-IN")}`);
+  setEl("dcPendingTotal", `Unpaid/Pending: ₹${Math.round(pendingTotal).toLocaleString("en-IN")} (${unpaidOrders.length})`);
+  setEl("dcFeeCollected", `₹${Math.round(feeCollected).toLocaleString("en-IN")}`);
+  setEl("dcRiderCost", `₹${Math.round(riderCost).toLocaleString("en-IN")}`);
+  setEl("dcNetMargin", `Fee Margin: ${netMargin >= 0 ? "+" : ""}₹${Math.round(netMargin).toLocaleString("en-IN")}`);
+
+  const tbody = document.getElementById("dcOrdersTbody");
+  if (!tbody) return;
+  if (delOrders.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:36px; color:#64748b;">🛵 Is period mein koi Delivery order nahi hai.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = delOrders.map((o) => {
+    const isPaid = o.payment?.status === "PAID";
+    const fee = Number(o.deliveryCharge) || 0;
+    const rCost = Number(o.partner?.borzoActualFee ?? o.partner?.deliveryFee ?? 0) || 0;
+    return `
+      <tr>
+        <td>
+          <span class="order-id-badge">#${escapeHtml(o.orderId)}</span>
+          <span style="font-size:0.7rem; color:#64748b; display:block;">${formatDateTime(o.createdAt)}</span>
+        </td>
+        <td>
+          <strong>${escapeHtml(o.customer?.name || "Customer")}</strong>
+          <div style="font-size:0.72rem; color:#64748b;">${escapeHtml(o.customer?.areaName || o.customer?.address || "")}</div>
+        </td>
+        <td>₹${Math.round(Number(o.subtotal) || 0)}</td>
+        <td><strong>₹${Math.round(fee)}</strong></td>
+        <td>₹${Math.round(rCost)}</td>
+        <td><strong style="color:#065f46;">₹${Math.round(Number(o.total) || 0)}</strong></td>
+        <td>
+          <span style="display:inline-block; padding:2px 8px; border-radius:6px; font-size:0.72rem; font-weight:800; background:${isPaid ? "#dcfce7" : "#fef3c7"}; color:${isPaid ? "#166534" : "#92400e"};">${isPaid ? "✅ PAID" : `⏳ ${escapeHtml(o.status)}`}</span>
+          <div style="font-size:0.7rem; color:#64748b; margin-top:2px;">${escapeHtml(o.partner?.provider || "Pending")}</div>
+        </td>
+      </tr>
+    `;
+  }).join("");
 };
 
 // ================= DINE-IN TABLE-WISE LIVE BOARD =================

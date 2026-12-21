@@ -279,6 +279,10 @@
               <span class="nav-icon">📈</span>
               <span class="nav-text">Money &amp; Item Reports</span>
             </button>
+            <button class="sidebar-nav-item tab-btn admin-only-el" data-tab="deliverycollection" onclick="switchTab('deliverycollection')">
+              <span class="nav-icon">🛵</span>
+              <span class="nav-text">Delivery Collection</span>
+            </button>
             <button class="sidebar-nav-item tab-btn" data-tab="dinein" onclick="switchTab('dinein')">
               <span class="nav-icon">🍽️</span>
               <span class="nav-text">Dine-In</span>
@@ -640,6 +644,64 @@
           </div>
         </div>
       </div>
+    </div>
+  </section>
+
+  <!-- ================= VIEW: DELIVERY COLLECTION ================= -->
+  <section id="viewDeliveryCollection" class="dashboard-view">
+    <div class="menu-control-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+      <div>
+        <h2 class="view-title">🛵 Delivery Collection &amp; Fee Report</h2>
+        <span class="view-subtitle">Delivery orders se total kitna amount collect hua, delivery fee aur rider cost breakdown</span>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <select id="dcPeriodSelect" onchange="renderDeliveryCollectionView()" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.82rem; font-weight:700;">
+          <option value="today">Today</option>
+          <option value="7d">Last 7 Days</option>
+          <option value="30d" selected>Last 30 Days</option>
+          <option value="all">All Time</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="section-kpi-bar">
+      <div class="section-kpi-chip">
+        <span class="kpi-chip-label">DELIVERY ORDERS TOTAL</span>
+        <strong class="kpi-chip-val text-green" id="dcTotalSales">₹0</strong>
+        <span class="kpi-chip-sub" id="dcOrderCount">0 Delivery orders</span>
+      </div>
+      <div class="section-kpi-chip">
+        <span class="kpi-chip-label">PAID COLLECTED (DELIVERY)</span>
+        <strong class="kpi-chip-val text-green" id="dcPaidTotal">₹0</strong>
+        <span class="kpi-chip-sub" id="dcPendingTotal">Pending: ₹0</span>
+      </div>
+      <div class="section-kpi-chip">
+        <span class="kpi-chip-label">DELIVERY FEE COLLECTED</span>
+        <strong class="kpi-chip-val text-blue" id="dcFeeCollected">₹0</strong>
+        <span class="kpi-chip-sub">Customer se liya gaya fee</span>
+      </div>
+      <div class="section-kpi-chip">
+        <span class="kpi-chip-label">RIDER COST &amp; MARGIN</span>
+        <strong class="kpi-chip-val" id="dcRiderCost">₹0</strong>
+        <span class="kpi-chip-sub" id="dcNetMargin">Net Margin: ₹0</span>
+      </div>
+    </div>
+
+    <div class="orders-table-wrapper">
+      <table class="orders-table">
+        <thead>
+          <tr>
+            <th>ORDER ID &amp; TIME</th>
+            <th>CUSTOMER &amp; AREA</th>
+            <th>FOOD SUBTOTAL</th>
+            <th>DELIVERY FEE</th>
+            <th>RIDER COST</th>
+            <th>TOTAL BILL</th>
+            <th>PAYMENT &amp; RIDER</th>
+          </tr>
+        </thead>
+        <tbody id="dcOrdersTbody"></tbody>
+      </table>
     </div>
   </section>
 
@@ -3208,6 +3270,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=20261221sr16"></script>
+  <script src="/app.js?v=20261221sr17"></script>
 </body>
 </html>
