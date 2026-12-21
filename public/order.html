@@ -620,7 +620,7 @@
         <div id="addressEditorBox" class="form-group" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:10px 12px;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:6px; flex-wrap:wrap;">
             <strong style="font-size:0.8rem; color:#0f172a;">📍 Enter Delivery Address</strong>
-            <button type="button" onclick="detectLiveGps()" style="background:#dcfce7; color:#166534; border:1px solid #86efac; border-radius:6px; padding:3px 9px; font-size:0.72rem; font-weight:800; cursor:pointer;">📍 Auto-Fill GPS</button>
+            <button type="button" id="btnAutoFillGps" onclick="detectLiveGps(this)" style="background:#dcfce7; color:#166534; border:1px solid #86efac; border-radius:6px; padding:4px 10px; font-size:0.72rem; font-weight:800; cursor:pointer;">📍 Use Live GPS</button>
           </div>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
             <div>
@@ -639,7 +639,7 @@
             </div>
             <div>
               <label style="font-size:0.72rem; margin-bottom:2px; display:block;">Area &amp; Pincode *</label>
-              <input type="text" id="addrAreaPin" placeholder="e.g. Chandivali, Powai 400072" oninput="syncStructuredAddress()" />
+              <input type="text" id="addrAreaPin" placeholder="e.g. Chandivali, Powai 400072" oninput="syncStructuredAddress(false)" />
             </div>
           </div>
           <input type="hidden" id="custAddress" value="" />
@@ -1214,7 +1214,7 @@
       }
     }
 
-    window.syncStructuredAddress = function () {
+    window.syncStructuredAddress = function (preserveGps = true) {
       const flat = (document.getElementById("addrFlat")?.value || "").trim();
       const bldg = (document.getElementById("addrBuilding")?.value || "").trim();
       const land = (document.getElementById("addrLandmark")?.value || "").trim();
@@ -1224,7 +1224,7 @@
       document.getElementById("custAddress").value = combined;
       const topTxt = document.getElementById("topDeliverToText");
       if (topTxt && combined && !webState.isPickupOrDineIn) topTxt.textContent = combined;
-      debouncedCheckAddress();
+      debouncedCheckAddress(preserveGps);
     };
 
     window.openCartAndChangeAddress = function () {
@@ -1965,28 +1965,77 @@
     };
 
     let _addrTimer = null;
-    window.debouncedCheckAddress = function () {
-      document.getElementById("custLat").value = "";
-      document.getElementById("custLng").value = "";
+    window.debouncedCheckAddress = function (preserveGps = false) {
+      if (!preserveGps) {
+        document.getElementById("custLat").value = "";
+        document.getElementById("custLng").value = "";
+      }
       clearTimeout(_addrTimer);
       _addrTimer = setTimeout(checkAddressEligibility, 450);
     };
 
-    window.detectLiveGps = function () {
+    window.detectLiveGps = function (btnEl) {
       if (!navigator.geolocation) {
         alert("GPS not supported on this browser. Please type your area & pincode.");
         return;
       }
-      navigator.geolocation.getCurrentPosition((pos) => {
-        document.getElementById("custLat").value = pos.coords.latitude;
-        document.getElementById("custLng").value = pos.coords.longitude;
-        const areaEl = document.getElementById("addrAreaPin");
-        if (areaEl && !areaEl.value.trim()) {
-          areaEl.value = `GPS (${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)})`;
-        }
-        syncStructuredAddress();
-        checkAddressEligibility();
-      }, (err) => alert("Could not fetch GPS: " + err.message));
+      const btn = btnEl || document.getElementById("btnAutoFillGps");
+      const verdictEl = document.getElementById("addrVerdict");
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "⏳ Getting Live GPS...";
+      }
+      if (verdictEl) {
+        verdictEl.style.color = "#0369a1";
+        verdictEl.textContent = "📡 Fetching your exact live GPS location...";
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          const acc = Math.round(pos.coords.accuracy || 0);
+          document.getElementById("custLat").value = String(lat);
+          document.getElementById("custLng").value = String(lng);
+
+          try {
+            const r = await fetch(`/api/public/reverse-geocode?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`);
+            const geo = await r.json();
+            if (r.ok && geo.ok) {
+              const bldgEl = document.getElementById("addrBuilding");
+              const landEl = document.getElementById("addrLandmark");
+              const areaEl = document.getElementById("addrAreaPin");
+              if (bldgEl && !bldgEl.value.trim() && geo.building) bldgEl.value = geo.building;
+              if (landEl && !landEl.value.trim() && geo.landmark) landEl.value = geo.landmark;
+              if (areaEl && geo.areaPin) areaEl.value = geo.areaPin;
+            }
+          } catch (_) {
+            const areaEl = document.getElementById("addrAreaPin");
+            if (areaEl && !areaEl.value.trim()) {
+              areaEl.value = `GPS (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+            }
+          }
+
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = `✅ Live GPS Locked${acc > 0 ? ` (~${acc}m)` : ""}`;
+          }
+          syncStructuredAddress(true);
+          checkAddressEligibility();
+        },
+        (err) => {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = "📍 Use Live GPS";
+          }
+          if (verdictEl) {
+            verdictEl.style.color = "#dc2626";
+            verdictEl.textContent = "⚠️ Location permission denied or unavailable. Please allow GPS or enter Area & Pincode.";
+          }
+          alert("Could not fetch live GPS: " + err.message);
+        },
+        { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+      );
     };
 
     async function checkAddressEligibility() {

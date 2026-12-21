@@ -2754,6 +2754,64 @@ app.post("/api/location/check-eligibility", async (req, res) => {
   });
 });
 
+app.get("/api/public/reverse-geocode", async (req, res) => {
+  const lat = Number(req.query.lat);
+  const lng = Number(req.query.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+    return res.status(400).json({ ok: false, error: "Invalid GPS coordinates." });
+  }
+
+  let building = "";
+  let landmark = "";
+  let areaPin = "";
+  let fullDisplay = "";
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    const nomUrl = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&zoom=18&addressdetails=1`;
+    const r = await fetch(nomUrl, {
+      headers: { "User-Agent": "GaavCurryWebOrder/1.0 (gaavcurry2013@gmail.com)" },
+      signal: controller.signal
+    });
+    clearTimeout(timer);
+    if (r.ok) {
+      const geo = await r.json();
+      const a = geo?.address || {};
+      building = [a.house_number, a.building, a.amenity, a.road].filter(Boolean).slice(0, 2).join(", ");
+      landmark = a.neighbourhood || a.suburb || a.residential || "";
+      const areaParts = [
+        a.suburb || a.city_district || a.town || a.village,
+        a.city || a.state_district || "Mumbai",
+        a.postcode
+      ].filter(Boolean);
+      areaPin = [...new Set(areaParts)].join(", ");
+      fullDisplay = geo?.display_name || "";
+    }
+  } catch (_) {}
+
+  if (!areaPin) {
+    try {
+      const fallback = await resolveMumbaiLocationAsync({ latitude: lat, longitude: lng }, 400, {
+        maxDeliveryRadiusKm: Number(db.config?.deliveryRadiusKm) || MAX_DELIVERY_RADIUS_KM
+      });
+      areaPin = fallback?.locality || `Mumbai (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+    } catch (_) {
+      areaPin = `Mumbai (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+    }
+  }
+
+  return res.json({
+    ok: true,
+    lat,
+    lng,
+    building,
+    landmark,
+    areaPin,
+    fullDisplay
+  });
+});
+
 app.post("/api/cart/calculate", (req, res) => {
   const { items = [], areaId = "chandivali", location = null, address = "", thaliSharing = null } = req.body;
   const pricing = calculateCartPricing({ items, areaId, location, address, thaliSharing });
