@@ -6988,10 +6988,7 @@ function renderDineInBoard() {
       : `<span style="background:#d1fae5; color:#065f46; padding:3px 9px; border-radius:999px; font-size:0.72rem; font-weight:800;">✅ Served</span>`;
 
     const ordersHtml = !c.hasOrders
-      ? `<div style="padding:14px; text-align:center; color:#64748b; font-size:0.8rem; display:flex; flex-direction:column; gap:8px; align-items:center;">
-          <span>No active order on ${escapeHtml(c.label)}</span>
-          ${c.tableNum > 0 ? `<button type="button" class="btn-tbl-action" style="background:#0f172a; color:#fff; font-weight:800; padding:6px 12px;" onclick="openRapidPosModal('Table ${c.tableNum}')">⌨️ + Create Bill</button>` : ""}
-        </div>`
+      ? `<div style="padding:18px 14px; text-align:center; color:#94a3b8; font-size:0.82rem;">Waiting for customer QR order on ${escapeHtml(c.label)}</div>`
       : c.orders.map((o) => {
           const paid = isDineInOrderPaid(o);
           const payBadge = paid
@@ -7028,12 +7025,9 @@ function renderDineInBoard() {
 
     return `
       <div style="background:#fff; border:1.5px solid ${borderClr}; border-radius:12px; overflow:hidden; box-shadow:0 2px 6px rgba(15,23,42,0.04);">
-        <div style="background:${headerBg}; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; gap:6px; border-bottom:1px solid #e2e8f0;">
+        <div style="background:${headerBg}; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0;">
           <strong style="font-size:0.95rem; color:#0f172a;">🍽️ ${escapeHtml(c.label)}</strong>
-          <div style="display:flex; align-items:center; gap:6px;">
-            ${c.hasOrders && c.tableNum > 0 ? `<button type="button" class="btn-tbl-action" style="background:#0f172a; color:#fff; font-weight:700; padding:3px 8px; font-size:0.7rem;" onclick="openRapidPosModal('Table ${c.tableNum}')">+ Bill</button>` : ""}
-            ${statusPill}
-          </div>
+          ${statusPill}
         </div>
         <div>${ordersHtml}</div>
       </div>
