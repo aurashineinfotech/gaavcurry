@@ -686,7 +686,7 @@ async function fetchBootstrap(silent = false) {
         if (o?.orderId) _autoPrintedKotIds.add(o.orderId);
       });
       _initialKotSeedDone = true;
-    } else if (state.automations?.autoThermalKotPrint !== false) {
+    } else if (state.automations?.autoThermalKotPrint === true) {
       const freshUnprinted = (state.orders || []).find((o) => {
         if (!o || o.status !== "Preparing" || o.kotPrinted || _autoPrintedKotIds.has(o.orderId)) return false;
         const ageMins = (Date.now() - new Date(o.createdAt || 0).getTime()) / 60000;
