@@ -261,10 +261,11 @@
       background: #fff;
       width: 100%;
       max-width: 640px;
-      max-height: 92vh;
+      max-height: 85vh;
+      max-height: 85dvh;
       overflow-y: auto;
       border-radius: 20px 20px 0 0;
-      padding: 18px 18px 26px;
+      padding: 14px 18px 28px;
     }
     .form-group { margin-bottom: 11px; }
     .form-group label { display: block; font-size: 0.76rem; font-weight: 800; color: #334155; margin-bottom: 4px; }
@@ -555,7 +556,7 @@
 
   <div id="checkoutModal" class="checkout-modal" onclick="if(event.target===this)closeCheckoutSheet()">
     <div class="checkout-sheet">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 0 10px; margin-bottom:10px; position:sticky; top:-14px; background:#fff; z-index:3; border-bottom:1px solid #f1f5f9;">
         <h3 style="font-size:1.05rem; font-weight:800;">🧾 Complete Your Order</h3>
         <button type="button" onclick="closeCheckoutSheet()" style="background:#f1f5f9; border:none; border-radius:999px; width:30px; height:30px; font-weight:800; cursor:pointer;">✕</button>
       </div>
