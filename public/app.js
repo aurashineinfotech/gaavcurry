@@ -6484,6 +6484,19 @@ window.onPosOrderTypeChange = function () {
   const addr = document.getElementById("posCustAddress");
   if (tbl) tbl.style.display = type === "DINE_IN" ? "block" : "none";
   if (addr) addr.style.display = type === "DELIVERY" ? "block" : "none";
+  const paySel = document.getElementById("posPaymentMethod");
+  if (paySel) {
+    const isDel = type === "DELIVERY";
+    Array.from(paySel.options).forEach((opt) => {
+      if (opt.value === "CASH_PAID" || opt.value === "COD") {
+        opt.hidden = isDel;
+        opt.disabled = isDel;
+      }
+    });
+    if (isDel && (paySel.value === "CASH_PAID" || paySel.value === "COD")) {
+      paySel.value = "SEND_UPI_LINK";
+    }
+  }
   renderPosCart();
 };
 

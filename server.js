@@ -1328,6 +1328,11 @@ app.post("/api/public/web-order", async (req, res) => {
     pricing.deliveryCharge = 0;
     pricing.baseDeliveryCharge = 0;
     pricing.isFreeDelivery = true;
+    if (pricing.packingCharge > 0 && pricing.gstEnabled && pricing.gstType === "EXCLUSIVE") {
+      const taxable = Math.max(0, (pricing.subtotal || 0) - (pricing.couponDiscount || 0));
+      pricing.taxableAmount = taxable;
+      pricing.gstAmount = Math.round(taxable * ((pricing.gstRate || 5) / 100));
+    }
     pricing.packingCharge = 0;
     pricing.total = Math.max(
       0,
@@ -1349,11 +1354,12 @@ app.post("/api/public/web-order", async (req, res) => {
   const isPreOrder = !isPickupOrDineIn && (!operatingStatus.isOpenForLive || !isLiveSlotLabel(deliverySlot));
   const ownerPayCfg = String(db.config?.checkoutPaymentMode || "BOTH").toUpperCase();
   const isCounterPay =
-    ownerPayCfg === "MANUAL"
+    isPickupOrDineIn &&
+    (ownerPayCfg === "MANUAL"
       ? true
       : ownerPayCfg === "CASHFREE"
         ? false
-        : String(paymentMode || "").toUpperCase() === "PAY_AT_COUNTER";
+        : String(paymentMode || "").toUpperCase() === "PAY_AT_COUNTER");
   const payKey = computeInvoiceAccessKey(orderId, db, saveDb);
   const payUrl = getDirectUpiPayUrl(orderId);
   const trackUrl = getOrderTrackUrl(orderId);

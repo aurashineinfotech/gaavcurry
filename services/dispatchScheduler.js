@@ -591,7 +591,7 @@ async function processScheduledOrdersTick(now = new Date()) {
       }
     }
 
-    // ================= 3. SILENT 45M CLEANUP OF UNPAID CASHFREE DRAFTS (ZERO WHATSAPP REMINDERS) =================
+    // ================= 3. SILENT CLEANUP OF UNPAID DRAFTS (45m CASHFREE / 4h MANUAL UPI RETRY) =================
     const beforeCount = (db.orders || []).length;
     db.orders = (db.orders || []).filter((order) => {
       if (!order || order.status !== "Payment Pending") return true;
@@ -599,7 +599,9 @@ async function processScheduledOrdersTick(now = new Date()) {
       const createdMs = new Date(order.createdAt || 0).getTime();
       if (isNaN(createdMs)) return true;
       const ageMins = (nowMs - createdMs) / 60000;
-      if (ageMins >= 45) {
+      const isCashfreeDraft = String(order.payment?.provider || "").toLowerCase().includes("cashfree");
+      const maxWaitMins = isCashfreeDraft ? 45 : 240;
+      if (ageMins >= maxWaitMins) {
         actions.expiredUnpaidOrders.push(order.orderId);
         return false;
       }
@@ -685,6 +687,7 @@ async function processScheduledOrdersTick(now = new Date()) {
         const untilIso = new Date(nowMs + pauseMins * 60 * 1000).toISOString();
         db.config.pausedUntil = untilIso;
         db.config.pauseReason = `Auto Kitchen Rush Guard (${activeCookingCount} live cooking orders)`;
+        db.config.pausedChannels = { delivery: true, schedule: false, dineIn: false };
         setKvMeta("lastRushAutoPauseMs", String(nowMs));
         saveDb(db);
         actions.rushAutoPausedUntil = untilIso;
