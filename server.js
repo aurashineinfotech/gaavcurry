@@ -2016,6 +2016,19 @@ function computeKpis() {
 
 // ================= 1. BOOTSTRAP, HEALTH & CONFIG ENDPOINTS =================
 
+function getServerBuildVersion() {
+  try {
+    const files = ["public/app.js", "public/index.html", "public/styles.css"];
+    return files
+      .map((f) => {
+        try { return Math.round(fs.statSync(path.join(__dirname, f)).mtimeMs); } catch (_) { return 0; }
+      })
+      .join("-");
+  } catch (_) {
+    return String(Date.now());
+  }
+}
+
 app.get("/api/bootstrap", async (req, res) => {
   const isStaff = req.authRole === "STAFF";
   const safeConfig = { ...db.config };
@@ -2067,6 +2080,7 @@ app.get("/api/bootstrap", async (req, res) => {
   }
 
   res.json({
+    buildVersion: getServerBuildVersion(),
     role: req.authRole || "ADMIN",
     config: safeConfig,
     operatingStatus: getOperatingStatus(db.config),
