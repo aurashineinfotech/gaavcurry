@@ -448,7 +448,6 @@
         <img src="/gaavcurry-logo.png" alt="Gaav Curry" style="height:44px; width:auto; background:#fff; padding:4px 8px; border-radius:10px; box-shadow:0 2px 8px rgba(0,0,0,0.18);" />
         <div>
           <h1>Gaav Curry • Chav Maharashtrachi</h1>
-          <p id="heroSubText">Chandivali Kitchen, Powai • Direct 10 km Mumbai Delivery (0% App Fee)</p>
         </div>
       </div>
       <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; justify-content:flex-end;">
@@ -943,7 +942,6 @@
         el.style.color = active ? "#fff" : "#334155";
       });
 
-      const heroSub = document.getElementById("heroSubText");
       const heroBadge = document.getElementById("dineInHeroBadge");
       const diBanner = document.getElementById("dineInCheckoutBanner");
       const diText = document.getElementById("dineInCheckoutText");
@@ -962,7 +960,6 @@
       const delivRow = document.getElementById("billDeliveryRow");
 
       if (webState.isDineIn) {
-        if (heroSub) heroSub.textContent = `Dine-In Ordering • ${webState.tableNo} • Pay via Counter or Cashfree`;
         if (heroBadge) { heroBadge.style.display = "inline-block"; heroBadge.textContent = `🍽️ ${webState.tableNo}`; }
         if (diBanner) diBanner.style.display = "block";
         if (diText) diText.innerHTML = `🍽️ Dine-In Order — <span id="dineInCheckoutTableLabel">${esc(webState.tableNo)}</span>`;
@@ -979,7 +976,6 @@
         if (delivSw) delivSw.style.display = "none";
         if (stickySub) stickySub.textContent = "Dine-In • Pay via Counter or Cashfree";
       } else if (webState.isTakeaway) {
-        if (heroSub) heroSub.textContent = "Takeaway / Self-Pickup • Chandivali Kitchen • ₹0 Delivery";
         if (heroBadge) { heroBadge.style.display = "inline-block"; heroBadge.textContent = "🛍️ Takeaway"; }
         if (diBanner) diBanner.style.display = "block";
         if (diText) diText.innerHTML = `🛍️ Takeaway / Self-Pickup &bull; ₹0 Charges <button type="button" onclick="setOrderMode('DELIVERY')" style="margin-left:8px; background:#fff; border:1px solid #d97706; color:#92400e; border-radius:6px; padding:2px 8px; font-size:0.7rem; font-weight:800; cursor:pointer;">🛵 Switch to Delivery</button>`;
@@ -996,7 +992,6 @@
         if (delivSw) delivSw.style.display = "none";
         if (stickySub) stickySub.textContent = "Takeaway • ₹0 Delivery Charges";
       } else {
-        if (heroSub) heroSub.textContent = "Chandivali Kitchen, Powai • Direct 2-Wheeler Delivery";
         if (heroBadge) heroBadge.style.display = "none";
         if (diBanner) diBanner.style.display = "none";
         if (diPay) syncOwnerPaymentModeUI();
