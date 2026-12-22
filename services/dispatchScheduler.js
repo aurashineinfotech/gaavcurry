@@ -31,7 +31,8 @@ const {
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000; // UTC+05:30 (India Standard Time, no DST)
 
 const STANDARD_DAILY_SLOTS = [
-  // Lunch 30-min windows (12:00 PM – 4:00 PM)
+  // Lunch 30-min windows (11:30 AM – 4:00 PM)
+  { startH: 11, startM: 30, label: "11:30 AM – 12:00 PM", shift: "Lunch" },
   { startH: 12, startM: 0, label: "12:00 PM – 12:30 PM", shift: "Lunch" },
   { startH: 12, startM: 30, label: "12:30 PM – 1:00 PM", shift: "Lunch" },
   { startH: 13, startM: 0, label: "1:00 PM – 1:30 PM", shift: "Lunch" },
@@ -40,14 +41,15 @@ const STANDARD_DAILY_SLOTS = [
   { startH: 14, startM: 30, label: "2:30 PM – 3:00 PM", shift: "Lunch" },
   { startH: 15, startM: 0, label: "3:00 PM – 3:30 PM", shift: "Lunch" },
   { startH: 15, startM: 30, label: "3:30 PM – 4:00 PM", shift: "Lunch" },
-  // Dinner 30-min windows (7:30 PM – 11:00 PM)
+  // Dinner 30-min windows (7:30 PM – 11:30 PM)
   { startH: 19, startM: 30, label: "7:30 PM – 8:00 PM", shift: "Dinner" },
   { startH: 20, startM: 0, label: "8:00 PM – 8:30 PM", shift: "Dinner" },
   { startH: 20, startM: 30, label: "8:30 PM – 9:00 PM", shift: "Dinner" },
   { startH: 21, startM: 0, label: "9:00 PM – 9:30 PM", shift: "Dinner" },
   { startH: 21, startM: 30, label: "9:30 PM – 10:00 PM", shift: "Dinner" },
   { startH: 22, startM: 0, label: "10:00 PM – 10:30 PM", shift: "Dinner" },
-  { startH: 22, startM: 30, label: "10:30 PM – 11:00 PM", shift: "Dinner" }
+  { startH: 22, startM: 30, label: "10:30 PM – 11:00 PM", shift: "Dinner" },
+  { startH: 23, startM: 0, label: "11:00 PM – 11:30 PM", shift: "Dinner" }
 ];
 
 let _schedulerInterval = null;
@@ -201,6 +203,10 @@ function getAvailableTimeSlots(now = new Date()) {
       isPreOrder: false,
       slotStartIso: null
     });
+  }
+
+  if (!op.allowPreOrder) {
+    return options;
   }
 
   // 1. Today's upcoming slots

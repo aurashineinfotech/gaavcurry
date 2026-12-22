@@ -1369,6 +1369,46 @@
       }, 350);
     };
 
+    function formatDurationShort(minsTotal) {
+      const m = Math.max(1, Math.round(Number(minsTotal) || 0));
+      const h = Math.floor(m / 60);
+      const rem = m % 60;
+      if (h > 0 && rem > 0) return `${h}h ${rem}m`;
+      if (h > 0) return `${h}h`;
+      return `${rem}m`;
+    }
+
+    function renderOperatingStatusPill(op, isDineInCtx) {
+      const pill = document.getElementById("storeStatusPill");
+      if (!pill || !op) return;
+      if (isDineInCtx) {
+        if (op.isOpenForDineIn) {
+          const left = op.dineInClosesInMins || op.closesInMins;
+          pill.textContent = left ? `🟢 Dine-In Open • Closes in ${formatDurationShort(left)}` : "🟢 Dine-In Open";
+        } else if (op.isDineInPaused) {
+          pill.textContent = op.minsLeft ? `⏸️ Dine-In Paused (${formatDurationShort(op.minsLeft)})` : "⏸️ Dine-In Paused";
+        } else {
+          pill.textContent = op.opensInMins ? `🔴 Dine-In Closed • Opens in ${formatDurationShort(op.opensInMins)}` : "🔴 Dine-In Closed";
+        }
+        return;
+      }
+      if (op.isOpenForLive) {
+        pill.textContent = op.closesInMins ? `🟢 Open • Closes in ${formatDurationShort(op.closesInMins)}` : "🟢 Open Now";
+      } else if (op.code === "TEMPORARILY_PAUSED") {
+        pill.textContent = op.allowPreOrder !== false
+          ? `⏸️ Paused • Schedule Open`
+          : `⏸️ Paused (${formatDurationShort(op.minsLeft || 15)})`;
+      } else if (op.code === "HOLIDAY_CLOSED") {
+        pill.textContent = "🔴 Kitchen Closed";
+      } else if (op.allowPreOrder !== false) {
+        pill.textContent = op.opensInMins
+          ? `📅 Opens in ${formatDurationShort(op.opensInMins)} • Pre-Orders Open`
+          : "📅 Pre-Orders Open";
+      } else {
+        pill.textContent = "🔴 Kitchen Closed";
+      }
+    }
+
     function esc(s) {
       return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
     }
@@ -1424,22 +1464,7 @@
       webState.freeDelivMin = data.freeDeliveryThreshold ?? 499;
       webState.freeDeliveryMaxKm = data.freeDeliveryMaxKm ?? 6;
 
-      const pill = document.getElementById("storeStatusPill");
-      if (data.operatingStatus) {
-        if (webState.isDineIn || qMode === "dinein" || qTable) {
-          pill.textContent = data.operatingStatus.isOpenForDineIn
-            ? "🟢 Dine-In Open"
-            : data.operatingStatus.isDineInPaused
-              ? "⏸️ Dine-In Paused"
-              : "🔴 Dine-In Closed";
-        } else {
-          pill.textContent = data.operatingStatus.isOpenForLive
-            ? "🟢 Open Now"
-            : data.operatingStatus.allowPreOrder !== false
-              ? "📅 Pre-Orders Open"
-              : "⏸️ Temporarily Paused";
-        }
-      }
+      renderOperatingStatusPill(data.operatingStatus, webState.isDineIn || qMode === "dinein" || Boolean(qTable));
 
       if (data.savedCustomer) {
         if (data.savedCustomer.name && data.savedCustomer.name !== "WhatsApp Customer") {
@@ -2352,21 +2377,9 @@
         if (!res.ok || !data.ok || !Array.isArray(data.menu)) return;
         const prevSig = (webState.menu || []).map((m) => `${m.id}:${m.inStock}:${m.price}:${m.piecesLabel || ""}`).join("|");
         const nextSig = data.menu.map((m) => `${m.id}:${m.inStock}:${m.price}:${m.piecesLabel || ""}`).join("|");
-        const pill = document.getElementById("storeStatusPill");
-        if (pill && data.operatingStatus) {
-          if (webState.isDineIn) {
-            pill.textContent = data.operatingStatus.isOpenForDineIn
-              ? "🟢 Dine-In Open"
-              : data.operatingStatus.isDineInPaused
-                ? "⏸️ Dine-In Paused"
-                : "🔴 Dine-In Closed";
-          } else {
-            pill.textContent = data.operatingStatus.isOpenForLive
-              ? "🟢 Open Now"
-              : data.operatingStatus.allowPreOrder !== false
-                ? "📅 Pre-Orders Open"
-                : "⏸️ Temporarily Paused";
-          }
+        renderOperatingStatusPill(data.operatingStatus, webState.isDineIn);
+        if (Array.isArray(data.slots)) {
+          webState.slots = data.slots;
         }
         if (prevSig !== nextSig) {
           webState.menu = data.menu;

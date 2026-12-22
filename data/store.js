@@ -985,17 +985,15 @@ function getOperatingStatus(config = db.config) {
 
   let mode = config.operatingMode || "AUTO";
   let isDineInExtendedWindow = false;
-  if (mode === "AUTO") {
-    // Evaluate IST time
-    const now = new Date();
-    const istTime = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
-    const mins = istTime.getHours() * 60 + istTime.getMinutes();
-    const lunchStart = 11 * 60 + 30; // 11:30 AM (690)
-    const lunchEnd = 16 * 60;        // 4:00 PM (960)
-    const dinnerStart = 19 * 60 + 30;// 7:30 PM (1170)
-    const dinnerDeliveryEnd = 23 * 60 + 30; // 11:30 PM (1410) for Delivery
-    const dinnerDineInEnd = 24 * 60;        // 12:00 AM Midnight (1440) for Dine-In
+  const nowIst = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+  const mins = nowIst.getHours() * 60 + nowIst.getMinutes();
+  const lunchStart = 11 * 60 + 30; // 11:30 AM (690)
+  const lunchEnd = 16 * 60;        // 4:00 PM (960)
+  const dinnerStart = 19 * 60 + 30;// 7:30 PM (1170)
+  const dinnerDeliveryEnd = 23 * 60 + 30; // 11:30 PM (1410) for Delivery
+  const dinnerDineInEnd = 24 * 60;        // 12:00 AM Midnight (1440) for Dine-In
 
+  if (mode === "AUTO") {
     if (mins >= lunchStart && mins < lunchEnd) {
       mode = "LIVE_LUNCH";
     } else if (mins >= lunchEnd && mins < dinnerStart) {
@@ -1011,11 +1009,15 @@ function getOperatingStatus(config = db.config) {
   }
 
   if (mode === "LIVE_LUNCH") {
+    const closesInMins = Math.max(1, lunchEnd - mins);
     return {
       code: "LIVE_LUNCH",
       isOpenForLive: true,
       isOpenForDineIn: true,
       allowPreOrder: true,
+      closesInMins,
+      dineInClosesInMins: closesInMins,
+      closesAtLabel: "4:00 PM",
       badgeText: "OPEN • LUNCH (11:30 AM – 4:00 PM)",
       bannerMessage: "Open now for Lunch! Deliver Now (up to 10 km), or pre-order for evening.",
       availableSlots: ["Deliver Now", ...config.timings.eveningSlots]
@@ -1023,11 +1025,16 @@ function getOperatingStatus(config = db.config) {
   }
 
   if (mode === "LIVE_DINNER") {
+    const closesInMins = Math.max(1, dinnerDeliveryEnd - mins);
+    const dineInClosesInMins = Math.max(1, dinnerDineInEnd - mins);
     return {
       code: "LIVE_DINNER",
       isOpenForLive: true,
       isOpenForDineIn: true,
       allowPreOrder: true,
+      closesInMins,
+      dineInClosesInMins,
+      closesAtLabel: "11:30 PM",
       badgeText: "OPEN • DINNER (7:30 PM – 11:30 PM • Dine-In till 12 AM)",
       bannerMessage: "Open now for Dinner! Delivery till 11:30 PM, Dine-In till 12:00 AM.",
       availableSlots: ["Deliver Now", ...config.timings.eveningSlots, ...config.timings.nextDayLunchSlots]
@@ -1035,22 +1042,30 @@ function getOperatingStatus(config = db.config) {
   }
 
   if (mode === "BREAK_TIME") {
+    const opensInMins = Math.max(1, dinnerStart - mins);
     return {
       code: "BREAK_TIME",
       isOpenForLive: false,
       isOpenForDineIn: false,
       allowPreOrder: true,
+      opensInMins,
+      opensAtLabel: "7:30 PM",
       badgeText: "ON BREAK • REOPENS 7:30 PM",
       bannerMessage: "On break, reopens 7:30 PM. Pre-order for evening now.",
       availableSlots: [...config.timings.eveningSlots]
     };
   }
 
+  const opensInMins = mins < lunchStart ? (lunchStart - mins) : ((24 * 60 - mins) + lunchStart);
+  const dineInClosesInMins = isDineInExtendedWindow ? Math.max(1, dinnerDineInEnd - mins) : 0;
   return {
     code: "AFTER_HOURS",
     isOpenForLive: false,
     isOpenForDineIn: isDineInExtendedWindow,
     allowPreOrder: true,
+    opensInMins,
+    dineInClosesInMins,
+    opensAtLabel: "11:30 AM",
     badgeText: isDineInExtendedWindow ? "DINE-IN OPEN TILL 12 AM • PRE-ORDER DELIVERY" : "OPENS 11:30 AM • PRE-ORDER LUNCH",
     bannerMessage: "Closed, opens tomorrow 11:30 AM. Pre-order for tomorrow lunch.",
     availableSlots: [...config.timings.nextDayLunchSlots, ...config.timings.eveningSlots]
