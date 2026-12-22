@@ -1218,6 +1218,7 @@ app.post("/api/public/web-order", async (req, res) => {
     deliverySlot = "Deliver Now",
     couponCode = "",
     thaliSharing = null,
+    thaliBread = null,
     kitchenNotes = "",
     orderType = "DELIVERY",
     tableNo = "",
@@ -1426,6 +1427,11 @@ app.post("/api/public/web-order", async (req, res) => {
     longitude: isPickupOrDineIn ? null : (resolvedLoc.longitude || null)
   };
 
+  const breadChoice = String(thaliBread || "").toUpperCase();
+  const breadLabel = breadChoice === "BHAKARI" ? "🌾 Thali Bread: 1 Bhakari" : breadChoice === "CHAPATI" ? "🫓 Thali Bread: 2 Chapatis" : "";
+  const rawNote = String(kitchenNotes || "").trim();
+  const mergedKitchenNotes = [breadLabel, rawNote].filter(Boolean).join(" • ").slice(0, 180);
+
   const isManualClaimPaid = !isCounterPay && !useCashfree && Boolean(req.body?.alreadyPaidClaim);
   const order = {
     orderId,
@@ -1447,6 +1453,7 @@ app.post("/api/public/web-order", async (req, res) => {
     ownerDecision: "Accepted",
     items: finalItems,
     thaliSharing: pricing.thaliSharing,
+    thaliBread: breadChoice === "BHAKARI" || breadChoice === "CHAPATI" ? breadChoice : null,
     subtotal: pricing.subtotal,
     couponApplied: pricing.couponApplied || null,
     couponDiscount: pricing.couponDiscount || 0,
@@ -1463,7 +1470,7 @@ app.post("/api/public/web-order", async (req, res) => {
     gstAmount: pricing.gstAmount,
     total: pricing.total,
     customer: customerObj,
-    kitchenNotes: String(kitchenNotes || "").trim().slice(0, 140),
+    kitchenNotes: mergedKitchenNotes,
     payment: isCounterPay
       ? {
           method: "COUNTER",
@@ -3023,6 +3030,7 @@ app.post("/api/orders", async (req, res) => {
     ownerDecision: "Accepted",
     items: finalItems,
     thaliSharing: pricing.thaliSharing,
+    thaliBread: breadChoice === "BHAKARI" || breadChoice === "CHAPATI" ? breadChoice : null,
     subtotal: pricing.subtotal,
     deliveryCharge: pricing.deliveryCharge,
     isFreeDelivery: pricing.isFreeDelivery,
@@ -3036,7 +3044,7 @@ app.post("/api/orders", async (req, res) => {
     gstAmount: pricing.gstAmount,
     total: pricing.total,
     customer: customerObj,
-    kitchenNotes: String(kitchenNotes || "").trim().slice(0, 140),
+    kitchenNotes: mergedKitchenNotes,
     payment: sendUpiLinkMode
       ? {
           method: "UPI",
