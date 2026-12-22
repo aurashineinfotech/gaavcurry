@@ -421,7 +421,6 @@
     let _trackSseOk = false;
     try {
       const es = new EventSource("/api/public/events");
-      es.onopen = () => { _trackSseOk = true; };
       es.onmessage = async (ev) => {
         _trackSseOk = true;
         try {

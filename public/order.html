@@ -2396,7 +2396,6 @@
     let _webSseOk = false;
     try {
       const es = new EventSource("/api/public/events");
-      es.onopen = () => { _webSseOk = true; };
       es.onmessage = async (ev) => {
         _webSseOk = true;
         try {

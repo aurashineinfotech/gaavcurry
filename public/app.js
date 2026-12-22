@@ -649,7 +649,6 @@ async function startAuthenticatedApp() {
 
   try {
     const es = new EventSource("/api/public/events");
-    es.onopen = () => { _sseConnected = true; };
     es.onmessage = (ev) => {
       _sseConnected = true;
       try { handlePulsePayload(JSON.parse(ev.data)); } catch (_) {}

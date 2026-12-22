@@ -472,7 +472,6 @@
       if (pollTimer) return;
       try {
         const es = new EventSource("/api/public/events");
-        es.onopen = () => { _paySseOk = true; };
         es.onmessage = async (ev) => {
           _paySseOk = true;
           try {
