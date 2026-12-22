@@ -1708,11 +1708,50 @@ function getDatabaseHealth() {
 
 syncOutboundWebhookLogsToChats();
 
+function upsertSingleOrder(order, opts = {}) {
+  if (!order || !order.orderId) return;
+  const orderId = String(order.orderId);
+  const now = new Date().toISOString();
+  if (!Array.isArray(db.orders)) db.orders = [];
+  let idx = db.orders.findIndex((o) => o && o.orderId === orderId);
+  if (idx < 0) {
+    db.orders.unshift(order);
+    idx = 0;
+  } else {
+    db.orders[idx] = order;
+  }
+  const orderJson = JSON.stringify(order);
+  const custPhone = normalizePhoneClean(order.customer?.phone || "");
+  runInTransaction(() => {
+    stmts.upsertOrder.run(
+      orderId,
+      custPhone || null,
+      order.customer?.name ? String(order.customer.name) : null,
+      order.status ? String(order.status) : "Placed",
+      Number(order.total) || 0,
+      order.payment?.method ? String(order.payment.method) : null,
+      order.payment?.status ? String(order.payment.status) : null,
+      order.createdAt ? String(order.createdAt) : now,
+      idx,
+      orderJson
+    );
+    _rowHashes.orders.set(orderId, `${idx}:${orderJson}`);
+    if (opts.syncConfig) {
+      const configStr = JSON.stringify(db.config || {});
+      if (configStr !== _rowHashes.config) {
+        stmts.upsertKv.run("config", configStr, now);
+        _rowHashes.config = configStr;
+      }
+    }
+  });
+}
+
 module.exports = {
   sql,
   runInTransaction,
   db,
   saveDb,
+  upsertSingleOrder,
   getOperatingStatus,
   calculateCartPricing,
   addOwnerNotification,

@@ -41,6 +41,7 @@ try {
 const {
   db,
   saveDb,
+  upsertSingleOrder,
   getOperatingStatus,
   calculateCartPricing,
   addOwnerNotification,
@@ -1720,7 +1721,7 @@ app.post("/api/public/web-order", async (req, res) => {
     }
   }
 
-  saveDb(db);
+  upsertSingleOrder(order, { syncConfig: true });
   res.json({
     ok: true,
     orderId: order.orderId,
@@ -1917,7 +1918,7 @@ app.post("/api/public/order/:orderId/claim-paid", async (req, res) => {
     status: "AWAITING_OWNER_VERIFY",
     submittedAt: new Date().toISOString()
   };
-  saveDb(db);
+  upsertSingleOrder(order);
 
   addOwnerNotification({
     type: "PAYMENT_VERIFY_REQUEST",
@@ -2259,15 +2260,29 @@ app.get("/api/bootstrap", async (req, res) => {
     kpis.avgOrderValue = null;
   }
 
-  const enrichedOrders = (db.orders || [])
-    .filter((o) => o && o.status !== "Payment Pending")
-    .map((o) => ({
+  const nowMs = Date.now();
+  const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+  const recentClosedLimit = 250;
+  let closedAdded = 0;
+  const enrichedOrders = [];
+  for (const o of (db.orders || [])) {
+    if (!o || o.status === "Payment Pending") continue;
+    const isClosed = ["Delivered", "Cancelled", "Rejected"].includes(o.status);
+    if (isClosed) {
+      const createdMs = new Date(o.createdAt || 0).getTime();
+      if (isNaN(createdMs) || nowMs - createdMs > sevenDaysMs || closedAdded >= recentClosedLimit) {
+        continue;
+      }
+      closedAdded++;
+    }
+    enrichedOrders.push({
       ...o,
       otp: o.partner?.borzoOtp || "",
       invoiceKey: computeInvoiceAccessKey(o.orderId, db, saveDb),
       payUrl: getDirectUpiPayUrl(o.orderId),
       trackUrl: getOrderTrackUrl(o.orderId)
-    }));
+    });
+  }
 
   const activeProvider = String(db?.config?.deliveryApi?.provider || process.env.DELIVERY_PROVIDER || "").toUpperCase();
   const walletSnap =
