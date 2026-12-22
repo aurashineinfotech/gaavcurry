@@ -597,9 +597,14 @@ function setDishRecipe(dishId, items = []) {
   runInTransaction(() => {
     sql.prepare("DELETE FROM dish_recipes WHERE dish_id = ?").run(dishId);
     const ins = sql.prepare("INSERT INTO dish_recipes (dish_id, ingredient_id, quantity) VALUES (?, ?, ?)");
+    const getUnit = sql.prepare("SELECT unit FROM ingredients WHERE id = ?");
     for (const item of items) {
-      const qty = Number(item.quantity);
+      let qty = Number(item.quantity);
       if (item.ingredientId && Number.isFinite(qty) && qty > 0) {
+        const ingRow = getUnit.get(String(item.ingredientId));
+        if (ingRow && /^(pcs|pc|pieces)$/i.test(String(ingRow.unit || "").trim())) {
+          qty = Math.max(1, Math.round(qty));
+        }
         ins.run(dishId, String(item.ingredientId), qty);
       }
     }

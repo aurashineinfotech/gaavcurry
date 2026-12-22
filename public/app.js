@@ -2742,6 +2742,22 @@ function renderMenuControl() {
   }).join("");
 }
 
+function isPiecesIngredientUnit(unit) {
+  return /^(pcs|pc|pieces)$/i.test(String(unit || "").trim());
+}
+
+function syncRecipeQtyInputStep(selectEl, inputEl, ingsList) {
+  if (!selectEl || !inputEl) return;
+  const ing = (ingsList || []).find((i) => i.id === selectEl.value);
+  const isPcs = isPiecesIngredientUnit(ing?.unit);
+  inputEl.step = isPcs ? "1" : "0.01";
+  inputEl.min = isPcs ? "1" : "0.01";
+  if (isPcs && inputEl.value !== "") {
+    const n = Number(inputEl.value);
+    if (Number.isFinite(n) && n > 0) inputEl.value = String(Math.max(1, Math.round(n)));
+  }
+}
+
 window.addDishModalRecipeRow = function (containerId, selectedIngId = "", qty = "") {
   const container = document.getElementById(containerId);
   if (!container) return;
@@ -2752,17 +2768,27 @@ window.addDishModalRecipeRow = function (containerId, selectedIngId = "", qty = 
   const options = ings.map((i) => `<option value="${esc(i.id)}" ${i.id === selectedIngId ? "selected" : ""}>${esc(i.name)} (${esc(i.unit)})</option>`).join("");
   row.innerHTML = `
     <select class="dm-ing-select" style="flex:2; padding:6px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.78rem;">${options}</select>
-    <input type="number" step="0.01" min="0.01" class="dm-qty-input" value="${qty}" placeholder="Qty (e.g. 2)" style="flex:1; padding:6px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.78rem;" />
+    <input type="number" step="1" min="1" class="dm-qty-input" value="${qty}" placeholder="Qty (e.g. 2)" style="flex:1; padding:6px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.78rem;" />
     <button type="button" onclick="this.parentElement.remove()" style="padding:5px 8px; border:1px solid #fca5a5; background:#fef2f2; color:#991b1b; border-radius:6px; cursor:pointer; font-size:0.75rem;">✕</button>
   `;
+  const selEl = row.querySelector(".dm-ing-select");
+  const inpEl = row.querySelector(".dm-qty-input");
+  syncRecipeQtyInputStep(selEl, inpEl, ings);
+  selEl.addEventListener("change", () => syncRecipeQtyInputStep(selEl, inpEl, ings));
+  inpEl.addEventListener("blur", () => syncRecipeQtyInputStep(selEl, inpEl, ings));
   container.appendChild(row);
 };
 
 function collectDishModalRecipeItems(containerId) {
   const items = [];
+  const ings = state.inventoryIngredients || [];
   document.querySelectorAll(`#${containerId} .dish-modal-recipe-row`).forEach((row) => {
     const ingredientId = row.querySelector(".dm-ing-select")?.value;
-    const quantity = Number(row.querySelector(".dm-qty-input")?.value);
+    let quantity = Number(row.querySelector(".dm-qty-input")?.value);
+    const ing = ings.find((i) => i.id === ingredientId);
+    if (isPiecesIngredientUnit(ing?.unit) && Number.isFinite(quantity) && quantity > 0) {
+      quantity = Math.max(1, Math.round(quantity));
+    }
     if (ingredientId && Number.isFinite(quantity) && quantity > 0) {
       items.push({ ingredientId, quantity });
     }
@@ -6070,9 +6096,14 @@ window.addRecipeRow = function (selectedIngId = "", qty = "") {
   const options = invState.ingredients.map((i) => `<option value="${esc(i.id)}" ${i.id === selectedIngId ? "selected" : ""}>${esc(i.name)} (${esc(i.unit)})</option>`).join("");
   row.innerHTML = `
     <select class="rec-ing-select" style="flex:2; padding:8px; border:1px solid #cbd5e1; border-radius:8px;">${options}</select>
-    <input type="number" step="0.01" min="0.01" class="rec-qty-input" value="${qty}" placeholder="Qty per plate" style="flex:1; padding:8px; border:1px solid #cbd5e1; border-radius:8px;" />
+    <input type="number" step="1" min="1" class="rec-qty-input" value="${qty}" placeholder="Qty per plate" style="flex:1; padding:8px; border:1px solid #cbd5e1; border-radius:8px;" />
     <button type="button" onclick="this.parentElement.remove()" style="padding:7px 10px; border:1px solid #fca5a5; background:#fef2f2; color:#991b1b; border-radius:8px; cursor:pointer;">✕</button>
   `;
+  const selEl = row.querySelector(".rec-ing-select");
+  const inpEl = row.querySelector(".rec-qty-input");
+  syncRecipeQtyInputStep(selEl, inpEl, invState.ingredients);
+  selEl.addEventListener("change", () => syncRecipeQtyInputStep(selEl, inpEl, invState.ingredients));
+  inpEl.addEventListener("blur", () => syncRecipeQtyInputStep(selEl, inpEl, invState.ingredients));
   container.appendChild(row);
 };
 
@@ -6081,7 +6112,11 @@ window.saveDishRecipeModal = async function () {
   const items = [];
   document.querySelectorAll("#invRecipeRows .inv-recipe-row").forEach((row) => {
     const ingredientId = row.querySelector(".rec-ing-select")?.value;
-    const quantity = Number(row.querySelector(".rec-qty-input")?.value);
+    let quantity = Number(row.querySelector(".rec-qty-input")?.value);
+    const ing = (invState.ingredients || []).find((i) => i.id === ingredientId);
+    if (isPiecesIngredientUnit(ing?.unit) && Number.isFinite(quantity) && quantity > 0) {
+      quantity = Math.max(1, Math.round(quantity));
+    }
     if (ingredientId && Number.isFinite(quantity) && quantity > 0) {
       items.push({ ingredientId, quantity });
     }
