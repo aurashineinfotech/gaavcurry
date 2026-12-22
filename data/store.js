@@ -159,6 +159,9 @@ function runInTransaction(fn) {
     const result = fn();
     sql.exec("COMMIT");
     global.__liveDataRev = (global.__liveDataRev || 0) + 1;
+    if (typeof global.__broadcastLivePulse === "function") {
+      try { global.__broadcastLivePulse(); } catch (_) {}
+    }
     return result;
   } catch (err) {
     try {

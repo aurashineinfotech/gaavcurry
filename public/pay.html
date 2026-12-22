@@ -467,10 +467,24 @@
 
     let _payPulseRev = null;
     let _payPulseBusy = false;
+    let _paySseOk = false;
     function startAutoPolling() {
       if (pollTimer) return;
+      try {
+        const es = new EventSource("/api/public/events");
+        es.onopen = () => { _paySseOk = true; };
+        es.onmessage = async (ev) => {
+          _paySseOk = true;
+          try {
+            const p = JSON.parse(ev.data);
+            if (_payPulseRev !== null && p.rev !== _payPulseRev) await loadPayDetails(true);
+            _payPulseRev = p.rev;
+          } catch (_) {}
+        };
+        es.onerror = () => { _paySseOk = false; };
+      } catch (_) {}
       pollTimer = setInterval(async () => {
-        if (_payPulseBusy || document.hidden) return;
+        if (_paySseOk || _payPulseBusy || document.hidden) return;
         _payPulseBusy = true;
         try {
           const r = await fetch("/api/public/pulse", { cache: "no-store" });

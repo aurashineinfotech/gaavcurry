@@ -2380,8 +2380,22 @@
     }
     let _webPulseRev = null;
     let _webPulseBusy = false;
+    let _webSseOk = false;
+    try {
+      const es = new EventSource("/api/public/events");
+      es.onopen = () => { _webSseOk = true; };
+      es.onmessage = async (ev) => {
+        _webSseOk = true;
+        try {
+          const p = JSON.parse(ev.data);
+          if (_webPulseRev !== null && p.rev !== _webPulseRev) await syncLiveWebMenu();
+          _webPulseRev = p.rev;
+        } catch (_) {}
+      };
+      es.onerror = () => { _webSseOk = false; };
+    } catch (_) {}
     setInterval(async () => {
-      if (_webPulseBusy || document.hidden) return;
+      if (_webSseOk || _webPulseBusy || document.hidden) return;
       _webPulseBusy = true;
       try {
         const r = await fetch("/api/public/pulse", { cache: "no-store" });
@@ -2397,7 +2411,7 @@
         _webPulseBusy = false;
       }
     }, 500);
-    setInterval(syncLiveWebMenu, 10000);
+    setInterval(syncLiveWebMenu, 15000);
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) syncLiveWebMenu();
     });

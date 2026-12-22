@@ -610,6 +610,46 @@ app.get("/api/public/pulse", (req, res) => {
   });
 });
 
+const sseClients = new Set();
+global.__broadcastLivePulse = function () {
+  if (sseClients.size === 0) return;
+  const payload = `data: ${JSON.stringify({ rev: global.__liveDataRev || 1, v: getServerBuildVersion() })}\n\n`;
+  for (const clientRes of sseClients) {
+    try {
+      clientRes.write(payload);
+    } catch (_) {
+      sseClients.delete(clientRes);
+    }
+  }
+};
+
+app.get("/api/public/events", (req, res) => {
+  res.setHeader("Content-Type", "text/event-stream");
+  res.setHeader("Cache-Control", "no-cache, no-transform");
+  res.setHeader("Connection", "keep-alive");
+  res.setHeader("X-Accel-Buffering", "no");
+  if (typeof res.flushHeaders === "function") res.flushHeaders();
+
+  sseClients.add(res);
+  try {
+    res.write(`data: ${JSON.stringify({ rev: global.__liveDataRev || 1, v: getServerBuildVersion() })}\n\n`);
+  } catch (_) {}
+
+  const pingTimer = setInterval(() => {
+    try {
+      res.write(": ping\n\n");
+    } catch (_) {
+      clearInterval(pingTimer);
+      sseClients.delete(res);
+    }
+  }, 25000);
+
+  req.on("close", () => {
+    clearInterval(pingTimer);
+    sseClients.delete(res);
+  });
+});
+
 app.use("/api", (req, res, next) => {
   const pathUrl = req.path || "";
   const isPublicApi =

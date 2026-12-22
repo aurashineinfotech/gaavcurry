@@ -418,8 +418,22 @@
     loadTracker();
     let _trackPulseRev = null;
     let _trackPulseBusy = false;
+    let _trackSseOk = false;
+    try {
+      const es = new EventSource("/api/public/events");
+      es.onopen = () => { _trackSseOk = true; };
+      es.onmessage = async (ev) => {
+        _trackSseOk = true;
+        try {
+          const p = JSON.parse(ev.data);
+          if (_trackPulseRev !== null && p.rev !== _trackPulseRev) await loadTracker();
+          _trackPulseRev = p.rev;
+        } catch (_) {}
+      };
+      es.onerror = () => { _trackSseOk = false; };
+    } catch (_) {}
     setInterval(async () => {
-      if (_trackPulseBusy || document.hidden) return;
+      if (_trackSseOk || _trackPulseBusy || document.hidden) return;
       _trackPulseBusy = true;
       try {
         const r = await fetch("/api/public/pulse", { cache: "no-store" });
@@ -437,7 +451,7 @@
     }, 500);
     setInterval(() => {
       if (!document.hidden) loadTracker();
-    }, 10000);
+    }, 15000);
   </script>
 </body>
 </html>

@@ -633,29 +633,44 @@ async function startAuthenticatedApp() {
   }
   let _lastPulseRev = null;
   let _pulseBusy = false;
+  let _sseConnected = false;
+
+  async function handlePulsePayload(p) {
+    if (!p) return;
+    if (p.v && _initialBuildVersion && p.v !== _initialBuildVersion) {
+      showAppUpdateBanner();
+      return;
+    }
+    if (_lastPulseRev !== null && p.rev !== _lastPulseRev) {
+      await runLiveDashboardSync();
+    }
+    _lastPulseRev = p.rev;
+  }
+
+  try {
+    const es = new EventSource("/api/public/events");
+    es.onopen = () => { _sseConnected = true; };
+    es.onmessage = (ev) => {
+      _sseConnected = true;
+      try { handlePulsePayload(JSON.parse(ev.data)); } catch (_) {}
+    };
+    es.onerror = () => { _sseConnected = false; };
+  } catch (_) {}
+
   async function checkLivePulse() {
-    if (_pulseBusy || document.hidden || !sessionStorage.getItem("gc_owner_token")) return;
+    if (_sseConnected || _pulseBusy || document.hidden || !sessionStorage.getItem("gc_owner_token")) return;
     _pulseBusy = true;
     try {
       const r = await fetch("/api/public/pulse", { cache: "no-store" });
       const p = await r.json();
-      if (p && p.ok) {
-        if (p.v && _initialBuildVersion && p.v !== _initialBuildVersion) {
-          showAppUpdateBanner();
-          return;
-        }
-        if (_lastPulseRev !== null && p.rev !== _lastPulseRev) {
-          await runLiveDashboardSync();
-        }
-        _lastPulseRev = p.rev;
-      }
+      if (p && p.ok) await handlePulsePayload(p);
     } catch (_) {
     } finally {
       _pulseBusy = false;
     }
   }
   setInterval(checkLivePulse, 500);
-  setInterval(runLiveDashboardSync, 10000);
+  setInterval(runLiveDashboardSync, 15000);
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) {
       checkLivePulse();
