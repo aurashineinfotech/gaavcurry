@@ -7,6 +7,7 @@
 const {
   db,
   saveDb,
+  upsertSingleOrder,
   getOperatingStatus,
   calculateCartPricing,
   addOwnerNotification,
@@ -668,7 +669,7 @@ async function createOrderFromWhatsAppSession(session, paymentMethod = "UPI") {
     message: `${order.customer.name} (+${order.customer.phone}) • ${customerObj.areaName} • Status: ${order.status} • Items: ${itemSummary}`
   });
 
-  saveDb(db);
+  upsertSingleOrder(order, { syncConfig: true });
   return order;
 }
 
@@ -687,7 +688,7 @@ async function notifyCustomerMarkedUpiPaid(order, utr = "", proofUrl = "") {
   if (utr) order.payment.utr = String(utr).trim().slice(0, 32);
   if (proofUrl) order.payment.proofUrl = String(proofUrl).trim();
   order.payment.customerClaimedPaidAt = new Date().toISOString();
-  saveDb(db);
+  upsertSingleOrder(order);
 
   const itemSummary = (order.items || []).map((i) => `${i.name} x${i.qty}`).join(", ");
   const utrNote = order.payment.utr ? ` (Ref/UTR: ${order.payment.utr})` : "";
@@ -728,7 +729,7 @@ async function approveOrderUpiPayment(orderId, approvedBy = "Owner") {
   }
 
   scheduleOrderAfterPayment(order);
-  saveDb(db);
+  upsertSingleOrder(order);
 
   const invoiceUrl = getInvoiceUrl(order.orderId);
   const trackUrl = getOrderTrackUrl(order.orderId);
@@ -781,7 +782,7 @@ async function rejectOrderUpiPayment(orderId) {
 
   order.status = "Payment Pending";
   if (order.payment) order.payment.status = "PENDING_UPI_QR";
-  saveDb(db);
+  upsertSingleOrder(order);
 
   const payUrl = order.payment?.shortUrl || getDirectUpiPayUrl(order.orderId);
   await sendWhatsAppMessage(order.customer.phone, {

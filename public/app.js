@@ -668,7 +668,7 @@ async function startAuthenticatedApp() {
       _pulseBusy = false;
     }
   }
-  setInterval(checkLivePulse, 500);
+  setInterval(checkLivePulse, 1000);
   setInterval(runLiveDashboardSync, 15000);
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) {

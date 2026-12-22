@@ -3369,7 +3369,7 @@ app.patch("/api/orders/:orderId/status", async (req, res) => {
     order.kotPrinted = !!kotPrinted;
   }
 
-  saveDb(db);
+  upsertSingleOrder(order);
   res.json({
     ok: true,
     order,

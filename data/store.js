@@ -805,10 +805,16 @@ function saveDb(state) {
 
     // 4. Orders (upsert modified/new, delete removed)
     const seenOrderIds = new Set();
+    const thirtyDaysAgoMs = Date.now() - 30 * 24 * 60 * 60 * 1000;
     (state.orders || []).forEach((order, idx) => {
       if (!order || !order.orderId) return;
       const orderId = String(order.orderId);
       seenOrderIds.add(orderId);
+      const isOldClosed =
+        ["Delivered", "Cancelled", "Rejected"].includes(order.status) &&
+        _rowHashes.orders.has(orderId) &&
+        new Date(order.createdAt || 0).getTime() < thirtyDaysAgoMs;
+      if (isOldClosed) return;
       const orderJson = JSON.stringify(order);
       const hashVal = `${idx}:${orderJson}`;
       if (_rowHashes.orders.get(orderId) !== hashVal) {

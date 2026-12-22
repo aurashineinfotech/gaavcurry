@@ -2422,7 +2422,7 @@
       } finally {
         _webPulseBusy = false;
       }
-    }, 500);
+    }, 3000);
     setInterval(syncLiveWebMenu, 15000);
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) syncLiveWebMenu();
