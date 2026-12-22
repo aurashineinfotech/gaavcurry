@@ -631,14 +631,24 @@ async function startAuthenticatedApp() {
 }
 
 let _initialBuildVersion = null;
+let _autoReloadScheduled = false;
 function showAppUpdateBanner() {
+  const activeTag = String(document.activeElement?.tagName || "").toUpperCase();
+  const isTyping = activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT";
+  const anyModalOpen = Boolean(document.querySelector(".modal-backdrop:not(.hidden)"));
+  if (!isTyping && !anyModalOpen && !_autoReloadScheduled) {
+    _autoReloadScheduled = true;
+    setTimeout(() => {
+      window.location.replace(window.location.pathname + "?_u=" + Date.now());
+    }, 900);
+  }
   if (document.getElementById("gcAppUpdateBanner")) return;
   const bar = document.createElement("div");
   bar.id = "gcAppUpdateBanner";
   bar.style.cssText = "position:fixed; top:14px; left:50%; transform:translateX(-50%); z-index:99999; background:#065f46; color:#fff; padding:10px 18px; border-radius:999px; box-shadow:0 8px 28px rgba(0,0,0,0.28); display:flex; align-items:center; gap:12px; font-size:0.84rem; font-weight:800; border:2px solid #a7f3d0;";
   bar.innerHTML = `
-    <span>✨ New Update Available!</span>
-    <button type="button" onclick="window.location.href = window.location.pathname + '?_u=' + Date.now()" style="background:#fff; color:#065f46; border:none; border-radius:999px; padding:5px 14px; font-size:0.78rem; font-weight:900; cursor:pointer;">🔄 Refresh Now</button>
+    <span>✨ Live Update Detected — Syncing...</span>
+    <button type="button" onclick="window.location.replace(window.location.pathname + '?_u=' + Date.now())" style="background:#fff; color:#065f46; border:none; border-radius:999px; padding:5px 14px; font-size:0.78rem; font-weight:900; cursor:pointer;">🔄 Refresh Now</button>
   `;
   document.body.appendChild(bar);
 }
