@@ -612,6 +612,13 @@ async function startAuthenticatedApp() {
         else if (state.activeTab === "dinein") renderDineInBoard();
         else if (state.activeTab === "analytics" && state.authRole === "ADMIN") loadAnalytics(state.analyticsPeriod);
         else if (state.activeTab === "reports" && state.authRole === "ADMIN") loadReportsView();
+        else if (state.activeTab === "customers" && typeof loadCustomers === "function") loadCustomers(true);
+        const odModal = document.getElementById("orderDetailModal");
+        const odTitle = document.getElementById("modalOrderTitle")?.textContent || "";
+        const odMatch = odTitle.match(/Order #([A-Z0-9-]+)/i);
+        if (odModal && !odModal.classList.contains("hidden") && odMatch) {
+          openOrderDetailModal(odMatch[1]);
+        }
       }
       if (menuChanged && state.activeTab === "menu") {
         renderMenuControl();
@@ -624,7 +631,7 @@ async function startAuthenticatedApp() {
       _liveSyncBusy = false;
     }
   }
-  setInterval(runLiveDashboardSync, 4000);
+  setInterval(runLiveDashboardSync, 2500);
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) runLiveDashboardSync();
   });

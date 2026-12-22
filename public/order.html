@@ -2378,7 +2378,10 @@
         _webMenuSyncBusy = false;
       }
     }
-    setInterval(syncLiveWebMenu, 15000);
+    setInterval(syncLiveWebMenu, 5000);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) syncLiveWebMenu();
+    });
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) syncLiveWebMenu();
     });
