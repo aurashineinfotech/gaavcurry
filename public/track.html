@@ -416,9 +416,28 @@
     };
 
     loadTracker();
+    let _trackPulseRev = null;
+    let _trackPulseBusy = false;
+    setInterval(async () => {
+      if (_trackPulseBusy || document.hidden) return;
+      _trackPulseBusy = true;
+      try {
+        const r = await fetch("/api/public/pulse", { cache: "no-store" });
+        const p = await r.json();
+        if (p && p.ok) {
+          if (_trackPulseRev !== null && p.rev !== _trackPulseRev) {
+            await loadTracker();
+          }
+          _trackPulseRev = p.rev;
+        }
+      } catch (_) {
+      } finally {
+        _trackPulseBusy = false;
+      }
+    }, 500);
     setInterval(() => {
       if (!document.hidden) loadTracker();
-    }, 3500);
+    }, 10000);
   </script>
 </body>
 </html>

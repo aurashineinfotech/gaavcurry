@@ -465,11 +465,27 @@
       }
     }
 
+    let _payPulseRev = null;
+    let _payPulseBusy = false;
     function startAutoPolling() {
       if (pollTimer) return;
-      pollTimer = setInterval(() => {
-        if (!document.hidden) loadPayDetails(true);
-      }, 2500);
+      pollTimer = setInterval(async () => {
+        if (_payPulseBusy || document.hidden) return;
+        _payPulseBusy = true;
+        try {
+          const r = await fetch("/api/public/pulse", { cache: "no-store" });
+          const p = await r.json();
+          if (p && p.ok) {
+            if (_payPulseRev !== null && p.rev !== _payPulseRev) {
+              await loadPayDetails(true);
+            }
+            _payPulseRev = p.rev;
+          }
+        } catch (_) {
+        } finally {
+          _payPulseBusy = false;
+        }
+      }, 500);
     }
 
     function copyUpiId() {

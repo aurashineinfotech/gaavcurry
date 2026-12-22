@@ -152,11 +152,13 @@ sql.exec(`
   CREATE INDEX IF NOT EXISTS idx_stock_mov_time ON stock_movements(created_at DESC);
 `);
 
+if (!global.__liveDataRev) global.__liveDataRev = Date.now();
 function runInTransaction(fn) {
   sql.exec("BEGIN IMMEDIATE");
   try {
     const result = fn();
     sql.exec("COMMIT");
+    global.__liveDataRev = (global.__liveDataRev || 0) + 1;
     return result;
   } catch (err) {
     try {

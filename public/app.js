@@ -631,9 +631,36 @@ async function startAuthenticatedApp() {
       _liveSyncBusy = false;
     }
   }
-  setInterval(runLiveDashboardSync, 2500);
+  let _lastPulseRev = null;
+  let _pulseBusy = false;
+  async function checkLivePulse() {
+    if (_pulseBusy || document.hidden || !sessionStorage.getItem("gc_owner_token")) return;
+    _pulseBusy = true;
+    try {
+      const r = await fetch("/api/public/pulse", { cache: "no-store" });
+      const p = await r.json();
+      if (p && p.ok) {
+        if (p.v && _initialBuildVersion && p.v !== _initialBuildVersion) {
+          showAppUpdateBanner();
+          return;
+        }
+        if (_lastPulseRev !== null && p.rev !== _lastPulseRev) {
+          await runLiveDashboardSync();
+        }
+        _lastPulseRev = p.rev;
+      }
+    } catch (_) {
+    } finally {
+      _pulseBusy = false;
+    }
+  }
+  setInterval(checkLivePulse, 500);
+  setInterval(runLiveDashboardSync, 10000);
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) runLiveDashboardSync();
+    if (!document.hidden) {
+      checkLivePulse();
+      runLiveDashboardSync();
+    }
   });
 }
 

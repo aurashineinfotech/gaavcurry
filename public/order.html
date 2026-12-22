@@ -2378,7 +2378,26 @@
         _webMenuSyncBusy = false;
       }
     }
-    setInterval(syncLiveWebMenu, 5000);
+    let _webPulseRev = null;
+    let _webPulseBusy = false;
+    setInterval(async () => {
+      if (_webPulseBusy || document.hidden) return;
+      _webPulseBusy = true;
+      try {
+        const r = await fetch("/api/public/pulse", { cache: "no-store" });
+        const p = await r.json();
+        if (p && p.ok) {
+          if (_webPulseRev !== null && p.rev !== _webPulseRev) {
+            await syncLiveWebMenu();
+          }
+          _webPulseRev = p.rev;
+        }
+      } catch (_) {
+      } finally {
+        _webPulseBusy = false;
+      }
+    }, 500);
+    setInterval(syncLiveWebMenu, 10000);
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) syncLiveWebMenu();
     });

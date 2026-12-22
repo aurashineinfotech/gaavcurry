@@ -601,6 +601,15 @@ app.get("/api/health", (req, res) => {
   res.json({ ok: true, status: "online" });
 });
 
+app.get("/api/public/pulse", (req, res) => {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+  res.json({
+    ok: true,
+    rev: global.__liveDataRev || 1,
+    v: getServerBuildVersion()
+  });
+});
+
 app.use("/api", (req, res, next) => {
   const pathUrl = req.path || "";
   const isPublicApi =
