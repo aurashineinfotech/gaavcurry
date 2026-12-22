@@ -1368,7 +1368,26 @@ app.post("/api/public/web-order", async (req, res) => {
   const payUrl = getDirectUpiPayUrl(orderId);
   const trackUrl = getOrderTrackUrl(orderId);
 
-  const finalItems = [...pricing.items];
+  const itemBreadById = new Map();
+  if (Array.isArray(items)) {
+    for (const rawIt of items) {
+      const b = String(rawIt?.thaliBread || "").toUpperCase();
+      if (rawIt?.id && (b === "CHAPATI" || b === "BHAKARI")) {
+        itemBreadById.set(String(rawIt.id), b);
+      }
+    }
+  }
+  const fallbackBread = String(thaliBread || "").toUpperCase();
+  const finalItems = (pricing.items || []).map((it) => {
+    const chosen = itemBreadById.get(String(it.id)) || ((it.isThali && (fallbackBread === "CHAPATI" || fallbackBread === "BHAKARI")) ? fallbackBread : null);
+    if (!chosen) return it;
+    const tag = chosen === "BHAKARI" ? "1 Bhakari" : "2 Chapatis";
+    return {
+      ...it,
+      thaliBread: chosen,
+      name: /\((2 Chapatis|1 Bhakari)\)$/i.test(it.name) ? it.name : `${it.name} (${tag})`
+    };
+  });
   if (pricing.sharingExtra > 0 && pricing.sharingLabel) {
     finalItems.push({
       id: "SHARING-EXTRA",
@@ -1427,10 +1446,15 @@ app.post("/api/public/web-order", async (req, res) => {
     longitude: isPickupOrDineIn ? null : (resolvedLoc.longitude || null)
   };
 
-  const breadChoice = String(thaliBread || "").toUpperCase();
-  const breadLabel = breadChoice === "BHAKARI" ? "🌾 Thali Bread: 1 Bhakari" : breadChoice === "CHAPATI" ? "🫓 Thali Bread: 2 Chapatis" : "";
+  const thaliBreadNotes = finalItems
+    .filter((it) => it.thaliBread === "CHAPATI" || it.thaliBread === "BHAKARI")
+    .map((it) => `${it.thaliBread === "BHAKARI" ? "🌾" : "🫓"} ${it.name}`);
+  const breadChoice = fallbackBread;
+  const breadLabel = thaliBreadNotes.length > 0
+    ? thaliBreadNotes.join(", ")
+    : (breadChoice === "BHAKARI" ? "🌾 Thali Bread: 1 Bhakari" : breadChoice === "CHAPATI" ? "🫓 Thali Bread: 2 Chapatis" : "");
   const rawNote = String(kitchenNotes || "").trim();
-  const mergedKitchenNotes = [breadLabel, rawNote].filter(Boolean).join(" • ").slice(0, 180);
+  const mergedKitchenNotes = [breadLabel, rawNote].filter(Boolean).join(" • ").slice(0, 220);
 
   const isManualClaimPaid = !isCounterPay && !useCashfree && Boolean(req.body?.alreadyPaidClaim);
   const order = {
@@ -2953,7 +2977,26 @@ app.post("/api/orders", async (req, res) => {
     !operatingStatus.isOpenForLive ||
     (deliverySlot && !deliverySlot.toLowerCase().startsWith("now"));
 
-  const finalItems = [...pricing.items];
+  const itemBreadById = new Map();
+  if (Array.isArray(items)) {
+    for (const rawIt of items) {
+      const b = String(rawIt?.thaliBread || "").toUpperCase();
+      if (rawIt?.id && (b === "CHAPATI" || b === "BHAKARI")) {
+        itemBreadById.set(String(rawIt.id), b);
+      }
+    }
+  }
+  const fallbackBread = String(thaliBread || "").toUpperCase();
+  const finalItems = (pricing.items || []).map((it) => {
+    const chosen = itemBreadById.get(String(it.id)) || ((it.isThali && (fallbackBread === "CHAPATI" || fallbackBread === "BHAKARI")) ? fallbackBread : null);
+    if (!chosen) return it;
+    const tag = chosen === "BHAKARI" ? "1 Bhakari" : "2 Chapatis";
+    return {
+      ...it,
+      thaliBread: chosen,
+      name: /\((2 Chapatis|1 Bhakari)\)$/i.test(it.name) ? it.name : `${it.name} (${tag})`
+    };
+  });
   if (pricing.sharingExtra > 0 && pricing.sharingLabel) {
     finalItems.push({
       id: "ADDON-SHARING",

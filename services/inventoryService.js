@@ -12,6 +12,8 @@ const DEFAULT_INGREDIENTS = [
   { id: "ING-MANDELI", name: "Mandeli Fish", category: "Seafood", unit: "pcs", currentStock: 100, lowStockThreshold: 20, costPerUnit: 10 },
   { id: "ING-PCS-PANEER", name: "Paneer Cubes / Pieces", category: "Dairy & Paneer", unit: "pcs", currentStock: 200, lowStockThreshold: 30, costPerUnit: 12 },
   { id: "ING-PCS-PURI", name: "Puri (Pieces)", category: "Breads & Snacks", unit: "pcs", currentStock: 200, lowStockThreshold: 40, costPerUnit: 6 },
+  { id: "ING-PCS-CHAPATI", name: "Chapati (Pieces)", category: "Breads & Snacks", unit: "pcs", currentStock: 200, lowStockThreshold: 40, costPerUnit: 5 },
+  { id: "ING-PCS-BHAKARI", name: "Bhakari (Pieces)", category: "Breads & Snacks", unit: "pcs", currentStock: 100, lowStockThreshold: 20, costPerUnit: 12 },
   { id: "ING-PCS-VADE", name: "Kombdi Vade (Pieces)", category: "Breads & Snacks", unit: "pcs", currentStock: 120, lowStockThreshold: 25, costPerUnit: 10 },
   { id: "ING-PCS-PARATHA", name: "Paratha (Aloo / Veg / Paneer)", category: "Breads & Snacks", unit: "pcs", currentStock: 60, lowStockThreshold: 12, costPerUnit: 25 },
   { id: "ING-PCS-GULAB", name: "Gulab Jamun (Pieces)", category: "Desserts & Fasting", unit: "pcs", currentStock: 80, lowStockThreshold: 16, costPerUnit: 12 },
@@ -354,6 +356,46 @@ function deductInventoryForOrder(order) {
        VALUES (?, ?, ?, 'DEDUCT', ?, ?, ?, ?, ?, ?, ?, ?)`
     );
     const getLatestIng = sql.prepare("SELECT current_stock, low_stock_threshold, name, unit FROM ingredients WHERE id = ?");
+    const findBreadIng = sql.prepare(
+      "SELECT id, name, unit, current_stock, low_stock_threshold FROM ingredients WHERE LOWER(name) LIKE ? ORDER BY CASE WHEN LOWER(unit) IN ('pcs','pc','pieces') THEN 0 ELSE 1 END LIMIT 1"
+    );
+
+    const applyIngDeduction = (ingId, ingName, ingUnit, usedQty, dishId, dishName, dishQty, noteText) => {
+      if (usedQty <= 0) return;
+      const latest = getLatestIng.get(ingId);
+      const prevStock = Number(latest?.current_stock ?? 0);
+      const nextStock = Math.max(0, Number((prevStock - usedQty).toFixed(3)));
+      updStock.run(nextStock, now, ingId);
+
+      const movId = `MOV-${Date.now()}-${Math.floor(Math.random() * 100000)}`;
+      insMov.run(
+        movId,
+        ingId,
+        ingName,
+        -usedQty,
+        nextStock,
+        order.orderId,
+        dishId,
+        dishName,
+        dishQty,
+        noteText,
+        now
+      );
+
+      deductedSummary.push({
+        ingredientId: ingId,
+        ingredientName: ingName,
+        dishName,
+        usedQty,
+        unit: ingUnit,
+        balanceAfter: nextStock
+      });
+
+      const thresh = Number(latest?.low_stock_threshold ?? 0);
+      if (prevStock > thresh && nextStock <= thresh) {
+        lowStockAlerts.push({ name: ingName, remaining: nextStock, unit: ingUnit, threshold: thresh });
+      }
+    };
 
     for (const item of order.items) {
       const dishQty = Math.max(1, Number(item.qty) || 1);
@@ -361,47 +403,55 @@ function deductInventoryForOrder(order) {
       if (!dishId) continue;
 
       const isDineInOrder = order.orderType === "DINE_IN";
+      const itemBreadChoice = String(item.thaliBread || order.thaliBread || "").toUpperCase();
+      let breadDeducted = false;
+
       const recipes = getRecipe.all(dishId);
       for (const rec of recipes) {
         if (isDineInOrder && (rec.ingredient_id === "ING-PCS-CONTAINER" || rec.ingredient_id === "ING-PCS-THALIBOX")) {
           continue;
         }
+        const recName = String(rec.name || "");
+        const isBhakariIng = rec.ingredient_id === "ING-JAWAR" || rec.ingredient_id === "ING-RICE-FLOUR" || rec.ingredient_id === "ING-PCS-BHAKARI" || /bhakari|jowar|rice flour/i.test(recName);
+        const isChapatiIng = rec.ingredient_id === "ING-WHEAT" || rec.ingredient_id === "ING-PCS-CHAPATI" || /chapati|wheat|atta/i.test(recName);
+
+        if (itemBreadChoice === "CHAPATI" && isBhakariIng) continue;
+        if (itemBreadChoice === "BHAKARI" && isChapatiIng) continue;
+
+        if ((itemBreadChoice === "CHAPATI" && isChapatiIng) || (itemBreadChoice === "BHAKARI" && isBhakariIng)) {
+          breadDeducted = true;
+        }
+
         const usedQty = Number(rec.quantity) * dishQty;
-        if (usedQty <= 0) continue;
-
-        const latest = getLatestIng.get(rec.ingredient_id);
-        const prevStock = Number(latest?.current_stock ?? rec.current_stock ?? 0);
-        const nextStock = Math.max(0, Number((prevStock - usedQty).toFixed(3)));
-
-        updStock.run(nextStock, now, rec.ingredient_id);
-
-        const movId = `MOV-${Date.now()}-${Math.floor(Math.random() * 100000)}`;
-        insMov.run(
-          movId,
+        applyIngDeduction(
           rec.ingredient_id,
           rec.name,
-          -usedQty,
-          nextStock,
-          order.orderId,
+          rec.unit,
+          usedQty,
           dishId,
           item.name || dishId,
           dishQty,
-          `Order #${order.orderId} (${dishQty}x ${item.name || dishId})`,
-          now
+          `Order #${order.orderId} (${dishQty}x ${item.name || dishId})`
         );
+      }
 
-        deductedSummary.push({
-          ingredientId: rec.ingredient_id,
-          ingredientName: rec.name,
-          dishName: item.name || dishId,
-          usedQty,
-          unit: rec.unit,
-          balanceAfter: nextStock
-        });
-
-        const thresh = Number(latest?.low_stock_threshold ?? rec.low_stock_threshold ?? 0);
-        if (prevStock > thresh && nextStock <= thresh) {
-          lowStockAlerts.push({ name: rec.name, remaining: nextStock, unit: rec.unit, threshold: thresh });
+      if ((itemBreadChoice === "CHAPATI" || itemBreadChoice === "BHAKARI") && !breadDeducted) {
+        const breadIng =
+          findBreadIng.get(itemBreadChoice === "CHAPATI" ? "%chapati%" : "%bhakari%") ||
+          findBreadIng.get(itemBreadChoice === "CHAPATI" ? "%wheat%" : "%jowar%");
+        if (breadIng) {
+          const isPcs = /^(pcs|pc|pieces)$/i.test(String(breadIng.unit || "pcs").trim());
+          const perThaliQty = itemBreadChoice === "CHAPATI" ? (isPcs ? 2 : 100) : (isPcs ? 1 : 140);
+          applyIngDeduction(
+            breadIng.id,
+            breadIng.name,
+            breadIng.unit,
+            perThaliQty * dishQty,
+            dishId,
+            item.name || dishId,
+            dishQty,
+            `Order #${order.orderId} (${dishQty}x ${item.name || dishId} • ${itemBreadChoice})`
+          );
         }
       }
     }

@@ -569,20 +569,6 @@
 
       <div id="sheetItemsList" style="margin-bottom:10px; display:flex; flex-direction:column; gap:6px;"></div>
 
-      <div id="thaliBreadBox" class="form-group" style="display:none; background:#f0fdf4; border:1px solid #86efac; padding:9px 11px; border-radius:9px;">
-        <label style="color:#166534; margin-bottom:6px; display:block;">🫓 Thali Bread Choice (Chapati or Bhakari) *</label>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-          <label id="breadOptChapati" style="display:flex; align-items:center; gap:7px; background:#fff; border:1.5px solid #16a34a; border-radius:8px; padding:8px 10px; cursor:pointer; font-size:0.8rem; font-weight:800; color:#0f172a; margin:0;">
-            <input type="radio" name="thaliBreadChoice" value="CHAPATI" checked onchange="syncThaliBreadUI()" style="width:16px !important; height:16px; margin:0; padding:0; flex-shrink:0; accent-color:#16a34a;" />
-            <span>🫓 Chapati (2 pcs)</span>
-          </label>
-          <label id="breadOptBhakari" style="display:flex; align-items:center; gap:7px; background:#fff; border:1.5px solid #cbd5e1; border-radius:8px; padding:8px 10px; cursor:pointer; font-size:0.8rem; font-weight:800; color:#0f172a; margin:0;">
-            <input type="radio" name="thaliBreadChoice" value="BHAKARI" onchange="syncThaliBreadUI()" style="width:16px !important; height:16px; margin:0; padding:0; flex-shrink:0; accent-color:#16a34a;" />
-            <span>🌾 Bhakari (1 pc)</span>
-          </label>
-        </div>
-      </div>
-
       <div id="thaliSharingBox" class="form-group" style="display:none; background:#fffbeb; border:1px solid #fde68a; padding:9px 11px; border-radius:9px;">
         <label style="color:#92400e;">🍱 Thali Sharing Option (Extra Bhakari + Rice + Rassa)</label>
         <select id="thaliSharingSelect" onchange="recalculateBill()">
@@ -812,6 +798,7 @@
       sortBy: "RECOMMENDED",
       menuPopoverOpen: false,
       cart: {}, // id -> qty
+      thaliBreadMap: {}, // thaliId -> "CHAPATI" | "BHAKARI"
       locCheck: null,
       pricing: null,
       savedAddresses: [],
@@ -1714,10 +1701,41 @@
       return score;
     }
 
+    function hasThaliBreadOption(d) {
+      if (!d || !d.isThali) return false;
+      const nm = String(d.name || "");
+      const desc = String(d.description || "");
+      if (/puri bhaji|aamras puri|festive thali|kombdi vade|extra /i.test(nm)) return false;
+      return /chapati|bhakari/i.test(desc) || !/puri|vade/i.test(desc);
+    }
+
+    window.setThaliBread = function (id, choice) {
+      const norm = choice === "BHAKARI" ? "BHAKARI" : "CHAPATI";
+      webState.thaliBreadMap[id] = norm;
+      renderMenu();
+      if (document.getElementById("checkoutModal")?.classList.contains("open")) {
+        renderSheetItems();
+      }
+      syncCartToBackend();
+    };
+
     function renderDishCardHtml(d, rawQ = "") {
       const hasPrice = Number(d.price) > 0;
       const isOrderable = Boolean(d.inStock && hasPrice);
       const qty = isOrderable ? (webState.cart[d.id] || 0) : 0;
+      const showBreadOpt = isOrderable && hasThaliBreadOption(d);
+      const chosenBread = webState.thaliBreadMap[d.id] || "CHAPATI";
+      const breadPickerHtml = showBreadOpt ? `
+        <div style="margin-top:8px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+          <span style="font-size:0.7rem; font-weight:800; color:#475569;">Choose 1:</span>
+          <button type="button" onclick="setThaliBread('${esc(d.id)}', 'CHAPATI')" style="padding:4px 9px; border-radius:999px; font-size:0.72rem; font-weight:800; cursor:pointer; border:1.5px solid ${chosenBread === "CHAPATI" ? "#16a34a" : "#cbd5e1"}; background:${chosenBread === "CHAPATI" ? "#dcfce7" : "#fff"}; color:${chosenBread === "CHAPATI" ? "#166534" : "#334155"};">
+            ${chosenBread === "CHAPATI" ? "✓ " : ""}🫓 2 Chapatis
+          </button>
+          <button type="button" onclick="setThaliBread('${esc(d.id)}', 'BHAKARI')" style="padding:4px 9px; border-radius:999px; font-size:0.72rem; font-weight:800; cursor:pointer; border:1.5px solid ${chosenBread === "BHAKARI" ? "#16a34a" : "#cbd5e1"}; background:${chosenBread === "BHAKARI" ? "#dcfce7" : "#fff"}; color:${chosenBread === "BHAKARI" ? "#166534" : "#334155"};">
+            ${chosenBread === "BHAKARI" ? "✓ " : ""}🌾 1 Bhakari
+          </button>
+        </div>
+      ` : "";
       const photoHtml = d.imageUrl
         ? `<img src="${esc(d.imageUrl)}" alt="${esc(d.name)}" class="dish-thumb" loading="lazy" onerror="this.style.display='none'" />`
         : "";
@@ -1736,6 +1754,7 @@
               <span class="dish-price">${hasPrice ? `₹${d.price}` : "APS / Seasonal"}</span>
               ${d.quantity ? `<span class="dish-qty-meta">${esc(d.quantity)}</span>` : ""}
             </div>
+            ${breadPickerHtml}
           </div>
           <div class="dish-right">
             ${photoHtml}
@@ -1851,7 +1870,14 @@
     };
 
     function getCartItemsArray() {
-      return Object.entries(webState.cart).map(([id, qty]) => ({ id, qty }));
+      return Object.entries(webState.cart).map(([id, qty]) => {
+        const m = webState.menu.find((d) => d.id === id);
+        return {
+          id,
+          qty,
+          thaliBread: hasThaliBreadOption(m) ? (webState.thaliBreadMap[id] || "CHAPATI") : null
+        };
+      });
     }
 
     function updateStickyBar() {
@@ -1886,14 +1912,29 @@
           hasThali = true;
           if (!m.isVeg) hasNonVegThali = true;
         }
+        const showBread = hasThaliBreadOption(m);
+        const chosenB = webState.thaliBreadMap[m.id] || "CHAPATI";
         return `
-          <div style="display:flex; justify-content:space-between; align-items:center; background:#f8fafc; padding:8px 10px; border-radius:8px; border:1px solid #e2e8f0;">
-            <div style="font-size:0.83rem; font-weight:700;">${m.isVeg ? "🟢" : "🔴"} ${esc(m.name)} <span style="color:#64748b;">(₹${m.price * e.qty})</span></div>
-            <div class="qty-stepper" style="transform:scale(0.9);">
-              <button type="button" onclick="changeQty('${esc(m.id)}', -1)">−</button>
-              <span>${e.qty}</span>
-              <button type="button" onclick="changeQty('${esc(m.id)}', 1)">+</button>
+          <div style="background:#f8fafc; padding:8px 10px; border-radius:8px; border:1px solid #e2e8f0;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <div style="font-size:0.83rem; font-weight:700;">${m.isVeg ? "🟢" : "🔴"} ${esc(m.name)} <span style="color:#64748b;">(₹${m.price * e.qty})</span></div>
+              <div class="qty-stepper" style="transform:scale(0.9);">
+                <button type="button" onclick="changeQty('${esc(m.id)}', -1)">−</button>
+                <span>${e.qty}</span>
+                <button type="button" onclick="changeQty('${esc(m.id)}', 1)">+</button>
+              </div>
             </div>
+            ${showBread ? `
+              <div style="margin-top:6px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                <span style="font-size:0.7rem; font-weight:800; color:#475569;">Bread (Choose 1):</span>
+                <button type="button" onclick="setThaliBread('${esc(m.id)}', 'CHAPATI')" style="padding:3px 8px; border-radius:999px; font-size:0.7rem; font-weight:800; cursor:pointer; border:1.5px solid ${chosenB === "CHAPATI" ? "#16a34a" : "#cbd5e1"}; background:${chosenB === "CHAPATI" ? "#dcfce7" : "#fff"}; color:${chosenB === "CHAPATI" ? "#166534" : "#334155"};">
+                  ${chosenB === "CHAPATI" ? "✓ " : ""}🫓 2 Chapatis
+                </button>
+                <button type="button" onclick="setThaliBread('${esc(m.id)}', 'BHAKARI')" style="padding:3px 8px; border-radius:999px; font-size:0.7rem; font-weight:800; cursor:pointer; border:1.5px solid ${chosenB === "BHAKARI" ? "#16a34a" : "#cbd5e1"}; background:${chosenB === "BHAKARI" ? "#dcfce7" : "#fff"}; color:${chosenB === "BHAKARI" ? "#166534" : "#334155"};">
+                  ${chosenB === "BHAKARI" ? "✓ " : ""}🌾 1 Bhakari
+                </button>
+              </div>
+            ` : ""}
           </div>
         `;
       }).join("");
@@ -1916,12 +1957,7 @@
         prog.innerHTML = `🎉 <strong>FREE Delivery Unlocked</strong> (within ${freeMaxKm} km)!${hasThali ? " + 🎁 Free Solkadhi!" : ""}`;
       }
 
-      // Thali Bread Choice (Chapati / Bhakari) & Sharing Selector
-      const breadBox = document.getElementById("thaliBreadBox");
-      if (breadBox) {
-        breadBox.style.display = hasThali ? "block" : "none";
-        syncThaliBreadUI();
-      }
+      // Thali Sharing Selector
       const shareBox = document.getElementById("thaliSharingBox");
       const shareSel = document.getElementById("thaliSharingSelect");
       if (hasThali) {
@@ -2164,20 +2200,6 @@
       }
     };
 
-    window.syncThaliBreadUI = function () {
-      const sel = document.querySelector('input[name="thaliBreadChoice"]:checked')?.value || "CHAPATI";
-      const cLbl = document.getElementById("breadOptChapati");
-      const bLbl = document.getElementById("breadOptBhakari");
-      if (cLbl) {
-        cLbl.style.borderColor = sel === "CHAPATI" ? "#16a34a" : "#cbd5e1";
-        cLbl.style.background = sel === "CHAPATI" ? "#ecfdf5" : "#fff";
-      }
-      if (bLbl) {
-        bLbl.style.borderColor = sel === "BHAKARI" ? "#16a34a" : "#cbd5e1";
-        bLbl.style.background = sel === "BHAKARI" ? "#ecfdf5" : "#fff";
-      }
-    };
-
     window.submitDirectWebOrder = async function (e) {
       if (e && typeof e.preventDefault === "function") e.preventDefault();
       const alreadyPaidClaim = Boolean(webState._alreadyPaidClaim);
@@ -2211,9 +2233,6 @@
             deliverySlot: document.getElementById("deliverySlotSelect").value,
             couponCode: document.getElementById("couponSelect").value,
             thaliSharing: document.getElementById("thaliSharingSelect")?.value || null,
-            thaliBread: document.getElementById("thaliBreadBox")?.style.display !== "none"
-              ? (document.querySelector('input[name="thaliBreadChoice"]:checked')?.value || "CHAPATI")
-              : null,
             kitchenNotes: document.getElementById("kitchenNotes").value.trim(),
             addressLabel: document.getElementById("addrLabelSelect")?.value || "Home",
             orderType: webState.orderMode,
