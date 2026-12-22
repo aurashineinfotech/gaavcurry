@@ -1535,7 +1535,7 @@ async function loadAnalytics(period = "today", from = "", to = "") {
                   <span style="font-size:0.68rem; color:#64748b;">${ord.paymentMethod || "COD"}</span>
                 </div>
                 <span style="background:${statusBg}; color:${statusColor}; font-size:0.7rem; font-weight:700; padding:3px 8px; border-radius:9999px;">
-                  ${ord.status || "Pending"}
+                  ${(ord.orderType === "DINE_IN" || ord.orderType === "TAKEAWAY") && ord.status === "Delivered" ? "Completed" : (ord.status || "Pending")}
                 </span>
                 <button class="btn-tbl-action" style="padding:4px 8px; font-size:0.75rem;" onclick="openOrderDetailModal('${ord.orderId}')" title="Inspect Order Details">
                   👁️
@@ -1777,7 +1777,7 @@ function renderOrdersTable() {
           </span>
         </td>
         <td>
-          <span class="status-badge ${statusClass}">${order.status}</span>
+          <span class="status-badge ${statusClass}">${(order.orderType === "DINE_IN" || order.orderType === "TAKEAWAY") && order.status === "Delivered" ? "Completed" : order.status}</span>
           ${prepWakeupLine}
           ${order.otp ? `<span style="font-size:0.72rem; color:#64748b; display:block; margin-top:2px;">Delivery OTP: <strong>${escapeHtml(order.otp)}</strong></span>` : ""}
         </td>
@@ -7361,7 +7361,7 @@ function renderDineInBoard() {
             ? `<span style="background:#dcfce7; color:#166534; padding:2px 8px; border-radius:6px; font-size:0.71rem; font-weight:800;">✅ PAID</span>`
             : `<span style="background:#fef3c7; color:#92400e; padding:2px 8px; border-radius:6px; font-size:0.71rem; font-weight:800;">💵 ${escapeHtml(o.payment?.status === "AWAITING_OWNER_VERIFY" ? "Verify UPI" : "Counter / Unpaid")}</span>`;
           const kBadge = o.status === "Delivered"
-            ? `<span style="background:#d1fae5; color:#065f46; padding:2px 8px; border-radius:6px; font-size:0.71rem; font-weight:800;">✅ Served</span>`
+            ? `<span style="background:#d1fae5; color:#065f46; padding:2px 8px; border-radius:6px; font-size:0.71rem; font-weight:800;">✅ Completed</span>`
             : `<span style="background:#dbeafe; color:#1e40af; padding:2px 8px; border-radius:6px; font-size:0.71rem; font-weight:800;">${escapeHtml(o.status)}</span>`;
           const itemsTxt = (o.items || []).map((i) => `${i.qty}× ${escapeHtml(i.name)}`).join(", ");
           const timeStr = o.createdAt ? new Date(o.createdAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "";
