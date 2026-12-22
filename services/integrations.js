@@ -124,6 +124,18 @@ async function sendWhatsAppMessage(toPhone, messagePayload, options = {}) {
     });
   };
 
+  if (
+    !options.forceSend &&
+    (db.config?.whatsappBotEnabled === false || db.config?.automations?.whatsappBotEnabled === false)
+  ) {
+    addWebhookLog({
+      source: "OUTBOUND_WHATSAPP_BLOCKED",
+      phone: cleanPhone,
+      reason: "WhatsApp Operations / Bot is turned OFF in Automations"
+    });
+    return { ok: false, blocked: true, reason: "WHATSAPP_DISABLED" };
+  }
+
   const token = process.env.WHATSAPP_ACCESS_TOKEN;
   const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID || "";
   const apiVersion = process.env.WHATSAPP_API_VERSION || "v21.0";
