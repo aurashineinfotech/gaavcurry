@@ -400,8 +400,12 @@ app.use((err, req, res, next) => {
 app.use(
   express.static(path.join(__dirname, "public"), {
     dotfiles: "deny",
-    setHeaders: (res) => {
-      res.setHeader("Cache-Control", "no-cache, must-revalidate");
+    setHeaders: (res, filePath) => {
+      if (/\.(png|jpe?g|webp|gif|svg|ico|woff2?)$/i.test(filePath || "")) {
+        res.setHeader("Cache-Control", "public, max-age=604800");
+      } else {
+        res.setHeader("Cache-Control", "no-cache, must-revalidate");
+      }
     }
   })
 );
