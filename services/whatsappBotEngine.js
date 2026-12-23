@@ -791,12 +791,12 @@ async function rejectOrderUpiPayment(orderId) {
     type: "interactive",
     interactive: {
       type: "button",
-      header: { type: "text", text: `⚠️ Payment Pending (#${order.orderId})` },
+      header: { type: "text", text: `❌ Payment Failed (#${order.orderId})` },
       body: {
         text:
-          `Namaskar ${order.customer.name}, we haven't received the *₹${order.total}* UPI transfer in our bank account yet for Order *#${order.orderId}*.\n\n` +
+          `Namaskar ${order.customer.name}, we have *not received* your *₹${order.total}* payment yet for Order *#${order.orderId}*.\n\n` +
           `👉 *Pay ₹${order.total} via UPI QR:* ${payUrl}\n\n` +
-          `Once your UPI app shows *Success*, tap *✅ I Have Paid* below:`
+          `⚠️ *Please only send "✅ I Have Paid" when you have actually paid.*`
       },
       action: {
         buttons: [
