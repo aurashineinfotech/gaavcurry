@@ -209,6 +209,16 @@ function playKitchenOrderBell(urgent = false) {
     showAudioUnlockBanner(true);
   }
 
+  // When tab is in background or browser is minimized, HTML5 <audio> plays reliably even if Web Audio is throttled
+  if (document.hidden && _bellWavAudio) {
+    try {
+      _bellWavAudio.currentTime = 0;
+      const p = _bellWavAudio.play();
+      if (p && p.catch) p.catch(() => {});
+      return;
+    } catch (_) {}
+  }
+
   // Primary rich Zomato/Swiggy-style crisp metallic double-bell ring via Web Audio API
   let playedWebAudio = false;
   if (ctx && ctx.state === "running") {
@@ -305,11 +315,18 @@ function syncSoundButtonUI(isRinging = false) {
   const btn = document.getElementById("btnSoundToggle");
   const icon = document.getElementById("soundToggleIcon");
   const label = document.getElementById("soundToggleLabel");
-  if (!btn) return;
-  btn.classList.toggle("muted", !state.soundEnabled);
-  btn.classList.toggle("ringing", state.soundEnabled && isRinging);
+  if (btn) {
+    btn.classList.toggle("muted", !state.soundEnabled);
+    btn.classList.toggle("ringing", state.soundEnabled && isRinging);
+  }
   if (icon) icon.textContent = !state.soundEnabled ? "🔕" : (isRinging ? "🔔" : "🔊");
   if (label) label.textContent = !state.soundEnabled ? "Muted" : (isRinging ? "RINGING!" : "Bell ON");
+  if (isRinging && state.soundEnabled) {
+    const cnt = getUnacknowledgedRingingOrders().length || 1;
+    document.title = `🔔 (${cnt}) NEW ORDER! • Gaav Curry`;
+  } else if (document.title.startsWith("🔔")) {
+    document.title = "Parampara Foods (Gaav Curry) • Restaurant Portal";
+  }
 }
 
 window.toggleKitchenSound = function () {
@@ -780,7 +797,7 @@ async function startAuthenticatedApp() {
   // Real-time 4s auto-sync across Orders, Dine-In, Kitchen Stock, Menu, Overview & Reports (no manual refresh needed)
   let _liveSyncBusy = false;
   async function runLiveDashboardSync() {
-    if (_liveSyncBusy || document.hidden || !sessionStorage.getItem("gc_owner_token")) return;
+    if (_liveSyncBusy || !sessionStorage.getItem("gc_owner_token")) return;
     _liveSyncBusy = true;
     try {
       const prevOrderSig = (state.orders || []).map((o) => `${o.orderId}:${o.status}:${o.payment?.status || ""}:${o.partner?.bookingStatus || ""}`).join("|");
@@ -845,7 +862,7 @@ async function startAuthenticatedApp() {
   } catch (_) {}
 
   async function checkLivePulse() {
-    if (_sseConnected || _pulseBusy || document.hidden || !sessionStorage.getItem("gc_owner_token")) return;
+    if (_sseConnected || _pulseBusy || !sessionStorage.getItem("gc_owner_token")) return;
     _pulseBusy = true;
     try {
       const r = await fetch("/api/public/pulse", { cache: "no-store" });
