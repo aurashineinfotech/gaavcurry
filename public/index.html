@@ -3218,6 +3218,23 @@
     </div>
   </div>
 
-  <script src="/app.js?v=20261222sr29"></script>
+  <!-- ================= IN-APP CONFIRM / ALERT MODAL (REPLACES BROWSER NATIVE POPUPS) ================= -->
+  <div id="appDialogModal" class="modal-backdrop hidden" style="z-index: 9999;" onclick="if(event.target===this && window._appDialogCancel)window._appDialogCancel()">
+    <div class="modal-dialog" style="max-width: 400px; border-radius: 16px; overflow: hidden;" onclick="event.stopPropagation()">
+      <div class="modal-header" style="padding: 14px 18px; border-bottom: 1px solid #e2e8f0;">
+        <h3 id="appDialogTitle" style="margin: 0; font-size: 1rem; font-weight: 800; color: #0f172a;">⚠️ Confirm Action</h3>
+        <button type="button" class="btn-close-modal" onclick="if(window._appDialogCancel)window._appDialogCancel()">✕</button>
+      </div>
+      <div class="modal-body" style="padding: 16px 18px;">
+        <p id="appDialogMessage" style="margin: 0; font-size: 0.9rem; line-height: 1.5; color: #334155; font-weight: 600; white-space: pre-line;"></p>
+      </div>
+      <div class="modal-footer" style="padding: 12px 18px; display: flex; justify-content: flex-end; gap: 10px; background: #f8fafc; border-top: 1px solid #e2e8f0;">
+        <button type="button" id="appDialogCancelBtn" class="btn-cancel" onclick="if(window._appDialogCancel)window._appDialogCancel()">Cancel</button>
+        <button type="button" id="appDialogOkBtn" class="btn-action-primary" style="background: #dc2626; border-color: #dc2626; color: #fff; font-weight: 800; padding: 8px 16px;" onclick="if(window._appDialogOk)window._appDialogOk()">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js?v=20261222sr30"></script>
 </body>
 </html>

@@ -30,6 +30,69 @@ const state = {
   soundEnabled: localStorage.getItem("gc_kitchen_sound") !== "off"
 };
 
+// ================= IN-APP CONFIRM & ALERT MODALS (NO NATIVE BROWSER DIALOGS) =================
+window.appConfirm = function (message, opts = {}) {
+  return new Promise((resolve) => {
+    const modal = document.getElementById("appDialogModal");
+    const titleEl = document.getElementById("appDialogTitle");
+    const msgEl = document.getElementById("appDialogMessage");
+    const cancelBtn = document.getElementById("appDialogCancelBtn");
+    const okBtn = document.getElementById("appDialogOkBtn");
+    if (!modal || !msgEl || !okBtn) {
+      resolve(true);
+      return;
+    }
+    if (titleEl) titleEl.textContent = opts.title || "⚠️ Confirm Action";
+    msgEl.textContent = String(message || "");
+    if (cancelBtn) {
+      cancelBtn.style.display = "inline-flex";
+      cancelBtn.textContent = opts.cancelText || "Cancel";
+    }
+    okBtn.textContent = opts.okText || "Confirm";
+    okBtn.style.background = opts.okColor || "#dc2626";
+    okBtn.style.borderColor = opts.okColor || "#dc2626";
+    const close = (val) => {
+      modal.classList.add("hidden");
+      window._appDialogOk = null;
+      window._appDialogCancel = null;
+      resolve(val);
+    };
+    window._appDialogOk = () => close(true);
+    window._appDialogCancel = () => close(false);
+    modal.classList.remove("hidden");
+  });
+};
+
+window.appAlert = function (message, title = "ℹ️ Notice") {
+  const modal = document.getElementById("appDialogModal");
+  const titleEl = document.getElementById("appDialogTitle");
+  const msgEl = document.getElementById("appDialogMessage");
+  const cancelBtn = document.getElementById("appDialogCancelBtn");
+  const okBtn = document.getElementById("appDialogOkBtn");
+  if (!modal || !msgEl || !okBtn) return;
+  const txt = String(message || "");
+  if (titleEl) {
+    titleEl.textContent = txt.startsWith("✅") ? "✅ Success" : txt.startsWith("⚠️") || txt.startsWith("❌") ? "⚠️ Attention" : title;
+  }
+  msgEl.textContent = txt;
+  if (cancelBtn) cancelBtn.style.display = "none";
+  okBtn.textContent = "OK";
+  okBtn.style.background = "#065f46";
+  okBtn.style.borderColor = "#065f46";
+  const close = () => {
+    modal.classList.add("hidden");
+    window._appDialogOk = null;
+    window._appDialogCancel = null;
+  };
+  window._appDialogOk = close;
+  window._appDialogCancel = close;
+  modal.classList.remove("hidden");
+};
+
+window.alert = function (message) {
+  window.appAlert(message);
+};
+
 // ================= LOUD KITCHEN ORDER BELL & PAYMENT ALERT SIREN (WEB AUDIO API) =================
 let _audioCtx = null;
 let _bellIntervalId = null;
@@ -1890,7 +1953,11 @@ function renderOrdersTable() {
 window.verifyOrderPayment = async function (orderId, action = "APPROVE") {
   acknowledgeOrderBell(orderId);
   if (action === "REJECT") {
-    if (!confirm(`Mark Order #${orderId} as NOT PAID and notify customer on WhatsApp to complete payment?`)) return;
+    const ok = await appConfirm(`Mark Order #${orderId} as NOT PAID and notify customer on WhatsApp to complete payment?`, {
+      title: "❌ Mark Order Not Paid?",
+      okText: "Yes, Mark Not Paid"
+    });
+    if (!ok) return;
   }
   try {
     const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}/verify-payment`, {
@@ -1953,7 +2020,7 @@ window.bookBorzoNow = async function (orderId) {
 };
 
 window.deleteOrder = async function (orderId) {
-  if (!confirm(`Are you sure you want to cancel and delete Order #${orderId}?`)) return;
+  if (!(await appConfirm(`Are you sure you want to cancel and delete Order #${orderId}?`, { title: "🗑️ Delete Order?", okText: "Delete Order" }))) return;
 
   try {
     const res = await fetch(`/api/orders/${orderId}`, { method: "DELETE" });
@@ -2996,7 +3063,7 @@ window.handleCreateDishSubmit = async function (e) {
 };
 
 window.deleteDish = async function (dishId) {
-  if (!confirm(`Are you sure you want to delete dish ${dishId} from the menu?`)) return;
+  if (!(await appConfirm(`Are you sure you want to delete dish ${dishId} from the menu?`, { title: "🗑️ Delete Dish?", okText: "Delete Dish" }))) return;
 
   try {
     const res = await fetch(`/api/menu/${dishId}`, { method: "DELETE" });
@@ -3286,7 +3353,7 @@ window.handleCreateCustomerSubmit = async function (e) {
 };
 
 window.deleteCustomer = async function (phone) {
-  if (!confirm(`Are you sure you want to delete customer ${phone}?`)) return;
+  if (!(await appConfirm(`Are you sure you want to delete customer ${phone}?`, { title: "🗑️ Delete Customer?", okText: "Delete" }))) return;
 
   try {
     const res = await fetch(`/api/customers/${phone}`, { method: "DELETE" });
@@ -3954,7 +4021,7 @@ window.handleCreateZoneSubmit = async function (e) {
 };
 
 window.deleteDeliveryZone = async function (id) {
-  if (!confirm(`Are you sure you want to delete delivery zone ${id}?`)) return;
+  if (!(await appConfirm(`Are you sure you want to delete delivery zone ${id}?`, { title: "🗑️ Delete Zone?", okText: "Delete" }))) return;
 
   try {
     const res = await fetch(`/api/delivery-areas/${id}`, { method: "DELETE" });
@@ -4579,7 +4646,7 @@ window.toggleCoupon = async function (code, active) {
 };
 
 window.deleteCoupon = async function (code) {
-  if (!confirm(`Are you sure you want to delete coupon ${code}?`)) return;
+  if (!(await appConfirm(`Are you sure you want to delete coupon ${code}?`, { title: "🗑️ Delete Coupon?", okText: "Delete" }))) return;
 
   try {
     const res = await fetch(`/api/coupons/${encodeURIComponent(code)}`, { method: "DELETE" });
@@ -5570,7 +5637,7 @@ window.testWhatsappConnection = async function () {
 };
 
 window.clearWhatsappConfig = async function () {
-  if (!confirm("Clear all WhatsApp API tokens, IDs, and bot number? Automation will switch to 'WhatsApp API is not set up'.")) return;
+  if (!(await appConfirm("Clear all WhatsApp API tokens, IDs, and bot number? Automation will switch to 'WhatsApp API is not set up'.", { title: "⚠️ Clear WhatsApp Config?", okText: "Clear Config" }))) return;
   try {
     const res = await fetch("/api/admin/whatsapp-config", { method: "DELETE" });
     const data = await res.json();
@@ -5695,7 +5762,7 @@ window.deleteActiveChat = async function () {
   const phone = state.activeChatPhone;
   if (!phone) return;
   const label = state.activeChatThread?.name || state.activeChatThread?.customerName || `+${phone}`;
-  if (!confirm(`Delete WhatsApp chat with ${label}? (Orders aur customer record safe rahenge.)`)) return;
+  if (!(await appConfirm(`Delete WhatsApp chat with ${label}? (Orders aur customer record safe rahenge.)`, { title: "🗑️ Delete Chat?", okText: "Delete Chat" }))) return;
   try {
     const res = await fetch(`/api/chats/${encodeURIComponent(phone)}`, { method: "DELETE" });
     const data = await res.json();
@@ -6007,7 +6074,7 @@ window.submitIngredientModal = async function (e) {
 };
 
 window.deleteIngredientById = async function (id, name) {
-  if (!confirm(`Delete ingredient '${name}' and remove it from all dish recipes?`)) return;
+  if (!(await appConfirm(`Delete ingredient '${name}' and remove it from all dish recipes?`, { title: "🗑️ Delete Ingredient?", okText: "Delete" }))) return;
   const res = await fetch(`/api/inventory/ingredients/${encodeURIComponent(id)}`, { method: "DELETE" });
   const data = await res.json();
   if (!res.ok || !data.ok) return alert("⚠️ " + (data.error || "Failed to delete"));
@@ -6319,7 +6386,7 @@ window.submitNewExpense = async function (e) {
 };
 
 window.deleteExpenseEntry = async function (id) {
-  if (!confirm("Delete this expense entry?")) return;
+  if (!(await appConfirm("Delete this expense entry?", { title: "🗑️ Delete Expense?", okText: "Delete" }))) return;
   try {
     const res = await fetch(`/api/expenses/${encodeURIComponent(id)}`, { method: "DELETE" });
     if (res.ok) await loadReportsView();
@@ -7196,7 +7263,7 @@ window.testDeliveryConnection = async function () {
 };
 
 window.clearDeliveryConfig = async function () {
-  if (!confirm("Clear live delivery API credentials and switch to Simulated Test Mode?")) return;
+  if (!(await appConfirm("Clear live delivery API credentials and switch to Simulated Test Mode?", { title: "⚠️ Clear Delivery Credentials?", okText: "Clear" }))) return;
   const res = await fetch("/api/admin/delivery-config", { method: "DELETE" });
   const data = await res.json();
   if (!res.ok || !data.ok) return showDelFeedback("⚠️ Failed to clear", true);
