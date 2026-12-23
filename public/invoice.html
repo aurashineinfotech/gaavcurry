@@ -962,11 +962,20 @@
         width: 100%;
         table-layout: fixed;
       }
-      .bill-table th,
+      .bill-table th {
+        padding: 7px 3px;
+        font-size: 0.68rem;
+        white-space: nowrap;
+        word-break: normal;
+      }
       .bill-table td {
         padding: 7px 3px;
-        font-size: 0.72rem;
+        font-size: 0.74rem;
         word-break: break-word;
+      }
+      .qty-pill {
+        white-space: nowrap !important;
+        padding: 3px 6px !important;
       }
       .top-controls .btn-group {
         width: 100%;
@@ -1079,18 +1088,18 @@
 
     <!-- 5. Itemized Bill Table -->
     <div class="invoice-table-section">
-      <div class="section-title">
-        <span>Dish Description &amp; Portions</span>
-        <span>SAC Code: 996331</span>
+      <div class="section-title" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <span style="white-space:nowrap;">Order Items</span>
+        <span style="white-space:nowrap;">SAC: 996331</span>
       </div>
 
       <table class="bill-table">
         <thead>
           <tr>
-            <th style="width:13%;">QTY</th>
-            <th style="width:49%;">ITEM DESCRIPTION</th>
+            <th style="width:14%;">QTY</th>
+            <th style="width:46%;">ITEM</th>
             <th style="width:18%; text-align:right;">RATE</th>
-            <th style="width:20%; text-align:right;">AMOUNT</th>
+            <th style="width:22%; text-align:right;">AMOUNT</th>
           </tr>
         </thead>
         <tbody id="invoiceTableBody">
