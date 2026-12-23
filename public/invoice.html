@@ -1099,25 +1099,6 @@
 
     <!-- 6. Billing Calculations & Stamp -->
     <div class="financials-section">
-      <!-- Rubber Stamp & Verification -->
-      <div class="stamp-container">
-        <div class="verified-badge-stamp" id="rubberStampBorder">
-          <div class="stamp-inner-text">GAAV CURRY</div>
-          <div class="stamp-check">★</div>
-          <div class="stamp-inner-text">VERIFIED</div>
-        </div>
-        <div class="stamp-status-title" id="displayPaymentTitle">✅ PAID ONLINE</div>
-        <div class="stamp-status-sub" id="displayPaymentSub">Razorpay UPI • Transaction ID Confirmed</div>
-
-        <div class="qr-verify-box">
-          <div class="qr-img" id="invoiceQrCode" style="display:flex;align-items:center;justify-content:center;overflow:hidden;"></div>
-          <div class="qr-text">
-            <strong>Scan to Verify</strong><br />
-            100% Authentic Computer-Generated GST Tax Bill.
-          </div>
-        </div>
-      </div>
-
       <!-- Financial Totals -->
       <div class="totals-card">
         <div class="calc-row">
@@ -1144,6 +1125,12 @@
           <span><strong>Grand Total:</strong></span>
           <strong id="displayGrandTotalVal">₹0</strong>
         </div>
+      </div>
+
+      <!-- Compact Payment Pill (Option 1) -->
+      <div id="paymentStatusPill" style="grid-column: 1 / -1; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; background:#ecfdf5; border:1px solid #86efac; border-radius:10px; padding:10px 14px;">
+        <span id="displayPaymentTitle" style="font-size:0.84rem; font-weight:800; color:#065f46;">✅ PAID VIA UPI</span>
+        <span id="displayPaymentSub" style="font-size:0.74rem; font-weight:700; color:#047857;">Verified</span>
       </div>
     </div>
 
@@ -1396,8 +1383,8 @@
 
       document.getElementById("displayGrandTotalVal").textContent = `₹${order.total || 0}`;
 
-      // 7. Payment Stamp
-      const stampBorder = document.getElementById("rubberStampBorder");
+      // 7. Compact Payment Pill
+      const payPill = document.getElementById("paymentStatusPill");
       const paymentTitle = document.getElementById("displayPaymentTitle");
       const paymentSub = document.getElementById("displayPaymentSub");
 
@@ -1405,30 +1392,30 @@
       const isPaidSt = ["PAID", "CAPTURED", "SUCCESS"].includes(paySt);
       const isCOD = order.payment?.method === "COD";
       const isCounter = order.payment?.method === "COUNTER" || paySt === "PAY_AT_COUNTER";
+      const paidWhenStr = new Date(order.payment?.verifiedAt || order.createdAt || Date.now()).toLocaleString("en-IN", {
+        day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true
+      });
+
       if (isCOD && !isPaidSt) {
-        stampBorder.style.borderColor = "#d97706";
-        stampBorder.style.color = "#d97706";
+        if (payPill) { payPill.style.background = "#fffbeb"; payPill.style.borderColor = "#fcd34d"; }
         paymentTitle.textContent = "💵 CASH ON DELIVERY";
         paymentTitle.style.color = "#b45309";
-        paymentSub.textContent = `Pay ₹${order.total} in cash to delivery rider at doorstep`;
-        paymentSub.style.color = "#b45309";
+        paymentSub.textContent = `Pay ₹${order.total} at doorstep`;
+        paymentSub.style.color = "#92400e";
       } else if (isCounter && !isPaidSt) {
-        stampBorder.style.borderColor = "#d97706";
-        stampBorder.style.color = "#d97706";
-        paymentTitle.textContent = "💵 PAY VIA COUNTER";
+        if (payPill) { payPill.style.background = "#fffbeb"; payPill.style.borderColor = "#fcd34d"; }
+        paymentTitle.textContent = "💵 PAY AT COUNTER";
         paymentTitle.style.color = "#b45309";
-        paymentSub.textContent = `Pay ₹${order.total} at the counter`;
-        paymentSub.style.color = "#b45309";
+        paymentSub.textContent = `₹${order.total} due at counter`;
+        paymentSub.style.color = "#92400e";
       } else if (!isPaidSt) {
-        stampBorder.style.borderColor = "#dc2626";
-        stampBorder.style.color = "#dc2626";
+        if (payPill) { payPill.style.background = "#fef2f2"; payPill.style.borderColor = "#fecaca"; }
         paymentTitle.textContent = paySt === "EXPIRED" ? "❌ ORDER CANCELLED" : "⏳ PAYMENT PENDING";
         paymentTitle.style.color = "#991b1b";
-        paymentSub.textContent = paySt === "EXPIRED" ? "Payment window expired" : "Awaiting payment verification";
+        paymentSub.textContent = paySt === "EXPIRED" ? "Payment window expired" : "Awaiting payment";
         paymentSub.style.color = "#991b1b";
       } else {
-        stampBorder.style.borderColor = "#059669";
-        stampBorder.style.color = "#059669";
+        if (payPill) { payPill.style.background = "#ecfdf5"; payPill.style.borderColor = "#86efac"; }
         const providerStr = String(order.payment?.provider || "");
         paymentTitle.textContent = isCounter
           ? "✅ PAID AT COUNTER"
@@ -1436,7 +1423,7 @@
             ? "✅ PAID VIA CASHFREE"
             : "✅ PAID VIA UPI";
         paymentTitle.style.color = "#065f46";
-        paymentSub.textContent = `Ref: ${order.payment?.razorpayPaymentId || order.payment?.cashfreeOrderId || order.orderId} • 100% Tax Settled`;
+        paymentSub.textContent = paidWhenStr;
         paymentSub.style.color = "#047857";
       }
     }
