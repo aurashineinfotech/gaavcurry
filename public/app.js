@@ -744,30 +744,12 @@ async function fetchBootstrap(silent = false) {
     updateBadges();
     evaluateKitchenBellQueue();
 
-    // Real Auto-Print Thermal KOT when a fresh order transitions into Preparing
+    // Manual-only Thermal KOT: never auto-open KOT modal or print dialog unless user clicks KOT/Print manually
     if (!_initialKotSeedDone) {
       (state.orders || []).forEach((o) => {
         if (o?.orderId) _autoPrintedKotIds.add(o.orderId);
       });
       _initialKotSeedDone = true;
-    } else if (state.automations?.autoThermalKotPrint === true) {
-      const freshUnprinted = (state.orders || []).find((o) => {
-        if (!o || o.status !== "Preparing" || o.kotPrinted || _autoPrintedKotIds.has(o.orderId)) return false;
-        const ageMins = (Date.now() - new Date(o.createdAt || 0).getTime()) / 60000;
-        return ageMins <= 90;
-      });
-      if (freshUnprinted) {
-        _autoPrintedKotIds.add(freshUnprinted.orderId);
-        openKotModal(freshUnprinted.orderId);
-        fetch(`/api/orders/${encodeURIComponent(freshUnprinted.orderId)}/status`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ kotPrinted: true })
-        }).catch(() => {});
-        setTimeout(() => {
-          try { window.print(); } catch (_) {}
-        }, 350);
-      }
     }
 
     const upiWarn = document.getElementById("upiPlaceholderWarningBanner");
