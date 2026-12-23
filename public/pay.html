@@ -170,6 +170,11 @@
       font-weight: 800;
       cursor: pointer;
     }
+    .btn-confirm-paid:disabled {
+      opacity: 0.58;
+      cursor: not-allowed;
+      background: #64748b !important;
+    }
     .status-box {
       padding: 16px;
       border-radius: 12px;
@@ -418,7 +423,15 @@
         }
       } else if (paymentStatus === "AWAITING_OWNER_VERIFY") {
         cfWrap.classList.add("hidden");
-        if (manualWrap) manualWrap.classList.add("hidden");
+        if (!cashfreeActiveMode && manualWrap) {
+          manualWrap.classList.remove("hidden");
+        }
+        if (rejectAlert) rejectAlert.classList.add("hidden");
+        const claimBtn = document.getElementById("btnClaimPaid");
+        if (claimBtn) {
+          claimBtn.disabled = true;
+          claimBtn.textContent = "⏳ Payment Verification Pending...";
+        }
         banner.className = "status-box status-wait";
         banner.innerHTML =
           `⏳ <strong>Payment Verification Pending</strong><br/>` +
@@ -427,6 +440,11 @@
       } else {
         if (!cashfreeActiveMode && manualWrap) {
           manualWrap.classList.remove("hidden");
+          const claimBtn = document.getElementById("btnClaimPaid");
+          if (claimBtn) {
+            claimBtn.disabled = false;
+            claimBtn.textContent = "✅ I Have Paid";
+          }
           if (rejectAlert) {
             if (wasRejected) rejectAlert.classList.remove("hidden");
             else rejectAlert.classList.add("hidden");
@@ -454,10 +472,13 @@
           renderPaymentState(data.paymentStatus || "AWAITING_OWNER_VERIFY", data.status, false);
         } else {
           alert("⚠️ " + (data.error || "Could not submit payment confirmation."));
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = "✅ I Have Paid";
+          }
         }
       } catch (err) {
         alert("Network error: " + err.message);
-      } finally {
         if (btn) {
           btn.disabled = false;
           btn.textContent = "✅ I Have Paid";

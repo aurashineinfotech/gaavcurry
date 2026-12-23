@@ -1920,7 +1920,8 @@ app.post("/api/public/order/:orderId/claim-paid", async (req, res) => {
     ...(order.payment || {}),
     method: order.payment?.method || "UPI",
     status: "AWAITING_OWNER_VERIFY",
-    submittedAt: new Date().toISOString()
+    submittedAt: new Date().toISOString(),
+    rejectedAt: null
   };
   upsertSingleOrder(order);
 

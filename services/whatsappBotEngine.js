@@ -781,7 +781,9 @@ async function rejectOrderUpiPayment(orderId) {
   if (!order) return { ok: false, error: "Order not found." };
 
   order.status = "Payment Pending";
-  if (order.payment) order.payment.status = "PENDING_UPI_QR";
+  if (!order.payment) order.payment = {};
+  order.payment.status = "PENDING_UPI_QR";
+  order.payment.rejectedAt = new Date().toISOString();
   upsertSingleOrder(order);
 
   const payUrl = order.payment?.shortUrl || getDirectUpiPayUrl(order.orderId);
