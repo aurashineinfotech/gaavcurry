@@ -617,6 +617,7 @@
             </div>
             <button type="button" onclick="toggleChangeAddressPanel()" style="background:#fff; border:1px solid #16a34a; color:#166534; border-radius:8px; padding:6px 10px; font-size:0.74rem; font-weight:800; cursor:pointer; white-space:nowrap;">🔄 Change Address</button>
           </div>
+          <div id="savedAddrOutOfRangeBanner" style="display:none; margin-top:8px; padding:7px 10px; border-radius:8px; background:#fee2e2; border:1px solid #fca5a5; color:#b91c1c; font-size:0.74rem; font-weight:800; line-height:1.35;"></div>
         </div>
 
         <div id="savedAddressPickerBox" style="display:none; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:10px 12px; margin-bottom:10px;">
@@ -992,6 +993,8 @@
         return;
       }
       if (webState.isDineIn) {
+        const btn = document.getElementById("btnSubmitWebOrder");
+        if (btn) btn.disabled = false;
         btn.textContent = mode === "PAY_AT_COUNTER"
           ? `✅ Place Dine-In Order (${webState.tableNo}) — Pay at Counter`
           : mode === "MANUAL_UPI"
@@ -1064,6 +1067,8 @@
       const delivRow = document.getElementById("billDeliveryRow");
 
       if (webState.isDineIn) {
+        const btn = document.getElementById("btnSubmitWebOrder");
+        if (btn) btn.disabled = false;
         if (heroBadge) { heroBadge.style.display = "inline-block"; heroBadge.textContent = `🍽️ ${webState.tableNo}`; }
         if (diBanner) diBanner.style.display = "block";
         if (diText) diText.innerHTML = `🍽️ Dine-In Order — <span id="dineInCheckoutTableLabel">${esc(webState.tableNo)}</span>`;
@@ -1080,6 +1085,8 @@
         if (delivSw) delivSw.style.display = "none";
         if (stickySub) stickySub.textContent = "Dine-In • Pay via Counter or Cashfree";
       } else if (webState.isTakeaway) {
+        const btn = document.getElementById("btnSubmitWebOrder");
+        if (btn) btn.disabled = false;
         if (heroBadge) { heroBadge.style.display = "inline-block"; heroBadge.textContent = "🛍️ Takeaway"; }
         if (diBanner) diBanner.style.display = "block";
         if (diText) diText.innerHTML = `🛍️ Takeaway / Self-Pickup &bull; ₹0 Charges <button type="button" onclick="setOrderMode('DELIVERY')" style="margin-left:8px; background:#fff; border:1px solid #d97706; color:#92400e; border-radius:6px; padding:2px 8px; font-size:0.7rem; font-weight:800; cursor:pointer;">🛵 Switch to Delivery</button>`;
@@ -1111,6 +1118,7 @@
           if (addrEd) addrEd.style.display = "block";
         }
         if (stickySub) stickySub.textContent = "Tap to confirm address & pay via Cashfree";
+        checkAddressEligibility();
       }
       syncOwnerPaymentModeUI();
       recalculateBill();
@@ -2259,8 +2267,12 @@
       const freeMin = webState.freeDelivMin || 499;
       const freeMaxKm = webState.freeDeliveryMaxKm || 6;
       if (webState.isDineIn) {
+        const btn = document.getElementById("btnSubmitWebOrder");
+        if (btn) btn.disabled = false;
         prog.innerHTML = `🍽️ <strong>Dine-In (${esc(webState.tableNo)})</strong> • Freshly served at your table${hasThali ? " • 🎁 <strong>Free Solkadhi</strong> with Thali!" : ""}`;
       } else if (webState.isTakeaway) {
+        const btn = document.getElementById("btnSubmitWebOrder");
+        if (btn) btn.disabled = false;
         prog.innerHTML = `🛍️ <strong>Takeaway Self-Pickup</strong> • ₹0 Delivery Charges${hasThali ? " • 🎁 <strong>Free Solkadhi</strong> with Thali!" : ""}`;
       } else if (!webState.freeDeliveryEnabled) {
         prog.innerHTML = hasThali
@@ -2414,14 +2426,32 @@
         webState.locCheck = data;
         const v = document.getElementById("addrVerdict");
         const btn = document.getElementById("btnSubmitWebOrder");
+        const sumBox = document.getElementById("savedAddressSummaryBox");
+        const outBanner = document.getElementById("savedAddrOutOfRangeBanner");
         if (data.eligible) {
           v.style.color = "#15803d";
           v.textContent = `✅ Delivery Eligible: ${data.locality} (${data.distanceKm} km from Chandivali Kitchen)`;
-          btn.disabled = false;
+          if (sumBox) {
+            sumBox.style.background = "#f0fdf4";
+            sumBox.style.borderColor = "#86efac";
+          }
+          if (outBanner) {
+            outBanner.style.display = "none";
+            outBanner.textContent = "";
+          }
+          if (btn) btn.disabled = false;
         } else {
           v.style.color = "#dc2626";
           v.textContent = `❌ Outside 10 km Delivery Radius (${data.locality} • ${data.distanceKm} km)`;
-          btn.disabled = true;
+          if (sumBox) {
+            sumBox.style.background = "#fef2f2";
+            sumBox.style.borderColor = "#fca5a5";
+          }
+          if (outBanner) {
+            outBanner.style.display = "block";
+            outBanner.textContent = `❌ Outside 10 km Delivery Radius (${data.distanceKm} km) — Please Change Address or Switch to Takeaway above to place order.`;
+          }
+          if (btn && !webState.isPickupOrDineIn) btn.disabled = true;
         }
         recalculateBill();
       } catch (_) {}
