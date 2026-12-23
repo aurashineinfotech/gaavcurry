@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700;800&family=Rozha+One&family=Yatra+One&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <style>
     :root {
       --primary: #064e3b;
@@ -133,7 +134,7 @@
     /* Main Invoice Card Wrapper */
     .invoice-card {
       width: 100%;
-      max-width: 680px;
+      max-width: 560px;
       background: var(--card-bg);
       border-radius: var(--radius);
       box-shadow: var(--shadow-lg);
@@ -142,11 +143,11 @@
       overflow: hidden;
     }
 
-    /* Premium Header */
+    /* Compact Header */
     .invoice-header {
       background: linear-gradient(135deg, #022c22 0%, #064e3b 50%, #065f46 100%);
       color: #ffffff;
-      padding: 30px 28px 24px;
+      padding: 16px 20px;
       position: relative;
       border-bottom: 3px solid var(--accent-gold);
     }
@@ -154,35 +155,35 @@
     .header-top-row {
       display: flex;
       justify-content: space-between;
-      align-items: flex-start;
-      margin-bottom: 18px;
-      gap: 16px;
+      align-items: center;
+      margin-bottom: 0;
+      gap: 12px;
     }
 
     .brand-identity {
       display: flex;
       align-items: center;
-      gap: 14px;
+      gap: 10px;
     }
 
     .brand-logo-card {
       background: #ffffff;
-      padding: 8px 14px;
-      border-radius: 14px;
+      padding: 6px 10px;
+      border-radius: 10px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);
-      border: 2px solid rgba(253, 230, 138, 0.7);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+      border: 1.5px solid rgba(253, 230, 138, 0.7);
       flex-shrink: 0;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
 
     .brand-logo-card img {
-      height: 68px;
+      height: 44px;
       width: auto;
-      max-width: 180px;
+      max-width: 140px;
       object-fit: contain;
       display: block;
     }
@@ -977,8 +978,8 @@
       <span>Official Tax Invoice • Gaav Curry Chandivali</span>
     </div>
     <div class="btn-group">
-      <button class="btn btn-print" onclick="window.print()">
-        <span>📥</span> Download PDF / Print
+      <button class="btn btn-print" id="btnDownloadPdf" onclick="downloadInvoicePdf()">
+        <span>📥</span> Download PDF
       </button>
       <button class="btn btn-share" onclick="copyInvoiceLink()">
         <span>🔗</span> Copy Link
@@ -991,30 +992,19 @@
 
   <!-- Main Invoice Card -->
   <div class="invoice-card" id="invoiceCard">
-    <!-- 1. Header -->
+    <!-- 1. Compact Header (Logo + Invoice Meta Only) -->
     <div class="invoice-header">
       <div class="header-top-row">
         <div class="brand-identity">
           <div class="brand-logo-card">
             <img src="/gaavcurry-logo.png" alt="Gaav Curry • Chav Maharashtrachi" />
           </div>
-          <div class="brand-text">
-            <h1>GAAV CURRY</h1>
-            <div class="brand-marathi">गाव करी • चव महाराष्ट्राची</div>
-            <div class="brand-tagline">Gavran chav, ghar sarkha! • Authentic Malvan &amp; Kolhapur Flavours</div>
-          </div>
         </div>
         <div class="invoice-meta-badge">
-          <div class="type-pill">Official Tax Invoice</div>
+          <div class="type-pill">Tax Invoice</div>
           <div class="invoice-id" id="displayInvoiceId">#GC-1045</div>
           <div class="invoice-time" id="displayInvoiceTime">Loading date &amp; slot...</div>
         </div>
-      </div>
-
-      <div class="header-info-strip">
-        <div class="strip-item">📍 Shop No 2, Chandivali Farm Rd, opp. Boomrang, Chandivali, Powai, Mumbai 400072</div>
-        <div class="strip-item">🛡️ FSSAI Lic: <strong>11522013000289</strong></div>
-        <div class="strip-item" id="headerGstin">🏛️ GSTIN: <strong>27ABBFP6763D1Z6</strong></div>
       </div>
     </div>
 
@@ -1141,12 +1131,12 @@
       </div>
     </div>
 
-    <!-- 7. Footer -->
+    <!-- 7. Footer (Address, FSSAI, GSTIN & Legal moved to bottom) -->
     <div class="invoice-footer">
-      <div class="footer-guarantee">🌾 100% Traditional Gavran Recipe • Handcrafted Fresh</div>
       <div class="footer-legal">
         <strong>PARAMPARA FOODS</strong> (Gaav Curry • Chav Maharashtrachi)<br />
-        Authentic Malvan, Kolhapur &amp; Gavran Kitchen • Chandivali, Powai, Mumbai - 400072<br />
+        Shop No 2, Chandivali Farm Rd, opp. Boomrang, Chandivali, Powai, Mumbai - 400072<br />
+        🛡️ FSSAI Lic: <strong>11522013000289</strong> &bull; <span id="headerGstin">🏛️ GSTIN: <strong>27ABBFP6763D1Z6</strong></span><br />
         Support: <strong id="footerSupportPhone">+91 7834001234</strong> &bull; Email: <strong>gaavcurry2013@gmail.com</strong>
       </div>
       <div class="footer-disclaimer">
@@ -1156,6 +1146,35 @@
   </div>
 
   <script>
+    async function downloadInvoicePdf() {
+      const btn = document.getElementById("btnDownloadPdf");
+      const card = document.getElementById("invoiceCard");
+      if (!card) return;
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = "<span>⏳</span> Generating PDF...";
+      }
+      try {
+        if (typeof html2pdf === "function") {
+          await html2pdf().set({
+            margin: [8, 8, 8, 8],
+            filename: `GaavCurry-Invoice-${orderId}.pdf`,
+            image: { type: "jpeg", quality: 0.98 },
+            html2canvas: { scale: 2, useCORS: true, logging: false },
+            jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
+          }).from(card).save();
+        } else {
+          alert("PDF library still loading — please try again in 2 seconds.");
+        }
+      } catch (err) {
+        alert("Could not generate PDF: " + err.message);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = "<span>📥</span> Download PDF";
+        }
+      }
+    }
     // Extract Order ID from path /invoice/:orderId
     const pathSegments = window.location.pathname.split("/").filter(Boolean);
     const orderId = pathSegments[pathSegments.length - 1] || "GC-1045";
