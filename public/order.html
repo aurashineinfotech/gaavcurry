@@ -747,7 +747,7 @@
           <div class="bill-total"><span>Total Payable</span><span id="billGrandTotal">₹0</span></div>
         </div>
 
-        <button type="submit" id="btnSubmitWebOrder" class="btn-place-order">💳 Proceed to Cashfree Payment</button>
+        <button type="submit" id="btnSubmitWebOrder" class="btn-place-order">PAY NOW</button>
       </form>
     </div>
   </div>
@@ -932,7 +932,7 @@
         if (diPay) diPay.style.display = "none";
         if (onlineRadio) onlineRadio.checked = true;
       } else if (cfg === "MANUAL") {
-        if (diPay) diPay.style.display = "block";
+        if (diPay) diPay.style.display = allowCounter ? "block" : "none";
         if (onlineCard) onlineCard.style.display = "none";
         if (manualUpiCard) manualUpiCard.style.display = "flex";
         if (counterCard) counterCard.style.display = allowCounter ? "flex" : "none";
@@ -972,7 +972,7 @@
       const manualUpiCard = document.getElementById("payOptManualUpiCard");
       const counterCard = document.getElementById("payOptCounterCard");
       const manualBox = document.getElementById("manualUpiInfoBox");
-      if (manualBox) manualBox.style.display = mode === "MANUAL_UPI" ? "block" : "none";
+      if (manualBox) manualBox.style.display = "none";
       if (onlineCard) {
         onlineCard.style.borderColor = mode === "CASHFREE" ? "#16a34a" : "#cbd5e1";
         onlineCard.style.background = mode === "CASHFREE" ? "#f0fdf4" : "#fff";
@@ -986,26 +986,17 @@
         counterCard.style.background = mode === "PAY_AT_COUNTER" ? "#f0fdf4" : "#fff";
       }
       if (!btn) return;
-      if (!webState.isPickupOrDineIn) {
-        btn.textContent = mode === "MANUAL_UPI"
-          ? "📲 Place Order & Proceed to Payment →"
-          : "💳 Proceed to Cashfree Payment";
-        return;
-      }
       if (webState.isDineIn) {
-        const btn = document.getElementById("btnSubmitWebOrder");
-        if (btn) btn.disabled = false;
+        btn.disabled = false;
         btn.textContent = mode === "PAY_AT_COUNTER"
           ? `✅ Place Dine-In Order (${webState.tableNo}) — Pay at Counter`
-          : mode === "MANUAL_UPI"
-          ? `📲 Place Dine-In Order (${webState.tableNo}) & Proceed to Payment →`
-          : `⚡ Place Dine-In Order (${webState.tableNo}) & Pay (Cashfree)`;
-      } else {
+          : "PAY NOW";
+      } else if (webState.isTakeaway) {
         btn.textContent = mode === "PAY_AT_COUNTER"
           ? "✅ Place Takeaway Order — Pay at Counter"
-          : mode === "MANUAL_UPI"
-          ? "📲 Place Takeaway Order & Proceed to Payment →"
-          : "⚡ Place Takeaway Order & Pay (Cashfree)";
+          : "PAY NOW";
+      } else {
+        btn.textContent = "PAY NOW";
       }
     };
 
