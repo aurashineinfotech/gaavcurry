@@ -960,22 +960,34 @@
       }
       .bill-table {
         width: 100%;
-        table-layout: fixed;
+        table-layout: auto;
+        border-collapse: collapse;
       }
       .bill-table th {
-        padding: 7px 3px;
+        padding: 7px 4px;
         font-size: 0.68rem;
         white-space: nowrap;
         word-break: normal;
       }
       .bill-table td {
-        padding: 7px 3px;
-        font-size: 0.74rem;
+        padding: 8px 4px;
+        font-size: 0.75rem;
         word-break: break-word;
       }
-      .qty-pill {
+      .bill-table th:nth-child(1),
+      .bill-table td:nth-child(1),
+      .bill-table th:nth-child(3),
+      .bill-table td:nth-child(3),
+      .bill-table th:nth-child(4),
+      .bill-table td:nth-child(4) {
+        width: 1%;
+        white-space: nowrap;
+        word-break: normal;
+      }
+      .col-qty-badge {
         white-space: nowrap !important;
-        padding: 3px 6px !important;
+        padding: 3px 7px !important;
+        display: inline-block;
       }
       .top-controls .btn-group {
         width: 100%;
@@ -1096,10 +1108,10 @@
       <table class="bill-table">
         <thead>
           <tr>
-            <th style="width:14%;">QTY</th>
-            <th style="width:46%;">ITEM</th>
-            <th style="width:18%; text-align:right;">RATE</th>
-            <th style="width:22%; text-align:right;">AMOUNT</th>
+            <th>QTY</th>
+            <th>ITEM</th>
+            <th style="text-align:right;">RATE</th>
+            <th style="text-align:right;">AMOUNT</th>
           </tr>
         </thead>
         <tbody id="invoiceTableBody">
