@@ -13,7 +13,7 @@ const DEFAULT_INGREDIENTS = [
   { id: "ING-PCS-PANEER", name: "Paneer Cubes / Pieces", category: "Dairy & Paneer", unit: "pcs", currentStock: 200, lowStockThreshold: 30, costPerUnit: 12 },
   { id: "ING-PCS-PURI", name: "Puri (Pieces)", category: "Breads & Snacks", unit: "pcs", currentStock: 200, lowStockThreshold: 40, costPerUnit: 6 },
   { id: "ING-PCS-CHAPATI", name: "Chapati (Pieces)", category: "Breads & Snacks", unit: "pcs", currentStock: 200, lowStockThreshold: 40, costPerUnit: 5 },
-  { id: "ING-PCS-BHAKARI", name: "Bhakari (Pieces)", category: "Breads & Snacks", unit: "pcs", currentStock: 100, lowStockThreshold: 20, costPerUnit: 12 },
+  { id: "ING-PCS-BHAKARI", name: "Bhakri (Pieces)", category: "Breads & Snacks", unit: "pcs", currentStock: 100, lowStockThreshold: 20, costPerUnit: 12 },
   { id: "ING-PCS-VADE", name: "Kombdi Vade (Pieces)", category: "Breads & Snacks", unit: "pcs", currentStock: 120, lowStockThreshold: 25, costPerUnit: 10 },
   { id: "ING-PCS-PARATHA", name: "Paratha (Aloo / Veg / Paneer)", category: "Breads & Snacks", unit: "pcs", currentStock: 60, lowStockThreshold: 12, costPerUnit: 25 },
   { id: "ING-PCS-GULAB", name: "Gulab Jamun (Pieces)", category: "Desserts & Fasting", unit: "pcs", currentStock: 80, lowStockThreshold: 16, costPerUnit: 12 },
@@ -412,7 +412,7 @@ function deductInventoryForOrder(order) {
           continue;
         }
         const recName = String(rec.name || "");
-        const isBhakariIng = rec.ingredient_id === "ING-JAWAR" || rec.ingredient_id === "ING-RICE-FLOUR" || rec.ingredient_id === "ING-PCS-BHAKARI" || /bhakari|jowar|rice flour/i.test(recName);
+        const isBhakariIng = rec.ingredient_id === "ING-JAWAR" || rec.ingredient_id === "ING-RICE-FLOUR" || rec.ingredient_id === "ING-PCS-BHAKARI" || /bhaka?ri|jowar|rice flour/i.test(recName);
         const isChapatiIng = rec.ingredient_id === "ING-WHEAT" || rec.ingredient_id === "ING-PCS-CHAPATI" || /chapati|wheat|atta/i.test(recName);
 
         if (itemBreadChoice === "CHAPATI" && isBhakariIng) continue;
@@ -436,9 +436,9 @@ function deductInventoryForOrder(order) {
       }
 
       if ((itemBreadChoice === "CHAPATI" || itemBreadChoice === "BHAKARI") && !breadDeducted) {
-        const breadIng =
-          findBreadIng.get(itemBreadChoice === "CHAPATI" ? "%chapati%" : "%bhakari%") ||
-          findBreadIng.get(itemBreadChoice === "CHAPATI" ? "%wheat%" : "%jowar%");
+        const breadIng = itemBreadChoice === "CHAPATI"
+          ? (findBreadIng.get("%chapati%") || findBreadIng.get("%wheat%"))
+          : (findBreadIng.get("%bhakri%") || findBreadIng.get("%bhakari%") || findBreadIng.get("%jowar%"));
         if (breadIng) {
           const isPcs = /^(pcs|pc|pieces)$/i.test(String(breadIng.unit || "pcs").trim());
           const perThaliQty = itemBreadChoice === "CHAPATI" ? (isPcs ? 2 : 100) : (isPcs ? 1 : 140);

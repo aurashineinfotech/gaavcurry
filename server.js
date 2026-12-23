@@ -311,7 +311,7 @@ function classifyDishCuisineAndSubCat(item) {
   if (cat === "Beverages & Seasonal" || /solkadhi|kokam|buttermilk|lassi|lime|water|cold drink|gulabjamun|kheer|puranpoli|modak|shrikhand|sheera|aamras/i.test(nm)) {
     return { cuisine: "Maharashtrian", subCategory: "Beverages & Dessert" };
   }
-  if (cat === "Breads" || /bhakari|chapati|puri|vade plate|aloo paratha|thecha|papad/i.test(nm)) {
+  if (cat === "Breads" || /bhaka?ri|chapati|puri|vade plate|aloo paratha|thecha|papad/i.test(nm)) {
     return { cuisine: "Maharashtrian", subCategory: "Breads & Sides" };
   }
   if (cat === "Biryani & Rice") {
@@ -1435,11 +1435,11 @@ app.post("/api/public/web-order", async (req, res) => {
   const finalItems = (pricing.items || []).map((it) => {
     const chosen = itemBreadById.get(String(it.id)) || ((it.isThali && (fallbackBread === "CHAPATI" || fallbackBread === "BHAKARI")) ? fallbackBread : null);
     if (!chosen) return it;
-    const tag = chosen === "BHAKARI" ? "1 Bhakari" : "2 Chapatis";
+    const tag = chosen === "BHAKARI" ? "1 Bhakri" : "2 Chapatis";
     return {
       ...it,
       thaliBread: chosen,
-      name: /\((2 Chapatis|1 Bhakari)\)$/i.test(it.name) ? it.name : `${it.name} (${tag})`
+      name: /\((2 Chapatis|1 Bhakri)\)$/i.test(it.name) ? it.name : `${it.name} (${tag})`
     };
   });
   if (pricing.sharingExtra > 0 && pricing.sharingLabel) {
@@ -1506,7 +1506,7 @@ app.post("/api/public/web-order", async (req, res) => {
   const breadChoice = fallbackBread;
   const breadLabel = thaliBreadNotes.length > 0
     ? thaliBreadNotes.join(", ")
-    : (breadChoice === "BHAKARI" ? "🌾 Thali Bread: 1 Bhakari" : breadChoice === "CHAPATI" ? "🫓 Thali Bread: 2 Chapatis" : "");
+    : (breadChoice === "BHAKARI" ? "🌾 Thali Bread: 1 Bhakri" : breadChoice === "CHAPATI" ? "🫓 Thali Bread: 2 Chapatis" : "");
   const rawNote = String(kitchenNotes || "").trim();
   const mergedKitchenNotes = [breadLabel, rawNote].filter(Boolean).join(" • ").slice(0, 220);
 
@@ -3058,11 +3058,11 @@ app.post("/api/orders", async (req, res) => {
   const finalItems = (pricing.items || []).map((it) => {
     const chosen = itemBreadById.get(String(it.id)) || ((it.isThali && (fallbackBread === "CHAPATI" || fallbackBread === "BHAKARI")) ? fallbackBread : null);
     if (!chosen) return it;
-    const tag = chosen === "BHAKARI" ? "1 Bhakari" : "2 Chapatis";
+    const tag = chosen === "BHAKARI" ? "1 Bhakri" : "2 Chapatis";
     return {
       ...it,
       thaliBread: chosen,
-      name: /\((2 Chapatis|1 Bhakari)\)$/i.test(it.name) ? it.name : `${it.name} (${tag})`
+      name: /\((2 Chapatis|1 Bhakri)\)$/i.test(it.name) ? it.name : `${it.name} (${tag})`
     };
   });
   if (pricing.sharingExtra > 0 && pricing.sharingLabel) {

@@ -1714,6 +1714,32 @@ function getDatabaseHealth() {
 
 syncOutboundWebhookLogsToChats();
 
+(function normalizeBhakriSpellingInDb() {
+  if (getKvMeta("bhakri_spelling_v1") === "1") return;
+  const fixText = (s) => String(s || "")
+    .replace(/BHAKARI/g, "BHAKRI")
+    .replace(/Bhakari/g, "Bhakri")
+    .replace(/bhakari/g, "bhakri");
+  let changed = false;
+  for (const m of (db.menu || [])) {
+    for (const f of ["name", "description", "piecesLabel"]) {
+      if (m && typeof m[f] === "string" && /bhakari/i.test(m[f])) {
+        m[f] = fixText(m[f]);
+        changed = true;
+      }
+    }
+  }
+  if (changed) saveDb(db);
+  try {
+    const ings = sql.prepare("SELECT id, name FROM ingredients WHERE LOWER(name) LIKE '%bhakari%'").all();
+    const upd = sql.prepare("UPDATE ingredients SET name = ? WHERE id = ?");
+    for (const ing of ings) {
+      upd.run(fixText(ing.name), ing.id);
+    }
+  } catch (_) {}
+  setKvMeta("bhakri_spelling_v1", "1");
+})();
+
 function upsertSingleOrder(order, opts = {}) {
   if (!order || !order.orderId) return;
   const orderId = String(order.orderId);
