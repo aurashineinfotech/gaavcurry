@@ -236,18 +236,19 @@
     }
     .sticky-cart-bar {
       position: fixed;
-      bottom: 14px;
+      bottom: 10px;
       left: 50%;
       transform: translateX(-50%);
       width: calc(100% - 24px);
       max-width: 720px;
       background: #064e3b;
       color: #fff;
-      padding: 13px 16px;
-      border-radius: 14px;
+      padding: 8px 12px;
+      border-radius: 12px;
       display: none;
       justify-content: space-between;
       align-items: center;
+      gap: 10px;
       box-shadow: 0 10px 25px rgba(6, 78, 59, 0.38);
       z-index: 50;
       cursor: pointer;
@@ -555,11 +556,11 @@
   </button>
 
   <div id="stickyCartBar" class="sticky-cart-bar" onclick="openCheckoutSheet()">
-    <div>
-      <strong id="stickyCountText" style="font-size:0.92rem; display:block;">0 Items</strong>
-      <span id="stickySubtotalText" style="font-size:0.76rem; color:#a7f3d0;">Tap to confirm address &amp; pay via UPI</span>
+    <div style="min-width:0; flex:1;">
+      <strong id="stickyCountText" style="font-size:0.86rem; display:block; line-height:1.2;">0 Items</strong>
+      <span id="stickySubtotalText" style="font-size:0.7rem; color:#a7f3d0; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.25;">Tap to confirm address &amp; pay</span>
     </div>
-    <div style="font-weight:800; font-size:0.92rem; background:#10b981; padding:7px 14px; border-radius:9px;">
+    <div style="font-weight:800; font-size:0.84rem; background:#10b981; padding:6px 12px; border-radius:8px; white-space:nowrap; flex-shrink:0;">
       Checkout →
     </div>
   </div>
