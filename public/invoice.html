@@ -956,13 +956,17 @@
       }
       .invoice-table-section {
         padding: 12px 12px 6px;
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
+        overflow-x: hidden;
+      }
+      .bill-table {
+        width: 100%;
+        table-layout: fixed;
       }
       .bill-table th,
       .bill-table td {
-        padding: 7px 4px;
-        font-size: 0.74rem;
+        padding: 7px 3px;
+        font-size: 0.72rem;
+        word-break: break-word;
       }
       .top-controls .btn-group {
         width: 100%;
@@ -1083,10 +1087,10 @@
       <table class="bill-table">
         <thead>
           <tr>
-            <th style="width:12%;">QTY</th>
-            <th style="width:56%;">ITEM DESCRIPTION</th>
-            <th style="width:16%; text-align:right;">RATE</th>
-            <th style="width:16%; text-align:right;">AMOUNT</th>
+            <th style="width:13%;">QTY</th>
+            <th style="width:49%;">ITEM DESCRIPTION</th>
+            <th style="width:18%; text-align:right;">RATE</th>
+            <th style="width:20%; text-align:right;">AMOUNT</th>
           </tr>
         </thead>
         <tbody id="invoiceTableBody">
