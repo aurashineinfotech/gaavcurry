@@ -93,10 +93,85 @@ window.alert = function (message) {
   window.appAlert(message);
 };
 
-// ================= LOUD KITCHEN ORDER BELL & PAYMENT ALERT SIREN (WEB AUDIO API) =================
+// ================= LOUD KITCHEN ORDER BELL & PAYMENT ALERT SIREN (WEB AUDIO + WAV FALLBACK) =================
 let _audioCtx = null;
 let _bellIntervalId = null;
+let _bellWavAudio = null;
+let _initialOrdersSeeded = false;
+const _initialLoadedOrderIds = new Set();
+const _newArrivalRingOrderIds = new Set();
 const _acknowledgedOrderIds = new Set();
+
+function buildOrderBellWavUrl() {
+  try {
+    const sampleRate = 22050;
+    const duration = 1.15;
+    const numSamples = Math.floor(sampleRate * duration);
+    const buf = new ArrayBuffer(44 + numSamples * 2);
+    const view = new DataView(buf);
+    const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+    writeStr(0, "RIFF");
+    view.setUint32(4, 36 + numSamples * 2, true);
+    writeStr(8, "WAVE");
+    writeStr(12, "fmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, "data");
+    view.setUint32(40, numSamples * 2, true);
+
+    const hits = [
+      { start: 0.0, len: 0.24, f1: 1046.5, f2: 1567.98, f3: 2093.0 },
+      { start: 0.20, len: 0.26, f1: 1318.51, f2: 1975.53, f3: 2637.02 },
+      { start: 0.56, len: 0.24, f1: 1046.5, f2: 1567.98, f3: 2093.0 },
+      { start: 0.76, len: 0.36, f1: 1318.51, f2: 1975.53, f3: 2637.02 }
+    ];
+    for (let i = 0; i < numSamples; i++) {
+      const t = i / sampleRate;
+      let sample = 0;
+      for (const h of hits) {
+        if (t >= h.start && t <= h.start + h.len) {
+          const dt = t - h.start;
+          const env = Math.min(1, dt / 0.008) * Math.exp(-dt * 8.5);
+          sample += env * (
+            0.55 * Math.sin(2 * Math.PI * h.f1 * dt) +
+            0.30 * Math.sin(2 * Math.PI * h.f2 * dt) +
+            0.15 * Math.sin(2 * Math.PI * h.f3 * dt)
+          );
+        }
+      }
+      const clamped = Math.max(-1, Math.min(1, sample * 0.9));
+      view.setInt16(44 + i * 2, clamped * 32767, true);
+    }
+    return URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+  } catch (_) {
+    return null;
+  }
+}
+
+function showAudioUnlockBanner(show) {
+  let el = document.getElementById("audioUnlockBanner");
+  if (!show) {
+    if (el) el.remove();
+    return;
+  }
+  if (el) return;
+  el = document.createElement("button");
+  el.id = "audioUnlockBanner";
+  el.type = "button";
+  el.textContent = "🔊 Tap here once to enable Loud Order Ringing!";
+  el.style.cssText = "position:fixed; top:14px; left:50%; transform:translateX(-50%); z-index:9999; background:#dc2626; color:#fff; border:2px solid #fecaca; border-radius:999px; padding:9px 18px; font-size:0.84rem; font-weight:800; cursor:pointer; box-shadow:0 8px 24px rgba(220,38,38,0.45); animation:pulse 1.2s infinite;";
+  el.onclick = () => {
+    ensureAudioContext();
+    showAudioUnlockBanner(false);
+    if (getUnacknowledgedRingingOrders().length > 0) playKitchenOrderBell(true);
+  };
+  document.body.appendChild(el);
+}
 
 function ensureAudioContext() {
   try {
@@ -104,7 +179,18 @@ function ensureAudioContext() {
     if (!AudioContextCls) return null;
     if (!_audioCtx) _audioCtx = new AudioContextCls();
     if (_audioCtx.state === "suspended") {
-      _audioCtx.resume().catch(() => {});
+      _audioCtx.resume().then(() => {
+        showAudioUnlockBanner(false);
+      }).catch(() => {});
+    } else {
+      showAudioUnlockBanner(false);
+    }
+    if (!_bellWavAudio) {
+      const wavUrl = buildOrderBellWavUrl();
+      if (wavUrl) {
+        _bellWavAudio = new Audio(wavUrl);
+        _bellWavAudio.volume = 1.0;
+      }
     }
     return _audioCtx;
   } catch (_) {
@@ -112,56 +198,79 @@ function ensureAudioContext() {
   }
 }
 
-document.addEventListener("click", () => ensureAudioContext(), { once: false, passive: true });
+["click", "touchstart", "pointerdown", "keydown"].forEach((evt) => {
+  document.addEventListener(evt, () => ensureAudioContext(), { passive: true });
+});
 
 function playKitchenOrderBell(urgent = false) {
   if (!state.soundEnabled) return;
   const ctx = ensureAudioContext();
-  if (!ctx) return;
+  if (ctx && ctx.state === "suspended") {
+    showAudioUnlockBanner(true);
+  }
 
-  try {
-    const now = ctx.currentTime;
-    const comp = ctx.createDynamicsCompressor();
-    comp.threshold.setValueAtTime(-12, now);
-    comp.ratio.setValueAtTime(8, now);
-    comp.connect(ctx.destination);
+  // Primary rich Zomato/Swiggy-style crisp metallic double-bell ring via Web Audio API
+  let playedWebAudio = false;
+  if (ctx && ctx.state === "running") {
+    try {
+      const now = ctx.currentTime;
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.setValueAtTime(-10, now);
+      comp.ratio.setValueAtTime(10, now);
+      comp.connect(ctx.destination);
 
-    // Loud, unmistakable double-ring kitchen alarm for NEW orders
-    const pattern = urgent
-      ? [
-          { f: 987.77, t: 0.0, d: 0.16 },
-          { f: 1318.51, t: 0.14, d: 0.16 },
-          { f: 1567.98, t: 0.28, d: 0.24 },
-          { f: 987.77, t: 0.62, d: 0.16 },
-          { f: 1318.51, t: 0.76, d: 0.16 },
-          { f: 1567.98, t: 0.90, d: 0.30 }
-        ]
-      : [
-          { f: 880, t: 0.0, d: 0.15 },
-          { f: 1174.66, t: 0.14, d: 0.18 },
-          { f: 1567.98, t: 0.28, d: 0.25 }
-        ];
+      const hits = urgent
+        ? [
+            { f: 1046.5, t: 0.0, d: 0.24 },
+            { f: 1318.51, t: 0.16, d: 0.24 },
+            { f: 1567.98, t: 0.32, d: 0.30 },
+            { f: 1046.5, t: 0.68, d: 0.24 },
+            { f: 1318.51, t: 0.84, d: 0.24 },
+            { f: 1567.98, t: 1.00, d: 0.36 }
+          ]
+        : [
+            { f: 1046.5, t: 0.0, d: 0.22 },
+            { f: 1318.51, t: 0.16, d: 0.24 },
+            { f: 1567.98, t: 0.32, d: 0.32 }
+          ];
 
-    pattern.forEach(({ f, t, d }) => {
-      const osc1 = ctx.createOscillator();
-      const osc2 = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc1.type = "triangle";
-      osc2.type = "square";
-      osc1.frequency.setValueAtTime(f, now + t);
-      osc2.frequency.setValueAtTime(f * 2, now + t);
-      gain.gain.setValueAtTime(0.001, now + t);
-      gain.gain.exponentialRampToValueAtTime(urgent ? 0.85 : 0.6, now + t + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + t + d);
-      osc1.connect(gain);
-      osc2.connect(gain);
-      gain.connect(comp);
-      osc1.start(now + t);
-      osc2.start(now + t);
-      osc1.stop(now + t + d + 0.02);
-      osc2.stop(now + t + d + 0.02);
-    });
-  } catch (_) {}
+      hits.forEach(({ f, t, d }) => {
+        const osc1 = ctx.createOscillator();
+        const osc2 = ctx.createOscillator();
+        const osc3 = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc1.type = "sine";
+        osc2.type = "triangle";
+        osc3.type = "sine";
+        osc1.frequency.setValueAtTime(f, now + t);
+        osc2.frequency.setValueAtTime(f * 1.5, now + t);
+        osc3.frequency.setValueAtTime(f * 2.0, now + t);
+        gain.gain.setValueAtTime(0.001, now + t);
+        gain.gain.exponentialRampToValueAtTime(urgent ? 0.95 : 0.72, now + t + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + t + d);
+        osc1.connect(gain);
+        osc2.connect(gain);
+        osc3.connect(gain);
+        gain.connect(comp);
+        osc1.start(now + t);
+        osc2.start(now + t);
+        osc3.start(now + t);
+        osc1.stop(now + t + d + 0.02);
+        osc2.stop(now + t + d + 0.02);
+        osc3.stop(now + t + d + 0.02);
+      });
+      playedWebAudio = true;
+    } catch (_) {}
+  }
+
+  // Fallback / reinforce via HTML5 <audio> WAV
+  if (!playedWebAudio && _bellWavAudio) {
+    try {
+      _bellWavAudio.currentTime = 0;
+      const p = _bellWavAudio.play();
+      if (p && p.catch) p.catch(() => showAudioUnlockBanner(true));
+    } catch (_) {}
+  }
 }
 
 // Distinct gentle 2-note "Ding-Dong" ONLY for general notifications (separate from Order Ring!)
@@ -226,6 +335,18 @@ window.acknowledgeOrderBell = function (orderId) {
 
 function getUnacknowledgedRingingOrders() {
   const nowMs = Date.now();
+  if (!_initialOrdersSeeded) {
+    (state.orders || []).forEach((o) => {
+      if (o?.orderId) _initialLoadedOrderIds.add(o.orderId);
+    });
+    _initialOrdersSeeded = true;
+  } else {
+    (state.orders || []).forEach((o) => {
+      if (o?.orderId && !_initialLoadedOrderIds.has(o.orderId) && !["Cancelled", "Rejected", "Delivered"].includes(o.status)) {
+        _newArrivalRingOrderIds.add(o.orderId);
+      }
+    });
+  }
   return (state.orders || []).filter((o) => {
     if (!o || !o.orderId || _acknowledgedOrderIds.has(o.orderId)) return false;
     // Always ring loudly when customer clicked "I Have Paid" and Owner/Staff needs to verify!
@@ -234,6 +355,10 @@ function getUnacknowledgedRingingOrders() {
     }
     const createdMs = new Date(o.createdAt || 0).getTime();
     const isRecent = !isNaN(createdMs) && nowMs - createdMs <= 2 * 60 * 60 * 1000;
+    // Ring on ANY brand-new order arriving after dashboard opened (Cashfree, Takeaway, Dine-In, Delivery)
+    if (_newArrivalRingOrderIds.has(o.orderId) && isRecent && !["Cancelled", "Rejected", "Delivered"].includes(o.status)) {
+      return true;
+    }
     // Ring on fresh "Order Received" orders placed within last 2 hours until Chef clicks Prep / Acknowledge
     if (o.status === "Order Received" && isRecent) {
       return true;
@@ -289,7 +414,7 @@ function evaluateKitchenBellQueue() {
           return;
         }
         playKitchenOrderBell(true);
-      }, 4500);
+      }, 2400);
     }
   } else if (_bellIntervalId) {
     clearInterval(_bellIntervalId);
