@@ -789,38 +789,63 @@
     </div>
   </div>
 
-  <!-- Thali Bread Customization / Add-On Modal -->
-  <div id="thaliAddonModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.68); z-index:9999; align-items:flex-end; justify-content:center; padding:0;">
-    <div style="background:#fff; border-radius:20px 20px 0 0; max-width:520px; width:100%; padding:18px 18px 22px; box-shadow:0 -10px 35px rgba(0,0,0,0.28);">
-      <div style="display:flex; justify-content:space-between; align-items:center; padding-bottom:10px; border-bottom:1px solid #e2e8f0;">
+  <!-- Zomato-Style Dish Customization & Add-Ons Bottom Sheet -->
+  <div id="thaliAddonModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.68); z-index:9999; align-items:flex-end; justify-content:center; padding:0;" onclick="if(event.target===this) closeThaliAddonModal()">
+    <div style="background:#fff; border-radius:20px 20px 0 0; max-width:520px; width:100%; max-height:84vh; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 -10px 35px rgba(0,0,0,0.28);">
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:16px 18px 12px; border-bottom:1px solid #e2e8f0; background:#fff;">
         <div>
-          <div id="addonDishTitle" style="font-size:1rem; font-weight:800; color:#0f172a;">Veg Thali</div>
-          <div style="font-size:0.75rem; color:#64748b; font-weight:700;">Customize your Thali • Choose any 1 option</div>
+          <div id="addonDishTitle" style="font-size:1rem; font-weight:800; color:#0f172a;">Veg Thali • ₹175</div>
+          <div id="addonDishSub" style="font-size:0.75rem; color:#64748b; font-weight:700;">Customize your order</div>
         </div>
         <button type="button" onclick="closeThaliAddonModal()" style="background:#f1f5f9; border:none; border-radius:999px; width:30px; height:30px; font-weight:800; cursor:pointer;">✕</button>
       </div>
-      <div style="margin:14px 0;">
-        <div style="font-size:0.8rem; font-weight:800; color:#0f172a; margin-bottom:8px;">🍞 Bread Choice <span style="color:#dc2626;">*Required (Select 1)</span></div>
-        <div style="display:flex; flex-direction:column; gap:8px;">
-          <label id="addonOptChapati" onclick="selectAddonBread('CHAPATI')" style="display:flex; justify-content:space-between; align-items:center; padding:12px; border:1.5px solid #16a34a; background:#f0fdf4; border-radius:12px; cursor:pointer;">
-            <span style="display:flex; align-items:center; gap:8px; font-size:0.88rem; font-weight:800; color:#0f172a;">
-              <input type="radio" name="addonBreadRadio" value="CHAPATI" checked style="width:17px !important; height:17px; margin:0; padding:0; accent-color:#16a34a;" />
-              <span>🫓 Chapati (2 pcs)</span>
+
+      <div id="addonSheetBody" style="padding:14px 18px; overflow-y:auto; flex:1; scrollbar-width:none;">
+        <!-- Section 1: Required Bread Choice (Thalis with Chapati/Bhakri) -->
+        <div id="addonBreadSection" style="margin-bottom:16px;">
+          <div style="font-size:0.8rem; font-weight:800; color:#0f172a; margin-bottom:8px;">🍞 Bread Choice <span style="color:#dc2626;">*Required (Select 1)</span></div>
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            <label id="addonOptChapati" onclick="selectAddonBread('CHAPATI')" style="display:flex; justify-content:space-between; align-items:center; padding:11px 12px; border:1.5px solid #16a34a; background:#f0fdf4; border-radius:12px; cursor:pointer;">
+              <span style="display:flex; align-items:center; gap:8px; font-size:0.86rem; font-weight:800; color:#0f172a;">
+                <input type="radio" name="addonBreadRadio" value="CHAPATI" checked style="width:17px !important; height:17px; margin:0; padding:0; accent-color:#16a34a;" />
+                <span>🫓 Chapati (2 pcs)</span>
+              </span>
+              <span style="font-size:0.76rem; font-weight:700; color:#166534;">Included</span>
+            </label>
+            <label id="addonOptBhakari" onclick="selectAddonBread('BHAKARI')" style="display:flex; justify-content:space-between; align-items:center; padding:11px 12px; border:1.5px solid #cbd5e1; background:#fff; border-radius:12px; cursor:pointer;">
+              <span style="display:flex; align-items:center; gap:8px; font-size:0.86rem; font-weight:800; color:#0f172a;">
+                <input type="radio" name="addonBreadRadio" value="BHAKARI" style="width:17px !important; height:17px; margin:0; padding:0; accent-color:#16a34a;" />
+                <span>🌾 Bhakri (1 pc)</span>
+              </span>
+              <span style="font-size:0.76rem; font-weight:700; color:#166534;">Included</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Section 2: Optional 2-Person Thali Sharing -->
+        <div id="addonSharingSection" style="display:none; margin-bottom:16px;">
+          <div style="font-size:0.8rem; font-weight:800; color:#0f172a; margin-bottom:8px;">🍱 Thali Portion Upgrade <span style="color:#64748b; font-weight:600;">(Optional)</span></div>
+          <label id="addonSharingLabel" style="display:flex; justify-content:space-between; align-items:center; padding:11px 12px; border:1.5px solid #cbd5e1; background:#fff; border-radius:12px; cursor:pointer;">
+            <span style="display:flex; align-items:center; gap:8px; font-size:0.84rem; font-weight:700; color:#0f172a;">
+              <input type="checkbox" id="addonSharingCheckbox" onchange="updateAddonTotalCta()" style="width:17px !important; height:17px; margin:0; padding:0; accent-color:#16a34a;" />
+              <span>2-Person Sharing (Extra Bhakri, Rice &amp; Rassa)</span>
             </span>
-            <span style="font-size:0.78rem; font-weight:700; color:#166534;">Included</span>
-          </label>
-          <label id="addonOptBhakari" onclick="selectAddonBread('BHAKARI')" style="display:flex; justify-content:space-between; align-items:center; padding:12px; border:1.5px solid #cbd5e1; background:#fff; border-radius:12px; cursor:pointer;">
-            <span style="display:flex; align-items:center; gap:8px; font-size:0.88rem; font-weight:800; color:#0f172a;">
-              <input type="radio" name="addonBreadRadio" value="BHAKARI" style="width:17px !important; height:17px; margin:0; padding:0; accent-color:#16a34a;" />
-              <span>🌾 Bhakri (1 pc)</span>
-            </span>
-            <span style="font-size:0.78rem; font-weight:700; color:#166534;">Included</span>
+            <span id="addonSharingPriceText" style="font-size:0.8rem; font-weight:800; color:#065f46;">+₹100</span>
           </label>
         </div>
+
+        <!-- Section 3: Optional Paid Add-Ons (Multi-Select Checkboxes) -->
+        <div id="addonExtrasSection">
+          <div style="font-size:0.8rem; font-weight:800; color:#0f172a; margin-bottom:8px;">✨ Add Extra / Sides <span style="color:#64748b; font-weight:600;">(Optional • Choose any)</span></div>
+          <div id="addonExtrasList" style="display:flex; flex-direction:column; gap:8px;"></div>
+        </div>
       </div>
-      <button type="button" id="btnConfirmAddon" onclick="confirmThaliAddon()" style="width:100%; background:#065f46; color:#fff; border:none; border-radius:12px; padding:13px; font-size:0.92rem; font-weight:800; cursor:pointer;">
-        Add Item to Cart
-      </button>
+
+      <div style="padding:12px 18px 18px; border-top:1px solid #e2e8f0; background:#fff;">
+        <button type="button" id="btnConfirmAddon" onclick="confirmThaliAddon()" style="width:100%; background:#065f46; color:#fff; border:none; border-radius:12px; padding:13px; font-size:0.92rem; font-weight:800; cursor:pointer; box-shadow:0 4px 12px rgba(6,95,70,0.22);">
+          Add Item to Cart — ₹175
+        </button>
+      </div>
     </div>
   </div>
 
@@ -1770,20 +1795,123 @@
       return txt.includes("chapati") && /bhaka?ri/.test(txt);
     }
 
+    function hasOptionalAddons(d) {
+      if (!d) return false;
+      if (d.isThali) return true;
+      const cat = String(d.category || "").toLowerCase();
+      return /main|biryani|starter|chinese/.test(cat);
+    }
+
+    function getAvailablePaidAddons(mainDishId) {
+      return (webState.menu || [])
+        .filter((m) => {
+          if (!m || m.id === mainDishId || !m.inStock || Number(m.price) <= 0) return false;
+          if (webState.vegOnly && !m.isVeg) return false;
+          return /chapati|bhakri|bhakari|solkadhi|papad|thecha|gulab|chaas|butter milk|raita|puri/i.test(m.name || "");
+        })
+        .slice(0, 8);
+    }
+
     let _addonDishId = null;
     let _addonSelectedBread = "CHAPATI";
+    let _addonSelectedExtras = new Set();
+
+    window.toggleAddonExtra = function (extraId) {
+      if (_addonSelectedExtras.has(extraId)) _addonSelectedExtras.delete(extraId);
+      else _addonSelectedExtras.add(extraId);
+      const lbl = document.getElementById(`addonExtraLbl_${extraId}`);
+      const cb = document.getElementById(`addonExtraCb_${extraId}`);
+      const active = _addonSelectedExtras.has(extraId);
+      if (cb) cb.checked = active;
+      if (lbl) {
+        lbl.style.borderColor = active ? "#16a34a" : "#cbd5e1";
+        lbl.style.background = active ? "#f0fdf4" : "#fff";
+      }
+      updateAddonTotalCta();
+    };
+
+    window.updateAddonTotalCta = function () {
+      const d = webState.menu.find((m) => m.id === _addonDishId);
+      if (!d) return;
+      const curQty = webState.cart[_addonDishId] || 0;
+      let total = curQty === 0 ? Number(d.price || 0) : 0;
+      const shareCb = document.getElementById("addonSharingCheckbox");
+      if (d.isThali && shareCb && shareCb.checked) {
+        total += !d.isVeg ? (webState.nonVegShareExtra || 150) : (webState.vegShareExtra || 100);
+      }
+      for (const eid of _addonSelectedExtras) {
+        const em = webState.menu.find((m) => m.id === eid);
+        if (em) total += Number(em.price || 0);
+      }
+      const btn = document.getElementById("btnConfirmAddon");
+      if (btn) {
+        const extraCnt = _addonSelectedExtras.size;
+        if (curQty === 0) {
+          btn.textContent = extraCnt > 0
+            ? `Add ${1 + extraCnt} Items to Cart — ₹${total}`
+            : `Add Item to Cart — ₹${total}`;
+        } else {
+          btn.textContent = extraCnt > 0
+            ? `Update & Add ${extraCnt} Extra${extraCnt > 1 ? "s" : ""} — +₹${total}`
+            : `Update Option`;
+        }
+      }
+    };
 
     window.openThaliAddonModal = function (id) {
       const d = webState.menu.find((m) => m.id === id);
       if (!d) return;
       _addonDishId = id;
       _addonSelectedBread = webState.thaliBreadMap[id] || "CHAPATI";
+      _addonSelectedExtras = new Set();
+
       document.getElementById("addonDishTitle").textContent = `${d.name} • ₹${d.price}`;
-      const qty = webState.cart[id] || 0;
-      document.getElementById("btnConfirmAddon").textContent = qty > 0
-        ? `Update Option — ₹${d.price}`
-        : `Add Item to Cart — ₹${d.price}`;
-      selectAddonBread(_addonSelectedBread);
+      document.getElementById("addonDishSub").textContent = hasThaliBreadOption(d)
+        ? "Choose your bread & optional extras"
+        : "Add optional sides & beverages";
+
+      const breadSec = document.getElementById("addonBreadSection");
+      if (breadSec) breadSec.style.display = hasThaliBreadOption(d) ? "block" : "none";
+      if (hasThaliBreadOption(d)) selectAddonBread(_addonSelectedBread);
+
+      const shareSec = document.getElementById("addonSharingSection");
+      const shareCb = document.getElementById("addonSharingCheckbox");
+      const shareTxt = document.getElementById("addonSharingPriceText");
+      if (shareSec && shareCb && shareTxt) {
+        if (d.isThali) {
+          shareSec.style.display = "block";
+          const shareAmt = !d.isVeg ? (webState.nonVegShareExtra || 150) : (webState.vegShareExtra || 100);
+          shareTxt.textContent = `+₹${shareAmt}`;
+          const shareSelVal = document.getElementById("thaliSharingSelect")?.value || "";
+          shareCb.checked = Boolean(shareSelVal);
+        } else {
+          shareSec.style.display = "none";
+          shareCb.checked = false;
+        }
+      }
+
+      const extras = getAvailablePaidAddons(id);
+      const extrasSec = document.getElementById("addonExtrasSection");
+      const extrasList = document.getElementById("addonExtrasList");
+      if (extrasSec && extrasList) {
+        if (extras.length > 0) {
+          extrasSec.style.display = "block";
+          extrasList.innerHTML = extras.map((ex) => `
+            <label id="addonExtraLbl_${esc(ex.id)}" style="display:flex; justify-content:space-between; align-items:center; padding:10px 12px; border:1.5px solid #cbd5e1; background:#fff; border-radius:12px; cursor:pointer;">
+              <span style="display:flex; align-items:center; gap:8px; font-size:0.84rem; font-weight:700; color:#0f172a;">
+                <input type="checkbox" id="addonExtraCb_${esc(ex.id)}" onchange="toggleAddonExtra('${esc(ex.id)}')" style="width:17px !important; height:17px; margin:0; padding:0; accent-color:#16a34a;" />
+                <span>${ex.isVeg ? "🟢" : "🔴"} ${esc(ex.name)}</span>
+              </span>
+              <span style="font-size:0.82rem; font-weight:800; color:#065f46;">+₹${ex.price}</span>
+            </label>
+          `).join("");
+        } else {
+          extrasSec.style.display = "none";
+          extrasList.innerHTML = "";
+        }
+      }
+
+      updateAddonTotalCta();
       const modal = document.getElementById("thaliAddonModal");
       if (modal) modal.style.display = "flex";
     };
@@ -1792,6 +1920,7 @@
       const modal = document.getElementById("thaliAddonModal");
       if (modal) modal.style.display = "none";
       _addonDishId = null;
+      _addonSelectedExtras = new Set();
     };
 
     window.selectAddonBread = function (choice) {
@@ -1815,23 +1944,47 @@
     window.confirmThaliAddon = function () {
       if (!_addonDishId) return;
       const id = _addonDishId;
-      webState.thaliBreadMap[id] = _addonSelectedBread;
-      const curQty = webState.cart[id] || 0;
-      closeThaliAddonModal();
-      if (curQty === 0) {
-        changeQty(id, 1);
-      } else {
-        renderMenu();
-        if (document.getElementById("checkoutModal")?.classList.contains("open")) {
-          renderSheetItems();
-        }
-        syncCartToBackend();
+      const d = webState.menu.find((m) => m.id === id);
+      if (d && hasThaliBreadOption(d)) {
+        webState.thaliBreadMap[id] = _addonSelectedBread;
       }
+      const shareCb = document.getElementById("addonSharingCheckbox");
+      const shareSel = document.getElementById("thaliSharingSelect");
+      if (d && d.isThali && shareCb && shareSel) {
+        if (shareCb.checked) {
+          const optVal = !d.isVeg ? "NONVEG_SHARING" : "VEG_SHARING";
+          if (![...shareSel.options].some((o) => o.value === optVal)) {
+            const o = document.createElement("option");
+            o.value = optVal;
+            o.textContent = "2-Person Sharing";
+            shareSel.appendChild(o);
+          }
+          shareSel.value = optVal;
+        } else if (shareSel.value) {
+          shareSel.value = "";
+        }
+      }
+
+      const curQty = webState.cart[id] || 0;
+      if (curQty === 0) {
+        webState.cart[id] = 1;
+      }
+      for (const extraId of _addonSelectedExtras) {
+        webState.cart[extraId] = (webState.cart[extraId] || 0) + 1;
+      }
+      closeThaliAddonModal();
+      renderMenu();
+      updateStickyBar();
+      if (document.getElementById("checkoutModal")?.classList.contains("open")) {
+        renderSheetItems();
+        recalculateBill();
+      }
+      syncCartToBackend();
     };
 
     window.onAddDishClick = function (id) {
       const d = webState.menu.find((m) => m.id === id);
-      if (d && hasThaliBreadOption(d) && (webState.cart[id] || 0) === 0) {
+      if (d && (hasThaliBreadOption(d) || hasOptionalAddons(d)) && (webState.cart[id] || 0) === 0) {
         openThaliAddonModal(id);
         return;
       }
@@ -1891,7 +2044,7 @@
             ${!isOrderable
               ? `<span style="font-size:0.75rem; font-weight:800; color:#dc2626; background:#fee2e2; padding:6px 10px; border-radius:8px;">${hasPrice ? "Sold Out" : "Unavailable"}</span>`
               : qty === 0
-                ? `<button type="button" class="btn-add" onclick="onAddDishClick('${esc(d.id)}')">ADD +</button>${showBreadOpt ? `<span style="font-size:0.64rem; color:#64748b; font-weight:700; margin-top:3px;">Customisable</span>` : ""}`
+                ? `<button type="button" class="btn-add" onclick="onAddDishClick('${esc(d.id)}')">ADD +</button>${(showBreadOpt || hasOptionalAddons(d)) ? `<span style="font-size:0.64rem; color:#64748b; font-weight:700; margin-top:3px;">Customisable</span>` : ""}`
                 : `<div class="qty-stepper">
                     <button type="button" onclick="changeQty('${esc(d.id)}', -1)">−</button>
                     <span>${qty}</span>
