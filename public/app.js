@@ -1869,7 +1869,7 @@ function renderOrdersTable() {
               order.status === "Order Received"
                 ? `<button class="btn-tbl-action dispatch" onclick="acknowledgeOrderBell('${order.orderId}'); quickUpdateStatus('${order.orderId}', 'Preparing')">👨‍🍳 Prep</button>`
                 : order.status === "Preparing"
-                ? `<button class="btn-tbl-action dispatch" onclick="quickUpdateStatus('${order.orderId}', 'Partner Picked Up')">🛵 Dispatch</button>`
+                ? `<button class="btn-tbl-action dispatch" onclick="quickUpdateStatus('${order.orderId}', 'Partner Picked Up')">${order.orderType === "TAKEAWAY" ? "🛍️ Ready / Dispatch" : "🛵 Dispatch"}</button>`
                 : order.status === "Partner Picked Up" || order.status === "Out for Delivery"
                 ? `<button class="btn-tbl-action dispatch" onclick="quickUpdateStatus('${order.orderId}', 'Delivered')">✅ Done</button>`
                 : ""

@@ -3308,10 +3308,16 @@ app.patch("/api/orders/:orderId/status", async (req, res) => {
         ? `\nPartner: *${order.partner.name}*${order.partner.phone ? ` (${order.partner.phone})` : ""}${otpBit}`
         : otpBit ? `\n${otpBit.slice(3)}` : "";
 
+      const isTakeawayOrder = order.orderType === "TAKEAWAY";
+      const isPickupReadyStatus = ["Partner Picked Up", "Out for Delivery", "Ready"].includes(order.status);
+      const statusMsgBody = (isTakeawayOrder && isPickupReadyStatus)
+        ? `🛍️ *Ready for Pickup! (${order.orderId})*\nYour Takeaway order is packed & ready at Chandivali Kitchen counter! Please pick it up at your convenience. 🙏`
+        : `🛵 *Gaav Curry Order Update (${order.orderId})*\nCurrent Status: *${order.status}*${partnerLine}`;
+
       await sendWhatsAppMessage(order.customer.phone, {
         type: "text",
         text: {
-          body: `🛵 *Gaav Curry Order Update (${order.orderId})*\nCurrent Status: *${order.status}*${partnerLine}`
+          body: statusMsgBody
         }
       });
     }

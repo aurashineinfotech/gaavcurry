@@ -216,10 +216,14 @@
       return 0;
     }
 
-    function getHeroHeadline(ord) {
+    function getHeroHeadline(ord, isTakeawayTrack, isDineInTrack) {
       if (ord.status === "Cancelled" || ord.status === "Rejected") return "❌ Order Cancelled";
-      if (ord.status === "Delivered") return "🎉 Order Delivered! Jevanacha Anand Ghya!";
-      if (ord.status === "Out for Delivery" || ord.status === "Partner Picked Up") return "🛵 Rider Is On The Way To You!";
+      if (ord.status === "Delivered") return isTakeawayTrack ? "🎉 Order Picked Up! Thank you!" : "🎉 Order Delivered! Jevanacha Anand Ghya!";
+      if (ord.status === "Out for Delivery" || ord.status === "Partner Picked Up" || ord.status === "Ready") {
+        if (isTakeawayTrack) return "🛍️ Order Ready for Pickup!";
+        if (isDineInTrack) return "🍽️ Ready to Serve at Your Table!";
+        return "🛵 Rider Is On The Way To You!";
+      }
       if (ord.status === "Scheduled") return `📅 Scheduled for ${ord.deliverySlot}`;
       if (ord.status === "Preparing") return "👨‍🍳 Freshly Cooking in Chandivali Kitchen!";
       if (ord.paymentStatus === "AWAITING_OWNER_VERIFY") return "⏳ Verifying Your UPI Transfer...";
@@ -347,7 +351,7 @@
               </div>
               ${!isTerminal ? `<span class="live-dot"><span class="pulse"></span> LIVE UPDATES</span>` : `<span class="ord-pill">${esc(o.status)}</span>`}
             </div>
-            <div class="hero-status">${esc(getHeroHeadline(o))}</div>
+            <div class="hero-status">${esc(getHeroHeadline(o, isTakeawayTrack, isDineInTrack))}</div>
             <div class="hero-sub">${isDineInTrack || isTakeawayTrack ? `${esc(o.customerName)} • ${esc(o.areaName)}` : `Delivering to ${esc(o.customerName)} • ${esc(o.areaName)}`}</div>
             ${o.otp ? `
               <div class="otp-banner">
@@ -391,6 +395,13 @@
             <strong style="color:#0f172a;">PARAMPARA FOODS</strong> &bull; +91 7834001234 &bull; gaavcurry2013@gmail.com
           </div>
         `;
+        if (isTakeawayTrack && ["Partner Picked Up", "Out for Delivery", "Ready"].includes(o.status) && !window._pickupPopupShown) {
+          window._pickupPopupShown = true;
+          const pm = document.getElementById("takeawayPickupModal");
+          const pmId = document.getElementById("pickupModalOrderId");
+          if (pmId) pmId.textContent = `#${o.orderId}`;
+          if (pm) pm.style.display = "flex";
+        }
       } catch (err) {
         console.error(err);
       }
@@ -452,5 +463,19 @@
       if (!document.hidden) loadTracker();
     }, 15000);
   </script>
+
+  <!-- Takeaway Ready for Pickup Popup Modal -->
+  <div id="takeawayPickupModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.68); z-index:999; align-items:center; justify-content:center; padding:16px;" onclick="if(event.target===this)this.style.display='none'">
+    <div style="width:100%; max-width:360px; background:#fff; border-radius:18px; padding:22px 18px; text-align:center; box-shadow:0 20px 40px rgba(0,0,0,0.35); border:2px solid #86efac;">
+      <div style="font-size:2.4rem; line-height:1; margin-bottom:8px;">🛍️</div>
+      <div style="font-size:1.12rem; font-weight:800; color:#065f46; margin-bottom:6px;">Ready for Pickup!</div>
+      <div style="font-size:0.86rem; color:#334155; font-weight:600; line-height:1.45; margin-bottom:14px;">
+        Your Takeaway order <strong id="pickupModalOrderId"></strong> is packed &amp; ready at Chandivali Kitchen counter.
+      </div>
+      <button type="button" onclick="document.getElementById('takeawayPickupModal').style.display='none'" style="width:100%; background:#065f46; color:#fff; border:none; border-radius:10px; padding:11px; font-size:0.9rem; font-weight:800; cursor:pointer;">
+        OK, Coming to Pick Up
+      </button>
+    </div>
+  </div>
 </body>
 </html>
