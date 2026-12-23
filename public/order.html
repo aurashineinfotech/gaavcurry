@@ -786,6 +786,41 @@
     </div>
   </div>
 
+  <!-- Thali Bread Customization / Add-On Modal -->
+  <div id="thaliAddonModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.68); z-index:9999; align-items:flex-end; justify-content:center; padding:0;">
+    <div style="background:#fff; border-radius:20px 20px 0 0; max-width:520px; width:100%; padding:18px 18px 22px; box-shadow:0 -10px 35px rgba(0,0,0,0.28);">
+      <div style="display:flex; justify-content:space-between; align-items:center; padding-bottom:10px; border-bottom:1px solid #e2e8f0;">
+        <div>
+          <div id="addonDishTitle" style="font-size:1rem; font-weight:800; color:#0f172a;">Veg Thali</div>
+          <div style="font-size:0.75rem; color:#64748b; font-weight:700;">Customize your Thali • Choose any 1 option</div>
+        </div>
+        <button type="button" onclick="closeThaliAddonModal()" style="background:#f1f5f9; border:none; border-radius:999px; width:30px; height:30px; font-weight:800; cursor:pointer;">✕</button>
+      </div>
+      <div style="margin:14px 0;">
+        <div style="font-size:0.8rem; font-weight:800; color:#0f172a; margin-bottom:8px;">🍞 Bread Choice <span style="color:#dc2626;">*Required (Select 1)</span></div>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <label id="addonOptChapati" onclick="selectAddonBread('CHAPATI')" style="display:flex; justify-content:space-between; align-items:center; padding:12px; border:1.5px solid #16a34a; background:#f0fdf4; border-radius:12px; cursor:pointer;">
+            <span style="display:flex; align-items:center; gap:8px; font-size:0.88rem; font-weight:800; color:#0f172a;">
+              <input type="radio" name="addonBreadRadio" value="CHAPATI" checked style="width:17px !important; height:17px; margin:0; padding:0; accent-color:#16a34a;" />
+              <span>🫓 Chapati (2 pcs)</span>
+            </span>
+            <span style="font-size:0.78rem; font-weight:700; color:#166534;">Included</span>
+          </label>
+          <label id="addonOptBhakari" onclick="selectAddonBread('BHAKARI')" style="display:flex; justify-content:space-between; align-items:center; padding:12px; border:1.5px solid #cbd5e1; background:#fff; border-radius:12px; cursor:pointer;">
+            <span style="display:flex; align-items:center; gap:8px; font-size:0.88rem; font-weight:800; color:#0f172a;">
+              <input type="radio" name="addonBreadRadio" value="BHAKARI" style="width:17px !important; height:17px; margin:0; padding:0; accent-color:#16a34a;" />
+              <span>🌾 Bhakari (1 pc)</span>
+            </span>
+            <span style="font-size:0.78rem; font-weight:700; color:#166534;">Included</span>
+          </label>
+        </div>
+      </div>
+      <button type="button" id="btnConfirmAddon" onclick="confirmThaliAddon()" style="width:100%; background:#065f46; color:#fff; border:none; border-radius:12px; padding:13px; font-size:0.92rem; font-weight:800; cursor:pointer;">
+        Add Item to Cart
+      </button>
+    </div>
+  </div>
+
   <script>
     const webState = {
       menu: [],
@@ -1728,11 +1763,77 @@
 
     function hasThaliBreadOption(d) {
       if (!d || !d.isThali) return false;
-      const nm = String(d.name || "");
-      const desc = String(d.description || "");
-      if (/puri bhaji|aamras puri|festive thali|kombdi vade|extra /i.test(nm)) return false;
-      return /chapati|bhakari/i.test(desc) || !/puri|vade/i.test(desc);
+      const txt = `${d.description || ""} ${d.piecesLabel || ""}`.toLowerCase();
+      return txt.includes("chapati") && txt.includes("bhakari");
     }
+
+    let _addonDishId = null;
+    let _addonSelectedBread = "CHAPATI";
+
+    window.openThaliAddonModal = function (id) {
+      const d = webState.menu.find((m) => m.id === id);
+      if (!d) return;
+      _addonDishId = id;
+      _addonSelectedBread = webState.thaliBreadMap[id] || "CHAPATI";
+      document.getElementById("addonDishTitle").textContent = `${d.name} • ₹${d.price}`;
+      const qty = webState.cart[id] || 0;
+      document.getElementById("btnConfirmAddon").textContent = qty > 0
+        ? `Update Option — ₹${d.price}`
+        : `Add Item to Cart — ₹${d.price}`;
+      selectAddonBread(_addonSelectedBread);
+      const modal = document.getElementById("thaliAddonModal");
+      if (modal) modal.style.display = "flex";
+    };
+
+    window.closeThaliAddonModal = function () {
+      const modal = document.getElementById("thaliAddonModal");
+      if (modal) modal.style.display = "none";
+      _addonDishId = null;
+    };
+
+    window.selectAddonBread = function (choice) {
+      _addonSelectedBread = choice === "BHAKARI" ? "BHAKARI" : "CHAPATI";
+      const cLbl = document.getElementById("addonOptChapati");
+      const bLbl = document.getElementById("addonOptBhakari");
+      const cRad = cLbl?.querySelector('input[type="radio"]');
+      const bRad = bLbl?.querySelector('input[type="radio"]');
+      if (cRad) cRad.checked = _addonSelectedBread === "CHAPATI";
+      if (bRad) bRad.checked = _addonSelectedBread === "BHAKARI";
+      if (cLbl) {
+        cLbl.style.borderColor = _addonSelectedBread === "CHAPATI" ? "#16a34a" : "#cbd5e1";
+        cLbl.style.background = _addonSelectedBread === "CHAPATI" ? "#f0fdf4" : "#fff";
+      }
+      if (bLbl) {
+        bLbl.style.borderColor = _addonSelectedBread === "BHAKARI" ? "#16a34a" : "#cbd5e1";
+        bLbl.style.background = _addonSelectedBread === "BHAKARI" ? "#f0fdf4" : "#fff";
+      }
+    };
+
+    window.confirmThaliAddon = function () {
+      if (!_addonDishId) return;
+      const id = _addonDishId;
+      webState.thaliBreadMap[id] = _addonSelectedBread;
+      const curQty = webState.cart[id] || 0;
+      closeThaliAddonModal();
+      if (curQty === 0) {
+        changeQty(id, 1);
+      } else {
+        renderMenu();
+        if (document.getElementById("checkoutModal")?.classList.contains("open")) {
+          renderSheetItems();
+        }
+        syncCartToBackend();
+      }
+    };
+
+    window.onAddDishClick = function (id) {
+      const d = webState.menu.find((m) => m.id === id);
+      if (d && hasThaliBreadOption(d) && (webState.cart[id] || 0) === 0) {
+        openThaliAddonModal(id);
+        return;
+      }
+      changeQty(id, 1);
+    };
 
     window.setThaliBread = function (id, choice) {
       const norm = choice === "BHAKARI" ? "BHAKARI" : "CHAPATI";
@@ -1750,15 +1851,12 @@
       const qty = isOrderable ? (webState.cart[d.id] || 0) : 0;
       const showBreadOpt = isOrderable && hasThaliBreadOption(d);
       const chosenBread = webState.thaliBreadMap[d.id] || "CHAPATI";
-      const breadPickerHtml = showBreadOpt ? `
-        <div style="margin-top:8px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-          <span style="font-size:0.7rem; font-weight:800; color:#475569;">Choose 1:</span>
-          <button type="button" onclick="setThaliBread('${esc(d.id)}', 'CHAPATI')" style="padding:4px 9px; border-radius:999px; font-size:0.72rem; font-weight:800; cursor:pointer; border:1.5px solid ${chosenBread === "CHAPATI" ? "#16a34a" : "#cbd5e1"}; background:${chosenBread === "CHAPATI" ? "#dcfce7" : "#fff"}; color:${chosenBread === "CHAPATI" ? "#166534" : "#334155"};">
-            ${chosenBread === "CHAPATI" ? "✓ " : ""}🫓 2 Chapatis
-          </button>
-          <button type="button" onclick="setThaliBread('${esc(d.id)}', 'BHAKARI')" style="padding:4px 9px; border-radius:999px; font-size:0.72rem; font-weight:800; cursor:pointer; border:1.5px solid ${chosenBread === "BHAKARI" ? "#16a34a" : "#cbd5e1"}; background:${chosenBread === "BHAKARI" ? "#dcfce7" : "#fff"}; color:${chosenBread === "BHAKARI" ? "#166534" : "#334155"};">
-            ${chosenBread === "BHAKARI" ? "✓ " : ""}🌾 1 Bhakari
-          </button>
+      const selectedBreadBadge = (showBreadOpt && qty > 0) ? `
+        <div style="margin-top:6px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+          <span style="font-size:0.72rem; font-weight:800; color:#166534; background:#dcfce7; border:1px solid #86efac; padding:2px 8px; border-radius:999px;">
+            ✓ ${chosenBread === "BHAKARI" ? "🌾 1 Bhakari" : "🫓 2 Chapatis"}
+          </span>
+          <button type="button" onclick="openThaliAddonModal('${esc(d.id)}')" style="background:none; border:none; color:#0369a1; font-size:0.72rem; font-weight:800; cursor:pointer; text-decoration:underline; padding:0;">Change</button>
         </div>
       ` : "";
       const photoHtml = d.imageUrl
@@ -1779,14 +1877,14 @@
               <span class="dish-price">${hasPrice ? `₹${d.price}` : "APS / Seasonal"}</span>
               ${d.quantity ? `<span class="dish-qty-meta">${esc(d.quantity)}</span>` : ""}
             </div>
-            ${breadPickerHtml}
+            ${selectedBreadBadge}
           </div>
           <div class="dish-right">
             ${photoHtml}
             ${!isOrderable
               ? `<span style="font-size:0.75rem; font-weight:800; color:#dc2626; background:#fee2e2; padding:6px 10px; border-radius:8px;">${hasPrice ? "Sold Out" : "Unavailable"}</span>`
               : qty === 0
-                ? `<button type="button" class="btn-add" onclick="changeQty('${esc(d.id)}', 1)">ADD +</button>`
+                ? `<button type="button" class="btn-add" onclick="onAddDishClick('${esc(d.id)}')">ADD +</button>${showBreadOpt ? `<span style="font-size:0.64rem; color:#64748b; font-weight:700; margin-top:3px;">Customisable</span>` : ""}`
                 : `<div class="qty-stepper">
                     <button type="button" onclick="changeQty('${esc(d.id)}', -1)">−</button>
                     <span>${qty}</span>
