@@ -916,52 +916,72 @@
     /* Responsive Mobile Polish */
     @media (max-width: 600px) {
       body {
-        padding: 12px 8px;
+        padding: 10px 8px;
       }
       .invoice-header {
-        padding: 22px 18px;
+        padding: 14px 14px;
       }
       .header-top-row {
-        flex-direction: column;
-        gap: 12px;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .brand-logo-card {
+        padding: 5px 8px;
+        border-radius: 9px;
+      }
+      .brand-logo-card img {
+        height: 36px;
       }
       .invoice-meta-badge {
-        text-align: left;
+        text-align: right;
+      }
+      .invoice-id {
+        font-size: 1.05rem !important;
+      }
+      .invoice-time {
+        font-size: 0.7rem !important;
       }
       .logistics-bar {
         grid-template-columns: 1fr;
-        padding: 16px 18px;
+        padding: 12px 14px;
       }
       .customer-grid {
         grid-template-columns: 1fr;
+        gap: 10px;
       }
       .customer-info-box {
-        padding: 16px 18px;
+        padding: 12px 14px;
       }
       .invoice-table-section {
-        padding: 18px 14px 8px;
+        padding: 12px 12px 6px;
         overflow-x: auto;
         -webkit-overflow-scrolling: touch;
       }
       .bill-table th,
       .bill-table td {
-        padding: 8px 4px;
+        padding: 7px 4px;
         font-size: 0.74rem;
       }
       .top-controls .btn-group {
         width: 100%;
-        flex-wrap: wrap;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
       }
       .top-controls .btn-group .btn {
-        flex: 1 1 auto;
         justify-content: center;
+        padding: 8px 6px;
+        font-size: 0.74rem;
+        white-space: nowrap;
       }
       .financials-section {
         grid-template-columns: 1fr;
-        padding: 0 18px 20px;
+        padding: 0 14px 16px;
       }
       .stepper-container {
-        padding: 16px 18px;
+        padding: 12px 14px;
       }
       .step-track {
         overflow-x: auto;
@@ -972,11 +992,7 @@
 <body>
 
   <!-- Top Floating Controls -->
-  <div class="top-controls">
-    <div class="top-brand-pill">
-      <img src="/gaavcurry-logo.png" alt="Gaav Curry" style="height:24px; width:auto; object-fit:contain;" />
-      <span>Official Tax Invoice • Gaav Curry Chandivali</span>
-    </div>
+  <div class="top-controls" style="max-width:560px; justify-content:center;">
     <div class="btn-group">
       <button class="btn btn-print" id="btnDownloadPdf" onclick="downloadInvoicePdf()">
         <span>📥</span> Download PDF
@@ -985,7 +1001,7 @@
         <span>🔗</span> Copy Link
       </button>
       <a id="btnWhatsAppDesk" href="https://wa.me/917834001234" target="_blank" class="btn btn-support">
-        <span>💬</span> Kitchen Desk
+        <span>💬</span> Support
       </a>
     </div>
   </div>
