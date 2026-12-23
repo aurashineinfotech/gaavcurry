@@ -838,9 +838,15 @@
         </div>
 
         <!-- Section 3: Optional Paid Add-Ons (Multi-Select Checkboxes) -->
-        <div id="addonExtrasSection">
+        <div id="addonExtrasSection" style="margin-bottom:14px;">
           <div style="font-size:0.8rem; font-weight:800; color:#0f172a; margin-bottom:8px;">✨ Add Extra / Sides <span style="color:#64748b; font-weight:600;">(Optional • Choose any)</span></div>
           <div id="addonExtrasList" style="display:flex; flex-direction:column; gap:8px;"></div>
+        </div>
+
+        <!-- Section 4: Per-Dish Cooking Note -->
+        <div id="addonNoteSection">
+          <label for="addonDishNoteInput" style="display:block; font-size:0.8rem; font-weight:800; color:#0f172a; margin-bottom:6px;">📝 Add Cooking Note <span style="color:#64748b; font-weight:600;">(Optional)</span></label>
+          <input type="text" id="addonDishNoteInput" maxlength="100" placeholder="e.g. Less spicy, extra crispy, no onion/garlic..." style="width:100%; box-sizing:border-box; padding:10px 12px; border:1.5px solid #cbd5e1; border-radius:10px; font-size:0.84rem; font-weight:600; color:#0f172a; outline:none;" />
         </div>
       </div>
 
@@ -865,6 +871,7 @@
       menuPopoverOpen: false,
       cart: {}, // id -> qty
       thaliBreadMap: {}, // thaliId -> "CHAPATI" | "BHAKARI"
+      dishNotesMap: {}, // dishId -> custom note string
       locCheck: null,
       pricing: null,
       savedAddresses: [],
@@ -1865,8 +1872,12 @@
 
       document.getElementById("addonDishTitle").textContent = `${d.name} • ₹${d.price}`;
       document.getElementById("addonDishSub").textContent = hasThaliBreadOption(d)
-        ? "Choose your bread & optional extras"
-        : "Add optional sides & beverages";
+        ? "Choose your bread, optional extras & note"
+        : hasOptionalAddons(d)
+          ? "Add optional sides & cooking note"
+          : "Add cooking instructions or special note";
+      const noteInp = document.getElementById("addonDishNoteInput");
+      if (noteInp) noteInp.value = webState.dishNotesMap[id] || "";
 
       const breadSec = document.getElementById("addonBreadSection");
       if (breadSec) breadSec.style.display = hasThaliBreadOption(d) ? "block" : "none";
@@ -1946,6 +1957,12 @@
       if (d && hasThaliBreadOption(d)) {
         webState.thaliBreadMap[id] = _addonSelectedBread;
       }
+      const noteVal = (document.getElementById("addonDishNoteInput")?.value || "").trim();
+      if (noteVal) {
+        webState.dishNotesMap[id] = noteVal;
+      } else {
+        delete webState.dishNotesMap[id];
+      }
       const shareCb = document.getElementById("addonSharingCheckbox");
       const shareSel = document.getElementById("thaliSharingSelect");
       if (d && d.isThali && shareCb && shareSel) {
@@ -1982,7 +1999,7 @@
 
     window.onAddDishClick = function (id) {
       const d = webState.menu.find((m) => m.id === id);
-      if (d && (hasThaliBreadOption(d) || hasOptionalAddons(d)) && (webState.cart[id] || 0) === 0) {
+      if (d && (webState.cart[id] || 0) === 0) {
         openThaliAddonModal(id);
         return;
       }
@@ -2005,14 +2022,26 @@
       const qty = isOrderable ? (webState.cart[d.id] || 0) : 0;
       const showBreadOpt = isOrderable && hasThaliBreadOption(d);
       const chosenBread = webState.thaliBreadMap[d.id] || "CHAPATI";
-      const selectedBreadBadge = (showBreadOpt && qty > 0) ? `
+      const dishNote = (webState.dishNotesMap[d.id] || "").trim();
+      const selectedBreadBadge = (qty > 0 && (showBreadOpt || dishNote)) ? `
         <div style="margin-top:6px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-          <span style="font-size:0.72rem; font-weight:800; color:#166534; background:#dcfce7; border:1px solid #86efac; padding:2px 8px; border-radius:999px;">
-            ✓ ${chosenBread === "BHAKARI" ? "🌾 1 Bhakri" : "🫓 2 Chapatis"}
-          </span>
-          <button type="button" onclick="openThaliAddonModal('${esc(d.id)}')" style="background:none; border:none; color:#0369a1; font-size:0.72rem; font-weight:800; cursor:pointer; text-decoration:underline; padding:0;">Change</button>
+          ${showBreadOpt ? `
+            <span style="font-size:0.72rem; font-weight:800; color:#166534; background:#dcfce7; border:1px solid #86efac; padding:2px 8px; border-radius:999px;">
+              ✓ ${chosenBread === "BHAKARI" ? "🌾 1 Bhakri" : "🫓 2 Chapatis"}
+            </span>
+          ` : ""}
+          ${dishNote ? `
+            <span style="font-size:0.72rem; font-weight:700; color:#92400e; background:#fef3c7; border:1px solid #fcd34d; padding:2px 8px; border-radius:999px;">
+              📝 ${esc(dishNote)}
+            </span>
+          ` : ""}
+          <button type="button" onclick="openThaliAddonModal('${esc(d.id)}')" style="background:none; border:none; color:#0369a1; font-size:0.72rem; font-weight:800; cursor:pointer; text-decoration:underline; padding:0;">${dishNote || showBreadOpt ? "Edit" : "+ Note"}</button>
         </div>
-      ` : "";
+      ` : (qty > 0 ? `
+        <div style="margin-top:6px;">
+          <button type="button" onclick="openThaliAddonModal('${esc(d.id)}')" style="background:none; border:none; color:#0369a1; font-size:0.72rem; font-weight:800; cursor:pointer; text-decoration:underline; padding:0;">📝 Add Note</button>
+        </div>
+      ` : "");
       const photoHtml = d.imageUrl
         ? `<img src="${esc(d.imageUrl)}" alt="${esc(d.name)}" class="dish-thumb" loading="lazy" onerror="this.style.display='none'" />`
         : "";
@@ -2195,6 +2224,7 @@
         }
         const showBread = hasThaliBreadOption(m);
         const chosenB = webState.thaliBreadMap[m.id] || "CHAPATI";
+        const itemNote = (webState.dishNotesMap[m.id] || "").trim();
         return `
           <div style="background:#f8fafc; padding:8px 10px; border-radius:8px; border:1px solid #e2e8f0;">
             <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -2216,6 +2246,10 @@
                 </button>
               </div>
             ` : ""}
+            <div style="margin-top:5px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              ${itemNote ? `<span style="font-size:0.72rem; font-weight:700; color:#92400e; background:#fef3c7; border:1px solid #fcd34d; padding:2px 8px; border-radius:999px;">📝 ${esc(itemNote)}</span>` : ""}
+              <button type="button" onclick="openThaliAddonModal('${esc(m.id)}')" style="background:none; border:none; color:#0369a1; font-size:0.72rem; font-weight:800; cursor:pointer; text-decoration:underline; padding:0;">${itemNote ? "Edit Note" : "📝 Add Note"}</button>
+            </div>
           </div>
         `;
       }).join("");
@@ -2514,7 +2548,20 @@
             deliverySlot: document.getElementById("deliverySlotSelect").value,
             couponCode: document.getElementById("couponSelect").value,
             thaliSharing: document.getElementById("thaliSharingSelect")?.value || null,
-            kitchenNotes: document.getElementById("kitchenNotes").value.trim(),
+            kitchenNotes: (() => {
+              const dishNotes = Object.entries(webState.cart)
+                .filter(([, q]) => q > 0)
+                .map(([id]) => {
+                  const n = (webState.dishNotesMap[id] || "").trim();
+                  if (!n) return "";
+                  const m = webState.menu.find((d) => d.id === id);
+                  return `${m ? m.name : id}: ${n}`;
+                })
+                .filter(Boolean);
+              const generalNote = document.getElementById("kitchenNotes").value.trim();
+              if (generalNote) dishNotes.push(generalNote);
+              return dishNotes.join(" | ");
+            })(),
             addressLabel: document.getElementById("addrLabelSelect")?.value || "Home",
             orderType: webState.orderMode,
             tableNo: webState.tableNo,
