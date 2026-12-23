@@ -1742,6 +1742,24 @@ syncOutboundWebhookLogsToChats();
   setKvMeta("bhakri_spelling_v1", "1");
 })();
 
+(function normalizeThaliPiecesSlashInDb() {
+  if (getKvMeta("thali_pieces_slash_v1") === "1") return;
+  let changed = false;
+  for (const m of (db.menu || [])) {
+    if (!m || typeof m.piecesLabel !== "string") continue;
+    const pl = m.piecesLabel;
+    if (/chapati/i.test(pl) && /bhakri/i.test(pl) && pl.includes(",")) {
+      m.piecesLabel = pl.replace(/,\s*/g, " / ").replace(/BHAKRI/g, "Bhakri");
+      changed = true;
+    } else if (pl.includes("BHAKRI")) {
+      m.piecesLabel = pl.replace(/BHAKRI/g, "Bhakri");
+      changed = true;
+    }
+  }
+  if (changed) saveDb(db);
+  setKvMeta("thali_pieces_slash_v1", "1");
+})();
+
 function upsertSingleOrder(order, opts = {}) {
   if (!order || !order.orderId) return;
   const orderId = String(order.orderId);

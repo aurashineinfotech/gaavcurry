@@ -1865,13 +1865,17 @@
       const photoHtml = d.imageUrl
         ? `<img src="${esc(d.imageUrl)}" alt="${esc(d.name)}" class="dish-thumb" loading="lazy" onerror="this.style.display='none'" />`
         : "";
+      const rawPieces = String(d.piecesLabel || "");
+      const displayPieces = showBreadOpt
+        ? rawPieces.replace(/,\s*/g, " / ").replace(/BHAKRI/g, "Bhakri")
+        : rawPieces.replace(/BHAKRI/g, "Bhakri");
       const titleHtml = rawQ ? highlightMatch(d.name, rawQ) : esc(d.name);
       return `
         <div class="dish-card ${isOrderable ? "" : "soldout"}">
           <div class="dish-left">
             <div class="dish-badges">
               <span>${d.isVeg ? "🟢" : "🔴"}</span>
-              <span class="dish-title">${titleHtml}${d.piecesLabel && !/\(\s*\d+\s*pcs?/i.test(d.name) ? ` <span style="font-size:0.78rem; font-weight:700; color:#065f46;">(${esc(d.piecesLabel)})</span>` : ""}</span>
+              <span class="dish-title">${titleHtml}${displayPieces && !/\(\s*\d+\s*pcs?/i.test(d.name) ? ` <span style="font-size:0.78rem; font-weight:700; color:#065f46;">(${esc(displayPieces)})</span>` : ""}</span>
               ${d.badge ? `<span class="badge-tag">${esc(d.badge)}</span>` : ""}
             </div>
             ${d.marathi ? `<div class="dish-marathi">${esc(d.marathi)}</div>` : ""}
