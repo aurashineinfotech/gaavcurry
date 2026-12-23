@@ -577,7 +577,7 @@
 
       <div id="thaliSharingBox" class="form-group" style="display:none; background:#fffbeb; border:1px solid #fde68a; padding:9px 11px; border-radius:9px;">
         <label style="color:#92400e;">🍱 Thali Sharing Option (Extra Bhakri + Rice + Rassa)</label>
-        <select id="thaliSharingSelect" onchange="recalculateBill()">
+        <select id="thaliSharingSelect" onchange="persistDraftOrderState(); recalculateBill()">
           <option value="">1 Person (Standard Full Thali)</option>
         </select>
       </div>
@@ -698,11 +698,11 @@
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
           <div class="form-group" id="deliverySlotGroup">
             <label>🕒 Delivery Time Slot</label>
-            <select id="deliverySlotSelect"></select>
+            <select id="deliverySlotSelect" onchange="persistDraftOrderState()"></select>
           </div>
           <div class="form-group">
             <label>🏷️ Promo Coupon</label>
-            <select id="couponSelect" onchange="recalculateBill()">
+            <select id="couponSelect" onchange="persistDraftOrderState(); recalculateBill()">
               <option value="">-- No Coupon --</option>
             </select>
             <div id="couponFeedbackMsg" style="font-size:0.72rem; font-weight:700; margin-top:4px; display:none;"></div>
@@ -732,7 +732,7 @@
 
         <div class="form-group">
           <label>🌶️ Chef / Spice Instructions (Printed on KOT)</label>
-          <input type="text" id="kitchenNotes" maxlength="140" placeholder="e.g. Less spicy, roast Jowar bhakri kadak..." />
+          <input type="text" id="kitchenNotes" maxlength="140" placeholder="e.g. Less spicy, roast Jowar bhakri kadak..." oninput="persistDraftOrderState()" />
         </div>
 
         <div class="bill-box">
@@ -1110,6 +1110,7 @@
         checkAddressEligibility();
       }
       syncOwnerPaymentModeUI();
+      persistDraftOrderState();
       recalculateBill();
     };
 
@@ -1211,6 +1212,47 @@
       } catch (_) {}
     };
 
+    const LOCAL_DRAFT_KEY = "gaavcurry_web_draft_v1";
+
+    function loadDraftOrderState() {
+      try {
+        const raw = localStorage.getItem(LOCAL_DRAFT_KEY);
+        return raw ? JSON.parse(raw) : {};
+      } catch {
+        return {};
+      }
+    }
+
+    window.persistDraftOrderState = function () {
+      try {
+        if (webState._restoringDraft) return;
+        const draft = {
+          cart: webState.cart || {},
+          thaliBreadMap: webState.thaliBreadMap || {},
+          dishNotesMap: webState.dishNotesMap || {},
+          orderMode: webState.orderMode || "DELIVERY",
+          thaliSharing: document.getElementById("thaliSharingSelect")?.value || "",
+          couponCode: document.getElementById("couponSelect")?.value || "",
+          deliverySlot: document.getElementById("deliverySlotSelect")?.value || "",
+          kitchenNotes: document.getElementById("kitchenNotes")?.value || "",
+          addrFlat: document.getElementById("addrFlat")?.value || "",
+          addrBuilding: document.getElementById("addrBuilding")?.value || "",
+          addrLandmark: document.getElementById("addrLandmark")?.value || "",
+          addrAreaPin: document.getElementById("addrAreaPin")?.value || "",
+          savedAt: Date.now()
+        };
+        localStorage.setItem(LOCAL_DRAFT_KEY, JSON.stringify(draft));
+      } catch (_) {}
+    };
+
+    function clearDraftOrderState() {
+      try {
+        webState.cart = {};
+        webState.dishNotesMap = {};
+        localStorage.removeItem(LOCAL_DRAFT_KEY);
+      } catch (_) {}
+    }
+
     function mergeSavedAddresses(incoming = []) {
       const merged = [...(webState.savedAddresses || [])];
       for (const a of incoming) {
@@ -1281,6 +1323,7 @@
       document.getElementById("custAddress").value = combined;
       const topTxt = document.getElementById("topDeliverToText");
       if (topTxt && combined && !webState.isPickupOrDineIn) topTxt.textContent = combined;
+      persistDraftOrderState();
       debouncedCheckAddress(preserveGps);
     };
 
@@ -1581,8 +1624,72 @@
       cpSel.innerHTML = `<option value="">-- Select Offer / Coupon --</option>` +
         webState.coupons.map((c) => `<option value="${esc(c.code)}">🏷️ ${esc(c.code)} — ${esc(c.description || "")} (Min ₹${c.minOrder || 0})</option>`).join("");
 
+      // Restore auto-saved cart, bread choices, dish notes & checkout selections after refresh
+      const draft = loadDraftOrderState();
+      webState._restoringDraft = true;
+      try {
+        if (draft && typeof draft === "object") {
+          if (draft.thaliBreadMap && typeof draft.thaliBreadMap === "object") {
+            webState.thaliBreadMap = { ...draft.thaliBreadMap };
+          }
+          if (draft.dishNotesMap && typeof draft.dishNotesMap === "object") {
+            webState.dishNotesMap = { ...draft.dishNotesMap };
+          }
+          if (draft.cart && typeof draft.cart === "object") {
+            const restoredCart = {};
+            for (const [id, q] of Object.entries(draft.cart)) {
+              const qty = Number(q);
+              const dish = webState.menu.find((m) => m.id === id);
+              if (dish && dish.inStock && Number(dish.price) > 0 && qty > 0) {
+                restoredCart[id] = Math.min(20, Math.round(qty));
+              }
+            }
+            webState.cart = restoredCart;
+          }
+          if (!qTable && qMode !== "dinein" && (draft.orderMode === "TAKEAWAY" || draft.orderMode === "DELIVERY")) {
+            setOrderMode(draft.orderMode);
+          }
+          if (draft.deliverySlot && [...slotSel.options].some((o) => o.value === draft.deliverySlot)) {
+            slotSel.value = draft.deliverySlot;
+          }
+          if (draft.couponCode && [...cpSel.options].some((o) => o.value === draft.couponCode)) {
+            cpSel.value = draft.couponCode;
+          }
+          if (draft.kitchenNotes) {
+            const knEl = document.getElementById("kitchenNotes");
+            if (knEl) knEl.value = draft.kitchenNotes;
+          }
+          if (draft.thaliSharing) {
+            const shEl = document.getElementById("thaliSharingSelect");
+            if (shEl) {
+              if (![...shEl.options].some((o) => o.value === draft.thaliSharing)) {
+                const o = document.createElement("option");
+                o.value = draft.thaliSharing;
+                o.textContent = "2-Person Sharing";
+                shEl.appendChild(o);
+              }
+              shEl.value = draft.thaliSharing;
+            }
+          }
+          if (!webState.selectedAddressId && (draft.addrFlat || draft.addrBuilding || draft.addrAreaPin)) {
+            const fEl = document.getElementById("addrFlat");
+            const bEl = document.getElementById("addrBuilding");
+            const lEl = document.getElementById("addrLandmark");
+            const aEl = document.getElementById("addrAreaPin");
+            if (fEl && draft.addrFlat) fEl.value = draft.addrFlat;
+            if (bEl && draft.addrBuilding) bEl.value = draft.addrBuilding;
+            if (lEl && draft.addrLandmark) lEl.value = draft.addrLandmark;
+            if (aEl && draft.addrAreaPin) aEl.value = draft.addrAreaPin;
+            syncStructuredAddress(true);
+          }
+        }
+      } finally {
+        webState._restoringDraft = false;
+      }
+
       renderCategories();
       renderMenu();
+      updateStickyBar();
     }
 
     window.selectCuisine = function (cuisine) {
@@ -2099,6 +2206,7 @@
 
     let cartSyncTimer = null;
     function syncCartToBackend() {
+      persistDraftOrderState();
       clearTimeout(cartSyncTimer);
       cartSyncTimer = setTimeout(() => {
         const phone = document.getElementById("custPhone")?.value.trim() || webState.customerPhone || "";
@@ -2593,7 +2701,7 @@
         if (res.ok && data.ok) {
           persistLocalProfile();
           if (data.paymentMode === "PAY_AT_COUNTER") {
-            webState.cart = {};
+            clearDraftOrderState();
             renderMenu();
             updateCartBar();
             closeCartSheet();
@@ -2664,7 +2772,10 @@
               return;
             }
           }
-          if (data.payUrl) window.location.href = data.payUrl;
+          if (data.payUrl) {
+            clearDraftOrderState();
+            window.location.href = data.payUrl;
+          }
         } else {
           alert("⚠️ " + (data.error || "Could not place order. Please check your details."));
           btn.disabled = false;
