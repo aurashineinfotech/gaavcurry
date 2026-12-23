@@ -398,6 +398,8 @@
       width: min(300px, calc(100vw - 32px));
       max-height: 58vh;
       overflow-y: auto;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
       background: rgba(255, 255, 255, 0.96);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
@@ -408,6 +410,7 @@
       z-index: 74;
       display: none;
     }
+    .menu-popover::-webkit-scrollbar { display: none; }
     .menu-popover.open { display: block; }
     .menu-popover.has-cart { bottom: 138px; }
     .menu-popover-item {
