@@ -1571,7 +1571,7 @@ app.post("/api/public/web-order", async (req, res) => {
         }
       : {
           method: "UPI",
-          provider: isDineIn ? "Dine-In Manual UPI" : isTakeaway ? "Takeaway Manual UPI" : "Delivery Manual UPI",
+          provider: isDineIn ? "Dine-In UPI" : isTakeaway ? "Takeaway UPI" : "Delivery UPI",
           status: isManualClaimPaid ? "AWAITING_OWNER_VERIFY" : "PENDING_UPI_QR",
           submittedAt: isManualClaimPaid ? new Date().toISOString() : undefined,
           razorpayPaymentId: null,
