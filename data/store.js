@@ -1015,7 +1015,8 @@ function getOperatingStatus(config = db.config) {
   }
 
   if (mode === "LIVE_LUNCH") {
-    const closesInMins = Math.max(1, lunchEnd - mins);
+    const inLunchWindow = mins >= lunchStart && mins < lunchEnd;
+    const closesInMins = inLunchWindow ? Math.max(1, lunchEnd - mins) : null;
     return {
       code: "LIVE_LUNCH",
       isOpenForLive: true,
@@ -1031,8 +1032,9 @@ function getOperatingStatus(config = db.config) {
   }
 
   if (mode === "LIVE_DINNER") {
-    const closesInMins = Math.max(1, dinnerDeliveryEnd - mins);
-    const dineInClosesInMins = Math.max(1, dinnerDineInEnd - mins);
+    const inDinnerWindow = mins >= dinnerStart && mins <= dinnerDeliveryEnd;
+    const closesInMins = inDinnerWindow ? Math.max(1, dinnerDeliveryEnd - mins) : null;
+    const dineInClosesInMins = (mins >= dinnerStart && mins < dinnerDineInEnd) ? Math.max(1, dinnerDineInEnd - mins) : null;
     return {
       code: "LIVE_DINNER",
       isOpenForLive: true,
