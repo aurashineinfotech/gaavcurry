@@ -659,7 +659,7 @@
           <input type="hidden" id="custLng" value="" />
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:4px;">
             <div style="display:flex; align-items:center; gap:6px;">
-              <span style="font-size:0.72rem; font-weight:700; color:#475569;">Save as:</span>
+              <span style="font-size:0.72rem; font-weight:700; color:#475569; white-space:nowrap;">Save as:</span>
               <select id="addrLabelSelect" style="padding:4px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.74rem; font-weight:700; background:#fff;">
                 <option value="Home">🏠 Home</option>
                 <option value="Work">🏢 Work</option>
@@ -835,7 +835,7 @@
               <input type="checkbox" id="addonSharingCheckbox" onchange="updateAddonTotalCta()" style="width:17px !important; height:17px; margin:0; padding:0; accent-color:#16a34a;" />
               <span>2-Person Sharing (Extra Bhakri, Rice &amp; Rassa)</span>
             </span>
-            <span id="addonSharingPriceText" style="font-size:0.8rem; font-weight:800; color:#065f46;">+₹100</span>
+            <span id="addonSharingPriceText" style="font-size:0.8rem; font-weight:800; color:#065f46; white-space:nowrap; flex-shrink:0; margin-left:8px;">+₹100</span>
           </label>
         </div>
 
@@ -1109,7 +1109,7 @@
         } else {
           if (addrEd) addrEd.style.display = "block";
         }
-        if (stickySub) stickySub.textContent = "Tap to confirm address & pay via Cashfree";
+        if (stickySub) stickySub.textContent = "Tap to confirm address & pay";
         checkAddressEligibility();
       }
       syncOwnerPaymentModeUI();
