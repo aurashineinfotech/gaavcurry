@@ -24,18 +24,18 @@
     }
     * { box-sizing: border-box; margin: 0; padding: 0; scrollbar-width: none; -ms-overflow-style: none; }
     *::-webkit-scrollbar { display: none; width: 0; height: 0; }
-    html, body { scrollbar-width: none; -ms-overflow-style: none; }
+    html, body { scrollbar-width: none; -ms-overflow-style: none; -webkit-text-size-adjust: 100%; overflow-x: clip; max-width: 100%; }
     html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; width: 0; height: 0; }
     body {
       font-family: 'Plus Jakarta Sans', -apple-system, sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding-bottom: 100px;
+      padding-bottom: calc(100px + env(safe-area-inset-bottom));
     }
     .hero {
       background: linear-gradient(135deg, #064e3b 0%, #047857 100%);
       color: #fff;
-      padding: 18px 16px 14px;
+      padding: calc(16px + env(safe-area-inset-top)) 16px 14px;
       position: sticky;
       top: 0;
       z-index: 40;
@@ -238,7 +238,7 @@
     }
     .sticky-cart-bar {
       position: fixed;
-      bottom: 10px;
+      bottom: calc(10px + env(safe-area-inset-bottom));
       left: 50%;
       transform: translateX(-50%);
       width: calc(100% - 24px);
@@ -274,7 +274,7 @@
       max-height: 85dvh;
       overflow-y: auto;
       border-radius: 20px 20px 0 0;
-      padding: 14px 18px 28px;
+      padding: 14px 18px calc(24px + env(safe-area-inset-bottom));
     }
     .form-group { margin-bottom: 11px; }
     .form-group label { display: block; font-size: 0.76rem; font-weight: 800; color: #334155; margin-bottom: 4px; }
@@ -284,7 +284,7 @@
       border: 1px solid #cbd5e1;
       border-radius: 8px;
       font-family: inherit;
-      font-size: 0.85rem;
+      font-size: 16px;
       font-weight: 600;
     }
     .bill-box {

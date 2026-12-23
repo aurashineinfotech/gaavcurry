@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <link rel="icon" type="image/png" href="/gaavcurry-icon.png" />
   <title>Tax Invoice • Gaav Curry</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -915,8 +915,13 @@
 
     /* Responsive Mobile Polish */
     @media (max-width: 600px) {
+      html, body {
+        -webkit-text-size-adjust: 100%;
+        overflow-x: clip;
+        max-width: 100%;
+      }
       body {
-        padding: 10px 8px;
+        padding: calc(10px + env(safe-area-inset-top)) 8px calc(14px + env(safe-area-inset-bottom));
       }
       .invoice-header {
         padding: 14px 14px;
