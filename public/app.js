@@ -1918,6 +1918,7 @@ window.verifyOrderPayment = async function (orderId, action = "APPROVE") {
     });
     const data = await res.json();
     if (res.ok && data.ok) {
+      if (action === "APPROVE") _autoPrintedKotIds.add(orderId);
       await fetchBootstrap();
       renderOrdersTable();
       if (state.authRole === "ADMIN" && state.activeTab === "analytics") {
