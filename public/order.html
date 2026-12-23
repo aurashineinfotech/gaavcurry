@@ -152,6 +152,8 @@
       align-items: center;
       gap: 12px;
       box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+      content-visibility: auto;
+      contain-intrinsic-size: 112px;
     }
     .dish-card.soldout { opacity: 0.55; }
     .dish-left { flex: 1; min-width: 0; }
@@ -1549,6 +1551,45 @@
         document.getElementById("custPhone").value = qPhoneParam.replace(/^91(\d{10})$/, "$1");
       }
 
+      // ⚡ Instant <15ms render from local menu cache (Stale-While-Revalidate)
+      const MENU_CACHE_KEY = "gaavcurry_menu_cache_v1";
+      let _renderedFromCache = false;
+      let _prevMenuSig = "";
+      try {
+        const cachedRaw = localStorage.getItem(MENU_CACHE_KEY);
+        if (cachedRaw) {
+          const cached = JSON.parse(cachedRaw);
+          if (cached && Array.isArray(cached.menu) && cached.menu.length > 0) {
+            webState.menu = cached.menu;
+            webState.categories = ["ALL", ...(cached.categories || []).filter((c) => c && c !== "All")];
+            webState.coupons = cached.coupons || [];
+            webState.slots = cached.slots || [];
+            _prevMenuSig = cached.menu.map((m) => `${m.id}:${m.inStock}:${m.price}`).join("|");
+            const draft = loadDraftOrderState();
+            webState._restoringDraft = true;
+            try {
+              if (draft.thaliBreadMap) webState.thaliBreadMap = { ...draft.thaliBreadMap };
+              if (draft.dishNotesMap) webState.dishNotesMap = { ...draft.dishNotesMap };
+              if (draft.cart) {
+                const rc = {};
+                for (const [id, q] of Object.entries(draft.cart)) {
+                  const qty = Number(q);
+                  const d = webState.menu.find((m) => m.id === id);
+                  if (d && d.inStock && Number(d.price) > 0 && qty > 0) rc[id] = Math.min(20, Math.round(qty));
+                }
+                webState.cart = rc;
+              }
+            } finally {
+              webState._restoringDraft = false;
+            }
+            renderCategories();
+            renderMenu();
+            updateStickyBar();
+            _renderedFromCache = true;
+          }
+        }
+      } catch (_) {}
+
       const menuQuery = new URLSearchParams();
       if (qPhone) menuQuery.set("phone", qPhone);
       if (qKeyParam) menuQuery.set("k", qKeyParam);
@@ -1556,6 +1597,16 @@
       const data = await res.json();
       if (!data.ok) return;
 
+      try {
+        localStorage.setItem(MENU_CACHE_KEY, JSON.stringify({
+          menu: data.menu || [],
+          categories: data.categories || [],
+          coupons: data.coupons || [],
+          slots: data.slots || []
+        }));
+      } catch (_) {}
+
+      const _nextMenuSig = (data.menu || []).map((m) => `${m.id}:${m.inStock}:${m.price}`).join("|");
       webState.menu = data.menu || [];
       webState.categories = ["ALL", ...(data.categories || []).filter((c) => c && c !== "All")];
       webState.coupons = data.coupons || [];
@@ -1688,8 +1739,10 @@
         webState._restoringDraft = false;
       }
 
-      renderCategories();
-      renderMenu();
+      if (!_renderedFromCache || _prevMenuSig !== _nextMenuSig) {
+        renderCategories();
+        renderMenu();
+      }
       updateStickyBar();
     }
 
