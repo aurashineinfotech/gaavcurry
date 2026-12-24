@@ -236,10 +236,10 @@ function playKitchenOrderBell(urgent = false) {
   // When tab is in background or browser is minimized, HTML5 <audio> plays reliably even if Web Audio is throttled
   if (document.hidden && _bellWavAudio) {
     try {
+      _bellWavAudio.volume = 1.0;
       _bellWavAudio.currentTime = 0;
       const p = _bellWavAudio.play();
       if (p && p.catch) p.catch(() => {});
-      return;
     } catch (_) {}
   }
 
@@ -468,16 +468,27 @@ function evaluateKitchenBellQueue() {
   const hasRinging = ringingOrders.length > 0;
   syncSoundButtonUI(hasRinging);
 
+  if (hasRinging && "Notification" in window && Notification.permission === "default" && navigator.userAgent.includes("Electron")) {
+    Notification.requestPermission().catch(() => {});
+  }
   if (hasRinging && "Notification" in window && Notification.permission === "granted") {
     for (const ro of ringingOrders) {
-      const sigKey = `${ro.orderId}:${ro.status}:${ro.partner?.bookingStatus || ""}`;
+      const sigKey = `${ro.orderId}:${ro.status}:${ro.partner?.bookingStatus || ""}:${ro.payment?.submittedAt || ""}:${ro.pendingAddon?.status || ""}:${ro.pendingAddon?.submittedAt || ""}`;
       if (!_desktopNotifiedOrderIds.has(sigKey)) {
         _desktopNotifiedOrderIds.add(sigKey);
         try {
-          new Notification(`🔔 Gaav Curry Order #${ro.orderId} (₹${ro.total})`, {
-            body: `${ro.customer?.name || "Customer"} • Status: ${ro.status}`,
-            tag: sigKey
+          const isAddonVerify = ro.pendingAddon?.status === "AWAITING_OWNER_VERIFY";
+          const title = isAddonVerify
+            ? `🔔 Verify Add-On +₹${ro.pendingAddon.total} • #${ro.orderId}`
+            : `🔔 Gaav Curry Order #${ro.orderId} (₹${ro.total})`;
+          const n = new Notification(title, {
+            body: `${ro.customer?.name || "Customer"} • Status: ${isAddonVerify ? "Add-On Verification Pending" : ro.status}`,
+            tag: sigKey,
+            requireInteraction: true
           });
+          n.onclick = () => {
+            try { window.focus(); } catch (_) {}
+          };
         } catch (_) {}
       }
     }
