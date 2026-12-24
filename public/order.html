@@ -25,7 +25,8 @@
     * { box-sizing: border-box; margin: 0; padding: 0; scrollbar-width: none; -ms-overflow-style: none; }
     button, a, label, select, input { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     *::-webkit-scrollbar { display: none; width: 0; height: 0; }
-    html, body { scrollbar-width: none; -ms-overflow-style: none; -webkit-text-size-adjust: 100%; overflow-x: clip; max-width: 100%; }
+    html { scrollbar-width: none; -ms-overflow-style: none; -webkit-text-size-adjust: 100%; overscroll-behavior-y: none; }
+    body { scrollbar-width: none; -ms-overflow-style: none; -webkit-text-size-adjust: 100%; overflow-x: hidden; max-width: 100%; overscroll-behavior-y: none; }
     html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; width: 0; height: 0; }
     body {
       font-family: 'Plus Jakarta Sans', -apple-system, sans-serif;
@@ -241,7 +242,11 @@
       position: fixed;
       bottom: calc(10px + env(safe-area-inset-bottom));
       left: 50%;
-      transform: translateX(-50%);
+      transform: translate3d(-50%, 0, 0);
+      -webkit-transform: translate3d(-50%, 0, 0);
+      will-change: transform;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
       width: calc(100% - 24px);
       max-width: 720px;
       background: #064e3b;
@@ -369,8 +374,13 @@
     .floating-menu-btn {
       position: fixed;
       right: 16px;
-      bottom: 20px;
+      bottom: calc(16px + env(safe-area-inset-bottom));
       z-index: 75;
+      transform: translate3d(0, 0, 0);
+      -webkit-transform: translate3d(0, 0, 0);
+      will-change: transform;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
       display: inline-flex;
       align-items: center;
       gap: 7px;
@@ -388,8 +398,8 @@
       cursor: pointer;
       transition: bottom 0.2s ease, transform 0.15s ease;
     }
-    .floating-menu-btn:active { transform: scale(0.96); }
-    .floating-menu-btn.has-cart { bottom: 84px; }
+    .floating-menu-btn:active { transform: translate3d(0, 0, 0) scale(0.96); }
+    .floating-menu-btn.has-cart { bottom: calc(74px + env(safe-area-inset-bottom)); }
     .menu-popover-backdrop {
       position: fixed;
       inset: 0;
