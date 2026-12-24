@@ -107,15 +107,24 @@ const _prevOrderPayClaims = new Map();
 const _acknowledgedOrderIds = new Set();
 
 const RINGTONE_STYLES = [
-  { id: "flute", title: "🎶 Desi Flute / Sitar Melody", desc: "Pleasant Indian classical Sa-Ga-Pa-Sa rising tune" },
-  { id: "marimba", title: "🎵 Singing Marimba Jingle", desc: "Catchy 6-note musical jingle (modern food-app vibe)" },
+  { id: "song_marimba", title: "🎵 Marimba Song Ringtone (Default)", desc: "Crisp melodic marimba song saved in /audio/marimba-ringtone.mp3", audioUrl: "/audio/marimba-ringtone.mp3" },
+  { id: "song_upbeat", title: "🎶 Upbeat Happy Song", desc: "Cheerful melodic track saved in /audio/song-ringtone.mp3", audioUrl: "/audio/song-ringtone.mp3" },
+  { id: "flute", title: "🪈 Desi Flute / Sitar Melody", desc: "Indian classical Raag Bhupali bansuri tune" },
+  { id: "marimba", title: "🎹 Singing Synth Jingle", desc: "8-note musical arpeggio jingle" },
   { id: "temple", title: "🔔 Singing Bowl & Temple Chime", desc: "Warm resonant harmonic bell chord" },
   { id: "classic", title: "📣 Classic Loud Double-Bell", desc: "Crisp high-pitch kitchen bell" },
   { id: "custom", title: "🎧 Custom Uploaded Song / Audio", desc: "Play your own uploaded .mp3 / .wav file" }
 ];
 
 function getSelectedRingtoneStyle() {
-  return localStorage.getItem("gc_ringtone_style") || "marimba";
+  return localStorage.getItem("gc_ringtone_style") || "song_marimba";
+}
+
+function getStyleAudioUrl(styleId) {
+  const found = RINGTONE_STYLES.find((r) => r.id === styleId);
+  if (found && found.audioUrl) return found.audioUrl;
+  if (styleId === "custom") return localStorage.getItem("gc_custom_ringtone_data") || null;
+  return null;
 }
 
 function getRingtoneNotes(style, urgent = false) {
@@ -210,10 +219,8 @@ function getRingtoneNotes(style, urgent = false) {
 function buildOrderBellWavUrl(styleOverride = null) {
   try {
     const style = styleOverride || getSelectedRingtoneStyle();
-    if (style === "custom") {
-      const customData = localStorage.getItem("gc_custom_ringtone_data");
-      if (customData) return customData;
-    }
+    const directUrl = getStyleAudioUrl(style);
+    if (directUrl) return directUrl;
     const prof = getRingtoneNotes(style === "custom" ? "marimba" : style, true);
     const sampleRate = 22050;
     const duration = prof.duration || 1.4;
@@ -373,18 +380,30 @@ function playKitchenOrderBell(urgent = false, styleOverride = null) {
     showAudioUnlockBanner(true);
   }
 
-  // If custom uploaded MP3/WAV is selected (and not previewing another built-in style)
-  if (style === "custom" && localStorage.getItem("gc_custom_ringtone_data")) {
-    if (!_bellWavAudio) reloadBellWavAudio();
-    if (_bellWavAudio) {
-      try {
-        _bellWavAudio.volume = 1.0;
-        _bellWavAudio.currentTime = 0;
-        const p = _bellWavAudio.play();
-        if (p && p.catch) p.catch(() => {});
+  // Play MP3/Audio file styles (saved in /audio/ or custom uploaded) without restarting mid-song
+  const directAudioUrl = getStyleAudioUrl(style);
+  if (directAudioUrl) {
+    try {
+      if (styleOverride) {
+        if (window._previewAudioEl) { window._previewAudioEl.pause(); }
+        window._previewAudioEl = new Audio(directAudioUrl);
+        window._previewAudioEl.volume = 1.0;
+        window._previewAudioEl.play().catch(() => {});
         return;
-      } catch (_) {}
-    }
+      }
+      if (!_bellWavAudio || !String(_bellWavAudio.src || "").includes(directAudioUrl.replace(/^\//, ""))) {
+        reloadBellWavAudio();
+      }
+      if (_bellWavAudio) {
+        _bellWavAudio.volume = 1.0;
+        _bellWavAudio.loop = true;
+        if (_bellWavAudio.paused) {
+          const p = _bellWavAudio.play();
+          if (p && p.catch) p.catch(() => {});
+        }
+        return;
+      }
+    } catch (_) {}
   }
 
   // When tab is in background or browser is minimized, HTML5 <audio> plays reliably even if Web Audio is throttled
@@ -547,6 +566,9 @@ window.openRingtonePickerModal = function () {
 };
 
 window.closeRingtonePickerModal = function () {
+  if (window._previewAudioEl) {
+    try { window._previewAudioEl.pause(); window._previewAudioEl.currentTime = 0; } catch (_) {}
+  }
   const modal = document.getElementById("ringtonePickerModal");
   if (modal) modal.classList.add("hidden");
 };
