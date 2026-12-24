@@ -527,6 +527,7 @@
         <button type="button" class="sort-pill" data-sort="PRICE_ASC" onclick="setSortMode('PRICE_ASC')">₹ Low → High</button>
         <button type="button" class="sort-pill" data-sort="PRICE_DESC" onclick="setSortMode('PRICE_DESC')">₹ High → Low</button>
         <button type="button" class="sort-pill" data-sort="VEG_FIRST" onclick="setSortMode('VEG_FIRST')">🟢 Veg First</button>
+        <button type="button" class="sort-pill" data-sort="NON_VEG_FIRST" onclick="setSortMode('NON_VEG_FIRST')">🔴 Non-Veg First</button>
       </div>
       <span id="menuCountSummary" style="font-size:0.74rem; font-weight:700; color:#64748b;"></span>
     </div>
@@ -1978,6 +1979,8 @@
         copy.sort((a, b) => (Number(b.price) || 0) - (Number(a.price) || 0));
       } else if (webState.sortBy === "VEG_FIRST") {
         copy.sort((a, b) => (b.isVeg ? 1 : 0) - (a.isVeg ? 1 : 0));
+      } else if (webState.sortBy === "NON_VEG_FIRST") {
+        copy.sort((a, b) => (a.isVeg ? 1 : 0) - (b.isVeg ? 1 : 0));
       }
       // Always push Sold Out / Out-of-Stock / Seasonal (APS) items to the very end
       copy.sort((a, b) => (isDishAvailableForOrder(b) ? 1 : 0) - (isDishAvailableForOrder(a) ? 1 : 0));
