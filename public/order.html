@@ -1328,10 +1328,15 @@
       } catch (_) {}
     }
 
+    function isRealDeliveryAddressStr(addr) {
+      const s = String(addr || "").trim();
+      return Boolean(s && !/^(dine-?in|takeaway|counter takeaway|self-?pickup)\b/i.test(s));
+    }
+
     function mergeSavedAddresses(incoming = []) {
-      const merged = [...(webState.savedAddresses || [])];
+      const merged = (webState.savedAddresses || []).filter((x) => x && isRealDeliveryAddressStr(x.address));
       for (const a of incoming) {
-        if (!a || !a.address) continue;
+        if (!a || !isRealDeliveryAddressStr(a.address)) continue;
         const norm = String(a.address).toLowerCase().replace(/\s+/g, " ").trim();
         const idx = merged.findIndex((x) => String(x.address || "").toLowerCase().replace(/\s+/g, " ").trim() === norm);
         if (idx >= 0) {

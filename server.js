@@ -908,13 +908,15 @@ app.get("/api/public/menu", (req, res) => {
     const hasCustomerKey = verifyCustomerAccessKey(cleanPhone, rawCustomerKey, db, saveDb);
     if (hasCustomerKey) {
       const cust = (db.customers || []).find((c) => normalizePhone(c.phone) === cleanPhone);
-      const pastOrd = !cust
-        ? (db.orders || []).find((o) => normalizePhone(o.customer?.phone) === cleanPhone && o.customer?.address)
-        : null;
+      const isRealDeliveryAddr = (a) => Boolean(a && String(a).trim() && !/^(dine-?in|takeaway|counter takeaway|self-?pickup)\b/i.test(String(a).trim()));
+      const pastOrd = (db.orders || []).find((o) => normalizePhone(o.customer?.phone) === cleanPhone && isRealDeliveryAddr(o.customer?.address));
       if (cust || pastOrd) {
-        const fallbackAddr = cust?.address || pastOrd?.customer?.address || "";
-        const list = Array.isArray(cust?.savedAddresses) && cust.savedAddresses.length > 0
-          ? cust.savedAddresses
+        const fallbackAddr = isRealDeliveryAddr(cust?.address) ? cust.address : (pastOrd?.customer?.address || "");
+        const filteredSaved = Array.isArray(cust?.savedAddresses)
+          ? cust.savedAddresses.filter((x) => isRealDeliveryAddr(x?.address))
+          : [];
+        const list = filteredSaved.length > 0
+          ? filteredSaved
           : (fallbackAddr ? [{
               id: "ADDR-DEFAULT",
               label: "Home",
@@ -1053,6 +1055,11 @@ function saveCustomerAddressEntry({ phone, name, label = "Home", address, areaNa
     };
     db.customers.push(cust);
   }
+  if (!cleanAddr || /^(dine-?in|takeaway|counter takeaway|self-?pickup)\b/i.test(cleanAddr)) {
+    return Array.isArray(db.customers?.find((c) => normalizePhone(c.phone) === cleanPhone)?.savedAddresses)
+      ? db.customers.find((c) => normalizePhone(c.phone) === cleanPhone).savedAddresses
+      : [];
+  }
   if (name && String(name).trim() && String(name).trim() !== "WhatsApp Customer") {
     cust.name = String(name).trim();
   }
@@ -1092,12 +1099,14 @@ app.get("/api/public/saved-addresses", (req, res) => {
     return res.json({ ok: true, name: "", savedAddresses: [] });
   }
   const cust = (db.customers || []).find((c) => normalizePhone(c.phone) === cleanPhone);
-  const pastOrd = !cust
-    ? (db.orders || []).find((o) => normalizePhone(o.customer?.phone) === cleanPhone && o.customer?.address)
-    : null;
-  const fallbackAddr = cust?.address || pastOrd?.customer?.address || "";
-  const list = Array.isArray(cust?.savedAddresses) && cust.savedAddresses.length > 0
-    ? cust.savedAddresses
+  const isRealDeliveryAddr = (a) => Boolean(a && String(a).trim() && !/^(dine-?in|takeaway|counter takeaway|self-?pickup)\b/i.test(String(a).trim()));
+  const pastOrd = (db.orders || []).find((o) => normalizePhone(o.customer?.phone) === cleanPhone && isRealDeliveryAddr(o.customer?.address));
+  const fallbackAddr = isRealDeliveryAddr(cust?.address) ? cust.address : (pastOrd?.customer?.address || "");
+  const filteredSaved = Array.isArray(cust?.savedAddresses)
+    ? cust.savedAddresses.filter((x) => isRealDeliveryAddr(x?.address))
+    : [];
+  const list = filteredSaved.length > 0
+    ? filteredSaved
     : (fallbackAddr ? [{
         id: "ADDR-DEFAULT",
         label: "Home",
