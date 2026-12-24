@@ -922,19 +922,19 @@
             <button class="filter-pill" data-cuisine="Chinese" onclick="setMenuCuisineFilter('Chinese')">🥡 Chinese (<span id="cuisineCountCh">48</span>)</button>
             <button class="filter-pill" data-cuisine="Seasonal" onclick="setMenuCuisineFilter('Seasonal')">🌸 Seasonal (<span id="cuisineCountSeasonal">3</span>)</button>
           </div>
-          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-            <div class="segment-filter-pills" id="menuStockPills">
-              <button class="filter-pill active" data-stock="ALL" onclick="setMenuStockFilter('ALL')">📦 All (<span id="stockCountAll">264</span>)</button>
-              <button class="filter-pill" data-stock="IN" onclick="setMenuStockFilter('IN')">✅ In Stock (<span id="stockCountIn">0</span>)</button>
-              <button class="filter-pill" data-stock="OUT" onclick="setMenuStockFilter('OUT')">❌ Out of Stock (<span id="stockCountOut">0</span>)</button>
-            </div>
-            <div class="table-search-inline">
-              <input type="text" id="dishSearchInput" placeholder="🔍 Search dish name, ID, or description..." oninput="filterDishesTable(this.value)" />
-            </div>
+          <div class="segment-filter-pills" id="menuStockPills">
+            <button class="filter-pill active" data-stock="ALL" onclick="setMenuStockFilter('ALL')">📦 All (<span id="stockCountAll">264</span>)</button>
+            <button class="filter-pill" data-stock="IN" onclick="setMenuStockFilter('IN')">✅ In Stock (<span id="stockCountIn">0</span>)</button>
+            <button class="filter-pill" data-stock="OUT" onclick="setMenuStockFilter('OUT')">❌ Out of Stock (<span id="stockCountOut">0</span>)</button>
           </div>
         </div>
-        <div class="segment-filter-pills" id="menuCategoryPills">
-          <button class="filter-pill active" data-cat="ALL" onclick="setMenuCategoryFilter('ALL')">All Dishes (<span id="catCountAll">264</span>)</button>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div class="segment-filter-pills" id="menuCategoryPills" style="flex:1;">
+            <button class="filter-pill active" data-cat="ALL" onclick="setMenuCategoryFilter('ALL')">All Dishes (<span id="catCountAll">264</span>)</button>
+          </div>
+          <div class="table-search-inline" style="min-width:260px; flex:0 1 320px;">
+            <input type="text" id="dishSearchInput" placeholder="🔍 Search dish name, ID, or description..." oninput="filterDishesTable(this.value)" style="width:100%;" />
+          </div>
         </div>
       </div>
 
