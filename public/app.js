@@ -2397,6 +2397,14 @@ async function loadChatThreads(silent = false) {
     const data = await res.json();
     if (res.ok && data.ok) {
       const threads = data.threads || [];
+      if (data.waStats) {
+        const elSent = document.getElementById("waCrmTotalSent");
+        const elToday = document.getElementById("waCrmTodaySent");
+        const elChats = document.getElementById("waCrmTotalChats");
+        if (elSent) elSent.textContent = Number(data.waStats.totalSent || 0).toLocaleString("en-IN");
+        if (elToday) elToday.textContent = Number(data.waStats.todaySent || 0).toLocaleString("en-IN");
+        if (elChats) elChats.textContent = Number(data.waStats.totalThreads || threads.length).toLocaleString("en-IN");
+      }
       const nextFp = threads
         .map((t) => `${t.phone}:${t.lastMessageTime}:${t.unread}:${t.lastMessage}`)
         .join("|");

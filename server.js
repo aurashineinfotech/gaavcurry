@@ -4131,7 +4131,25 @@ function getChatReplyWindowStatus(thread, nowMs = Date.now()) {
 
 app.get("/api/chats", (req, res) => {
   const nowMs = Date.now();
-  const threads = Object.values(db.chatThreads || {})
+  const todayIst = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  let totalSent = 0;
+  let todaySent = 0;
+  let totalReceived = 0;
+  const rawThreads = Object.values(db.chatThreads || {});
+  for (const t of rawThreads) {
+    for (const m of (t.messages || [])) {
+      if (m.direction === "outgoing") {
+        totalSent++;
+        if (m.timestamp) {
+          const dIst = new Date(m.timestamp).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+          if (dIst === todayIst) todaySent++;
+        }
+      } else if (m.direction === "incoming") {
+        totalReceived++;
+      }
+    }
+  }
+  const threads = rawThreads
     .map((t) => ({
       ...t,
       replyWindow: getChatReplyWindowStatus(t, nowMs)
@@ -4139,7 +4157,11 @@ app.get("/api/chats", (req, res) => {
     .sort((a, b) => {
       return new Date(b.lastMessageTime).getTime() - new Date(a.lastMessageTime).getTime();
     });
-  res.json({ ok: true, threads });
+  res.json({
+    ok: true,
+    threads,
+    waStats: { totalSent, todaySent, totalReceived, totalThreads: threads.length }
+  });
 });
 
 app.get("/api/chats/:phone", (req, res) => {

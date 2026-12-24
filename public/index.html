@@ -804,6 +804,11 @@
             <h3>💬 WhatsApp Chats</h3>
             <button class="btn-new-chat" onclick="openNewChatModal()">+ New Chat</button>
           </div>
+          <div id="waCrmStatsBox" style="display:flex; justify-content:space-between; align-items:center; gap:6px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:6px 10px; margin-bottom:8px; font-size:0.74rem; color:#166534; font-weight:700;">
+            <span>📤 Sent: <strong id="waCrmTotalSent">0</strong></span>
+            <span>📅 Today: <strong id="waCrmTodaySent">0</strong></span>
+            <span>👥 Chats: <strong id="waCrmTotalChats">0</strong></span>
+          </div>
           <div class="chat-search-box">
             <input type="text" id="chatSearchInput" placeholder="🔍 Search customer or phone..." oninput="filterChatThreads(this.value)" />
           </div>
