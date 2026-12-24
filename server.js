@@ -2210,36 +2210,64 @@ app.post("/api/track/:orderId/feedback", (req, res) => {
   res.json({ ok: true, feedback: order.feedback });
 });
 
-function computeKpis() {
-  const validOrders = db.orders.filter(
-    (o) =>
-      o.status !== "Rejected" &&
-      o.status !== "Cancelled" &&
-      o.status !== "Payment Pending" &&
-      o.status !== "Payment Verification Pending"
-  );
-  const cancelledOrders = db.orders.filter((o) => o.status === "Rejected" || o.status === "Cancelled");
-  const totalSales = validOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
-  const preOrdersCount = validOrders.filter((o) => o.orderType === "PRE_ORDER").length;
-  const ratedOrders = db.orders.filter((o) => o.feedback && o.feedback.rating);
-  const avgRating =
-    ratedOrders.length > 0
-      ? (ratedOrders.reduce((s, o) => s + Number(o.feedback.rating), 0) / ratedOrders.length).toFixed(1)
-      : "4.8";
+let _kpiCacheData = null;
+let _kpiCacheTs = 0;
 
-  return {
-    totalOrders: validOrders.length,
-    activeValidOrders: validOrders.length,
-    cancelledOrdersCount: cancelledOrders.length,
+function computeKpis() {
+  const now = Date.now();
+  if (_kpiCacheData && now - _kpiCacheTs < 2000) {
+    return _kpiCacheData;
+  }
+
+  let validCount = 0;
+  let cancelledCount = 0;
+  let totalSales = 0;
+  let preOrdersCount = 0;
+  let ratingSum = 0;
+  let ratingCount = 0;
+
+  const orders = db.orders || [];
+  for (let i = 0; i < orders.length; i++) {
+    const o = orders[i];
+    if (!o) continue;
+    const st = o.status;
+    if (st === "Rejected" || st === "Cancelled") {
+      cancelledCount++;
+    } else if (st !== "Payment Pending" && st !== "Payment Verification Pending") {
+      validCount++;
+      totalSales += Number(o.total) || 0;
+      if (o.orderType === "PRE_ORDER") preOrdersCount++;
+    }
+    if (o.feedback && o.feedback.rating) {
+      ratingSum += Number(o.feedback.rating) || 0;
+      ratingCount++;
+    }
+  }
+
+  let outOfStockCount = 0;
+  let apsItemsCount = 0;
+  const menuList = db.menu || [];
+  for (let i = 0; i < menuList.length; i++) {
+    const m = menuList[i];
+    if (!m.inStock) outOfStockCount++;
+    if (m.isAPS) apsItemsCount++;
+  }
+
+  _kpiCacheData = {
+    totalOrders: validCount,
+    activeValidOrders: validCount,
+    cancelledOrdersCount: cancelledCount,
     totalSales,
-    avgOrderValue: validOrders.length > 0 ? Math.round(totalSales / validOrders.length) : 0,
+    avgOrderValue: validCount > 0 ? Math.round(totalSales / validCount) : 0,
     preOrdersCount,
     avgPrepTimeMins: 18,
-    avgRating,
-    totalMenuItems: db.menu.length,
-    outOfStockCount: db.menu.filter((m) => !m.inStock).length,
-    apsItemsCount: db.menu.filter((m) => m.isAPS).length
+    avgRating: ratingCount > 0 ? (ratingSum / ratingCount).toFixed(1) : "4.8",
+    totalMenuItems: menuList.length,
+    outOfStockCount,
+    apsItemsCount
   };
+  _kpiCacheTs = now;
+  return _kpiCacheData;
 }
 
 // ================= 1. BOOTSTRAP, HEALTH & CONFIG ENDPOINTS =================
