@@ -102,6 +102,7 @@ const _initialLoadedOrderIds = new Set();
 const _newArrivalRingOrderIds = new Set();
 const _wakeupRingOrderIds = new Set();
 const _prevOrderStatuses = new Map();
+const _prevOrderPayClaims = new Map();
 const _acknowledgedOrderIds = new Set();
 
 function buildOrderBellWavUrl() {
@@ -146,7 +147,7 @@ function buildOrderBellWavUrl() {
           );
         }
       }
-      const clamped = Math.max(-1, Math.min(1, sample * 0.9));
+      const clamped = Math.max(-1, Math.min(1, sample * 1.35));
       view.setInt16(44 + i * 2, clamped * 32767, true);
     }
     return URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
@@ -248,9 +249,15 @@ function playKitchenOrderBell(urgent = false) {
     try {
       const now = ctx.currentTime;
       const comp = ctx.createDynamicsCompressor();
-      comp.threshold.setValueAtTime(-10, now);
-      comp.ratio.setValueAtTime(10, now);
-      comp.connect(ctx.destination);
+      comp.threshold.setValueAtTime(-18, now);
+      comp.knee.setValueAtTime(0, now);
+      comp.ratio.setValueAtTime(12, now);
+      comp.attack.setValueAtTime(0.002, now);
+      comp.release.setValueAtTime(0.15, now);
+      const masterGain = ctx.createGain();
+      masterGain.gain.setValueAtTime(urgent ? 1.35 : 1.0, now);
+      comp.connect(masterGain);
+      masterGain.connect(ctx.destination);
 
       const hits = urgent
         ? [
@@ -380,6 +387,10 @@ function getUnacknowledgedRingingOrders() {
       if (o?.orderId) {
         _initialLoadedOrderIds.add(o.orderId);
         _prevOrderStatuses.set(o.orderId, o.status);
+        _prevOrderPayClaims.set(
+          o.orderId,
+          `${o.payment?.status || ""}|${o.payment?.submittedAt || ""}|${o.pendingAddon?.status || ""}|${o.pendingAddon?.submittedAt || ""}`
+        );
       }
     });
     _initialOrdersSeeded = true;
@@ -392,6 +403,18 @@ function getUnacknowledgedRingingOrders() {
         _wakeupRingOrderIds.add(o.orderId);
       }
       _prevOrderStatuses.set(o.orderId, o.status);
+
+      const curClaim = `${o.payment?.status || ""}|${o.payment?.submittedAt || ""}|${o.pendingAddon?.status || ""}|${o.pendingAddon?.submittedAt || ""}`;
+      const prevClaim = _prevOrderPayClaims.get(o.orderId);
+      const isAwaitingVerify =
+        o.status === "Payment Verification Pending" ||
+        o.payment?.status === "AWAITING_OWNER_VERIFY" ||
+        o.pendingAddon?.status === "AWAITING_OWNER_VERIFY";
+      if (isAwaitingVerify && prevClaim !== curClaim) {
+        _acknowledgedOrderIds.delete(o.orderId);
+      }
+      _prevOrderPayClaims.set(o.orderId, curClaim);
+
       if (!_initialLoadedOrderIds.has(o.orderId) && !["Cancelled", "Rejected", "Delivered"].includes(o.status)) {
         _newArrivalRingOrderIds.add(o.orderId);
       }
@@ -403,8 +426,12 @@ function getUnacknowledgedRingingOrders() {
     if (_wakeupRingOrderIds.has(o.orderId) && o.status === "Preparing") {
       return true;
     }
-    // Always ring loudly when customer clicked "I Have Paid" and Owner/Staff needs to verify!
-    if (o.status === "Payment Verification Pending" || o.payment?.status === "AWAITING_OWNER_VERIFY") {
+    // Always ring loudly when customer clicked "I Have Paid" (main order OR add-on) and Owner/Staff needs to verify!
+    if (
+      o.status === "Payment Verification Pending" ||
+      o.payment?.status === "AWAITING_OWNER_VERIFY" ||
+      o.pendingAddon?.status === "AWAITING_OWNER_VERIFY"
+    ) {
       return true;
     }
     const createdMs = new Date(o.createdAt || 0).getTime();
@@ -973,6 +1000,12 @@ async function fetchBootstrap(silent = false) {
       wakeupNotifs.forEach((n) => {
         _acknowledgedOrderIds.delete(n.orderId);
         _wakeupRingOrderIds.add(n.orderId);
+      });
+      const urgentReRingNotifs = state.ownerNotifications.filter(
+        (n) => n.id && !_seenNotifIds.has(n.id) && ["PAYMENT_VERIFY_REQUEST", "NEW_ORDER"].includes(n.type) && n.orderId
+      );
+      urgentReRingNotifs.forEach((n) => {
+        _acknowledgedOrderIds.delete(n.orderId);
       });
       const newGeneralNotifs = state.ownerNotifications.filter(
         (n) => n.id && !_seenNotifIds.has(n.id) && !["NEW_ORDER", "PAYMENT_CONFIRMED", "PAYMENT_VERIFY_REQUEST", "PREORDER_WAKEUP"].includes(n.type)

@@ -1978,16 +1978,6 @@ app.post("/api/public/order/:orderId/claim-paid", async (req, res) => {
       error: "Counter pay orders are verified directly at the counter."
     });
   }
-  if (order.payment?.status === "PAID") {
-    return res.json({
-      ok: true,
-      alreadyPaid: true,
-      status: order.status,
-      paymentStatus: "PAID",
-      trackUrl: getOrderTrackUrl(order.orderId)
-    });
-  }
-
   const isAddonClaim = req.query.addon === "1" || req.body?.addon === true;
   if (isAddonClaim && order.pendingAddon) {
     order.pendingAddon.status = "AWAITING_OWNER_VERIFY";
@@ -2025,6 +2015,16 @@ app.post("/api/public/order/:orderId/claim-paid", async (req, res) => {
       ok: true,
       status: order.status,
       paymentStatus: "AWAITING_OWNER_VERIFY",
+      trackUrl: getOrderTrackUrl(order.orderId)
+    });
+  }
+
+  if (order.payment?.status === "PAID") {
+    return res.json({
+      ok: true,
+      alreadyPaid: true,
+      status: order.status,
+      paymentStatus: "PAID",
       trackUrl: getOrderTrackUrl(order.orderId)
     });
   }
