@@ -566,8 +566,13 @@
       <strong id="stickyCountText" style="font-size:0.86rem; display:block; line-height:1.2;">0 Items</strong>
       <span id="stickySubtotalText" style="font-size:0.7rem; color:#a7f3d0; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.25;">Tap to confirm address &amp; pay</span>
     </div>
-    <div style="font-weight:800; font-size:0.84rem; background:#10b981; padding:6px 12px; border-radius:8px; white-space:nowrap; flex-shrink:0;">
-      Checkout →
+    <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+      <div style="font-weight:800; font-size:0.84rem; background:#10b981; padding:6px 12px; border-radius:8px; white-space:nowrap;">
+        Checkout →
+      </div>
+      <button type="button" onclick="event.stopPropagation(); openClearCartConfirm()" title="Remove all items" aria-label="Remove all items" style="width:28px; height:28px; border-radius:8px; background:rgba(255,255,255,0.14); border:1px solid rgba(255,255,255,0.24); color:#fecaca; font-size:0.8rem; display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0;">
+        🗑️
+      </button>
     </div>
   </div>
 
@@ -864,7 +869,43 @@
     </div>
   </div>
 
+  <!-- Clear Cart Confirmation Modal -->
+  <div id="clearCartConfirmModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.65); z-index:999; align-items:center; justify-content:center; padding:16px;" onclick="if(event.target===this)closeClearCartConfirm()">
+    <div style="width:100%; max-width:340px; background:#fff; border-radius:18px; padding:20px 18px; text-align:center; box-shadow:0 20px 40px rgba(0,0,0,0.32); border:1.5px solid #e2e8f0;">
+      <div style="font-size:2rem; line-height:1; margin-bottom:8px;">🗑️</div>
+      <div style="font-size:1.02rem; font-weight:800; color:#0f172a; margin-bottom:6px;">Remove All Items?</div>
+      <div style="font-size:0.84rem; color:#475569; font-weight:600; line-height:1.45; margin-bottom:16px;">
+        Do you want to remove all items from your cart?
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <button type="button" onclick="closeClearCartConfirm()" style="background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; border-radius:10px; padding:10px; font-size:0.86rem; font-weight:800; cursor:pointer;">
+          No
+        </button>
+        <button type="button" onclick="confirmClearCart()" style="background:#dc2626; color:#fff; border:none; border-radius:10px; padding:10px; font-size:0.86rem; font-weight:800; cursor:pointer;">
+          Yes, Remove
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script>
+    window.openClearCartConfirm = function () {
+      const m = document.getElementById("clearCartConfirmModal");
+      if (m) m.style.display = "flex";
+    };
+    window.closeClearCartConfirm = function () {
+      const m = document.getElementById("clearCartConfirmModal");
+      if (m) m.style.display = "none";
+    };
+    window.confirmClearCart = function () {
+      clearDraftOrderState();
+      webState.thaliBreadMap = {};
+      closeClearCartConfirm();
+      closeCheckoutSheet();
+      renderMenu();
+      updateStickyBar();
+      syncCartToBackend();
+    };
     const webState = {
       menu: [],
       categories: [],
