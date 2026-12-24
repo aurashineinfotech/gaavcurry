@@ -1886,6 +1886,10 @@
       renderMenu();
     };
 
+    function isDishAvailableForOrder(d) {
+      return Boolean(d && d.inStock && Number(d.price) > 0);
+    }
+
     function sortDishes(arr) {
       const copy = [...arr];
       if (webState.sortBy === "PRICE_ASC") {
@@ -1895,6 +1899,8 @@
       } else if (webState.sortBy === "VEG_FIRST") {
         copy.sort((a, b) => (b.isVeg ? 1 : 0) - (a.isVeg ? 1 : 0));
       }
+      // Always push Sold Out / Out-of-Stock / Seasonal (APS) items to the very end
+      copy.sort((a, b) => (isDishAvailableForOrder(b) ? 1 : 0) - (isDishAvailableForOrder(a) ? 1 : 0));
       return copy;
     }
 
@@ -2320,9 +2326,11 @@
       }
 
       if (webState.activeCategory === "ALL") {
+        const availableList = list.filter((d) => isDishAvailableForOrder(d));
+        const unavailableList = sortDishes(list.filter((d) => !isDishAvailableForOrder(d)));
         const orderedCats = getActiveCategoryList().filter((c) => c !== "ALL");
         const sections = orderedCats.map((cat) => {
-          const catItems = sortDishes(list.filter((d) => (d[catField] || d.category) === cat));
+          const catItems = sortDishes(availableList.filter((d) => (d[catField] || d.category) === cat));
           if (catItems.length === 0) return "";
           return `
             <div id="${catSlug(cat)}" class="cat-section-header">
@@ -2332,7 +2340,14 @@
             ${catItems.map((d) => renderDishCardHtml(d)).join("")}
           `;
         }).join("");
-        box.innerHTML = sections;
+        const unavailableSection = unavailableList.length > 0 ? `
+          <div id="cat-sec-unavailable" class="cat-section-header" style="margin-top:18px; border-top:1px dashed #cbd5e1; padding-top:12px;">
+            <span class="cat-section-title" style="color:#64748b;">⏳ Sold Out &amp; Seasonal</span>
+            <span class="cat-section-count">${unavailableList.length}</span>
+          </div>
+          ${unavailableList.map((d) => renderDishCardHtml(d)).join("")}
+        ` : "";
+        box.innerHTML = sections + unavailableSection;
         return;
       }
 
