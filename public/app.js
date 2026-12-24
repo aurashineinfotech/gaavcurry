@@ -202,6 +202,27 @@ function ensureAudioContext() {
   document.addEventListener(evt, () => ensureAudioContext(), { passive: true });
 });
 
+(function setupKeyboardAutoDismiss() {
+  const isEditable = (el) => Boolean(el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable));
+  let touchStartY = 0;
+  document.addEventListener("touchstart", (e) => {
+    touchStartY = e.touches?.[0]?.clientY || 0;
+    const active = document.activeElement;
+    if (!isEditable(active)) return;
+    if (e.target && !e.target.closest("input, textarea, select, option, label, [contenteditable='true']")) {
+      active.blur();
+    }
+  }, { passive: true, capture: true });
+  document.addEventListener("touchmove", (e) => {
+    const active = document.activeElement;
+    if (!isEditable(active)) return;
+    const dy = Math.abs((e.touches?.[0]?.clientY || 0) - touchStartY);
+    if (dy > 14 && !e.target?.closest("textarea, select")) {
+      active.blur();
+    }
+  }, { passive: true, capture: true });
+})();
+
 function playKitchenOrderBell(urgent = false) {
   if (!state.soundEnabled) return;
   const ctx = ensureAudioContext();
