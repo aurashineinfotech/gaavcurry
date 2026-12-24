@@ -642,6 +642,7 @@
           <div id="savedAddrOutOfRangeBanner" style="display:none; margin-top:8px; padding:7px 10px; border-radius:8px; background:#fee2e2; border:1px solid #fca5a5; color:#b91c1c; font-size:0.74rem; font-weight:800; line-height:1.35;"></div>
         </div>
 
+        <div id="checkoutAddressAnchor">
         <div id="savedAddressPickerBox" style="display:none; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:10px 12px; margin-bottom:10px;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
             <strong style="font-size:0.8rem; color:#0f172a;">📍 Choose a Saved Address</strong>
@@ -692,6 +693,7 @@
           <div id="addrVerdict" style="margin-top:6px; font-size:0.75rem; font-weight:700; color:#475569;">
             🚚 Eligible within 10 km of Chandivali, Powai.
           </div>
+        </div>
         </div>
 
         <!-- Dine-In / Takeaway Banner -->
@@ -878,6 +880,20 @@
           Add Item to Cart — ₹175
         </button>
       </div>
+    </div>
+  </div>
+
+  <!-- Dedicated Quick Address Modal (from header Address button) -->
+  <div id="addressQuickModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.62); z-index:95; align-items:flex-end; justify-content:center;" onclick="if(event.target===this)closeAddressQuickModal()">
+    <div style="background:#fff; width:100%; max-width:540px; max-height:86dvh; overflow-y:auto; border-radius:20px 20px 0 0; padding:16px 16px calc(22px + env(safe-area-inset-bottom)); box-shadow:0 -12px 35px rgba(0,0,0,0.22);">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <div>
+          <h3 style="margin:0; font-size:1rem; font-weight:800; color:#0f172a;">📍 Delivery Address</h3>
+          <div style="font-size:0.73rem; color:#64748b; font-weight:600;">Select saved address or add new within 10 km</div>
+        </div>
+        <button type="button" onclick="closeAddressQuickModal()" style="background:#f1f5f9; border:none; border-radius:999px; width:30px; height:30px; font-weight:800; cursor:pointer;">✕</button>
+      </div>
+      <div id="quickAddressBody"></div>
     </div>
   </div>
 
@@ -1387,18 +1403,37 @@
       debouncedCheckAddress(preserveGps);
     };
 
+    function restoreAddressBoxesToCheckout() {
+      const anchor = document.getElementById("checkoutAddressAnchor");
+      const picker = document.getElementById("savedAddressPickerBox");
+      const editor = document.getElementById("addressEditorBox");
+      if (anchor && picker && picker.parentElement !== anchor) anchor.appendChild(picker);
+      if (anchor && editor && editor.parentElement !== anchor) anchor.appendChild(editor);
+    }
+
+    window.closeAddressQuickModal = function () {
+      const m = document.getElementById("addressQuickModal");
+      if (m) m.style.display = "none";
+      restoreAddressBoxesToCheckout();
+    };
+
     window.openCartAndChangeAddress = function () {
-      if (typeof openCheckoutSheet === "function") openCheckoutSheet();
-      setTimeout(() => {
-        if ((webState.savedAddresses || []).length > 0) {
-          document.getElementById("savedAddressPickerBox").style.display = "block";
-          document.getElementById("savedAddressPickerBox")?.scrollIntoView({ behavior: "smooth", block: "center" });
-        } else {
-          document.getElementById("addressEditorBox").style.display = "block";
-          document.getElementById("addressEditorBox")?.scrollIntoView({ behavior: "smooth", block: "center" });
-          document.getElementById("addrFlat")?.focus();
-        }
-      }, 150);
+      const m = document.getElementById("addressQuickModal");
+      const body = document.getElementById("quickAddressBody");
+      const picker = document.getElementById("savedAddressPickerBox");
+      const editor = document.getElementById("addressEditorBox");
+      if (!m || !body || !picker || !editor) return;
+      body.appendChild(picker);
+      body.appendChild(editor);
+      renderSavedAddressesUI();
+      if ((webState.savedAddresses || []).length > 0) {
+        picker.style.display = "block";
+        editor.style.display = "none";
+      } else {
+        picker.style.display = "none";
+        editor.style.display = "block";
+      }
+      m.style.display = "flex";
     };
 
     window.editSavedAddress = function (addrId) {
@@ -1429,6 +1464,7 @@
       renderSavedAddressesUI();
       persistLocalProfile();
       checkAddressEligibility();
+      closeAddressQuickModal();
     };
 
     window.toggleChangeAddressPanel = function () {
@@ -1492,6 +1528,7 @@
       document.getElementById("addressEditorBox").style.display = "none";
       renderSavedAddressesUI();
       persistLocalProfile();
+      closeAddressQuickModal();
     };
 
     window.deleteSavedAddress = async function (addrId) {
@@ -2601,6 +2638,7 @@
     }
 
     window.openCheckoutSheet = function () {
+      closeAddressQuickModal();
       renderSheetItems();
       document.getElementById("checkoutModal").classList.add("open");
       recalculateBill();
