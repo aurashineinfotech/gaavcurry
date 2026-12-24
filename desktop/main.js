@@ -1,22 +1,65 @@
-const { app, BrowserWindow, shell, Menu, session } = require("electron");
+const { app, BrowserWindow, shell, Menu, session, Tray, nativeImage } = require("electron");
 const path = require("path");
+const fs = require("fs");
 
 const LIVE_APP_URL = process.env.GAAVCURRY_APP_URL || "https://gaavcurry.aurafam.in/";
+const APP_ID = "in.aurafam.gaavcurry.admin";
 let mainWindow = null;
+let tray = null;
+let isQuitting = false;
+
+// Required on Windows 10/11 for Toast Notifications to appear in Action Center
+app.setAppUserModelId(APP_ID);
+
+// Allow instant loud order bell ringing without waiting for a click, and never throttle background audio/timers
+app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
+app.commandLine.appendSwitch("disable-renderer-backgrounding");
+app.commandLine.appendSwitch("disable-background-timer-throttling");
+
+function getIconPath() {
+  const packagedPath = path.join(process.resourcesPath || "", "gaavcurry-logo.png");
+  if (fs.existsSync(packagedPath)) return packagedPath;
+  return path.join(__dirname, "..", "public", "gaavcurry-logo.png");
+}
 
 function createWindow() {
+  const iconPath = getIconPath();
+
+  // Grant desktop notifications & audio permissions automatically inside the Windows app
+  session.defaultSession.setPermissionCheckHandler((_webContents, permission) => {
+    return permission === "notifications" || permission === "media";
+  });
+  session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
+    callback(permission === "notifications" || permission === "media");
+  });
+
   mainWindow = new BrowserWindow({
     width: 1366,
     height: 860,
     minWidth: 1024,
     minHeight: 680,
     title: "Gaav Curry • Admin & Kitchen Console",
-    icon: path.join(__dirname, "..", "public", "gaavcurry-logo.png"),
+    icon: iconPath,
     autoHideMenuBar: true,
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true
+      sandbox: true,
+      backgroundThrottling: false
+    }
+  });
+
+  // Flash Windows taskbar icon whenever an order bell is ringing
+  mainWindow.on("page-title-updated", (_ev, title) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    mainWindow.flashFrame(String(title || "").startsWith("🔔"));
+  });
+
+  // Keep running in System Tray when minimized/closed? Restore cleanly from tray or taskbar
+  mainWindow.on("close", (ev) => {
+    if (!isQuitting && tray) {
+      ev.preventDefault();
+      mainWindow.hide();
     }
   });
 
@@ -39,7 +82,13 @@ function createWindow() {
           }
         },
         { type: "separator" },
-        { role: "quit", label: "Exit" }
+        {
+          label: "Exit",
+          click: () => {
+            isQuitting = true;
+            app.quit();
+          }
+        }
       ]
     }
   ];
@@ -75,10 +124,71 @@ function createWindow() {
   });
 }
 
-app.whenReady().then(createWindow);
+function createTray() {
+  try {
+    const icon = nativeImage.createFromPath(getIconPath());
+    tray = new Tray(icon.isEmpty() ? getIconPath() : icon.resize({ width: 16, height: 16 }));
+    tray.setToolTip("Gaav Curry • Admin & Kitchen Console");
+    tray.setContextMenu(Menu.buildFromTemplate([
+      {
+        label: "Open Dashboard",
+        click: () => {
+          if (mainWindow) {
+            if (mainWindow.isMinimized()) mainWindow.restore();
+            mainWindow.show();
+            mainWindow.focus();
+          } else {
+            createWindow();
+          }
+        }
+      },
+      {
+        label: "Reload (F5)",
+        click: () => mainWindow?.reload()
+      },
+      { type: "separator" },
+      {
+        label: "Quit Completely",
+        click: () => {
+          isQuitting = true;
+          app.quit();
+        }
+      }
+    ]));
+    tray.on("click", () => {
+      if (mainWindow) {
+        if (mainWindow.isMinimized()) mainWindow.restore();
+        mainWindow.show();
+        mainWindow.focus();
+      }
+    });
+  } catch (_) {}
+}
+
+const gotSingleLock = app.requestSingleInstanceLock();
+if (!gotSingleLock) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      mainWindow.focus();
+    }
+  });
+
+  app.whenReady().then(() => {
+    createWindow();
+    createTray();
+  });
+}
+
+app.on("before-quit", () => {
+  isQuitting = true;
+});
 
 app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") app.quit();
+  if (process.platform !== "darwin" && isQuitting) app.quit();
 });
 
 app.on("activate", () => {
