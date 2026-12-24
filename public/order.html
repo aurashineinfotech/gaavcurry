@@ -562,17 +562,15 @@
   </button>
 
   <div id="stickyCartBar" class="sticky-cart-bar" onclick="openCheckoutSheet()">
+    <button type="button" onclick="event.stopPropagation(); openClearCartConfirm()" title="Remove all items" aria-label="Remove all items" style="position:absolute; top:-8px; right:-6px; width:22px; height:22px; border-radius:999px; background:#1e293b; border:2px solid #ffffff; color:#ffffff; font-size:0.68rem; font-weight:900; display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0; box-shadow:0 2px 6px rgba(0,0,0,0.3);">
+      ✕
+    </button>
     <div style="min-width:0; flex:1;">
       <strong id="stickyCountText" style="font-size:0.86rem; display:block; line-height:1.2;">0 Items</strong>
       <span id="stickySubtotalText" style="font-size:0.7rem; color:#a7f3d0; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.25;">Tap to confirm address &amp; pay</span>
     </div>
-    <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
-      <div style="font-weight:800; font-size:0.84rem; background:#10b981; padding:6px 12px; border-radius:8px; white-space:nowrap;">
-        Checkout →
-      </div>
-      <button type="button" onclick="event.stopPropagation(); openClearCartConfirm()" title="Remove all items" aria-label="Remove all items" style="width:28px; height:28px; border-radius:8px; background:rgba(255,255,255,0.14); border:1px solid rgba(255,255,255,0.24); color:#fecaca; font-size:0.8rem; display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0;">
-        🗑️
-      </button>
+    <div style="font-weight:800; font-size:0.84rem; background:#10b981; padding:6px 12px; border-radius:8px; white-space:nowrap; flex-shrink:0;">
+      Checkout →
     </div>
   </div>
 
