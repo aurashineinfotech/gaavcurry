@@ -474,7 +474,10 @@
       </div>
     </div>
     <div class="search-row">
-      <input type="text" id="searchDish" class="search-input" placeholder="🔍 Search Chicken Thali, Surmai, Bhakri..." oninput="renderMenu()" />
+      <div style="position:relative; flex:1; min-width:0;">
+        <input type="text" id="searchDish" class="search-input" style="width:100%; padding-right:32px;" placeholder="🔍 Search Chicken Thali, Surmai, Bhakri..." onfocus="onSearchFocus()" onblur="onSearchBlur()" oninput="renderMenu()" />
+        <button type="button" id="btnClearSearch" onclick="clearDishSearch()" style="display:none; position:absolute; right:8px; top:50%; transform:translateY(-50%); background:#e2e8f0; color:#334155; border:none; border-radius:999px; width:20px; height:20px; font-size:0.72rem; font-weight:800; cursor:pointer; align-items:center; justify-content:center;">✕</button>
+      </div>
       <button type="button" id="btnPureVeg" class="veg-btn" onclick="toggleVegOnly()">🟢 Veg Only</button>
     </div>
   </header>
@@ -2284,9 +2287,66 @@
       }, 1200);
     }
 
+    window.onSearchFocus = function () {
+      webState.isSearching = true;
+      renderMenu();
+    };
+
+    window.onSearchBlur = function () {
+      setTimeout(() => {
+        const q = (document.getElementById("searchDish")?.value || "").trim();
+        if (!q && document.activeElement !== document.getElementById("searchDish")) {
+          webState.isSearching = false;
+          renderMenu();
+        }
+      }, 120);
+    };
+
+    window.clearDishSearch = function () {
+      const inp = document.getElementById("searchDish");
+      if (inp) {
+        inp.value = "";
+        inp.blur();
+      }
+      webState.isSearching = false;
+      renderMenu();
+    };
+
+    function syncSearchModeUI(isSearchActive) {
+      const hideIds = ["cuisineBar", "categoryStrip", "orderModeBarWrap", "topDeliverToBar", "promoBanner"];
+      hideIds.forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (isSearchActive) {
+          if (!("prevDisplay" in el.dataset)) el.dataset.prevDisplay = el.style.display || "";
+          el.style.display = "none";
+        } else if ("prevDisplay" in el.dataset) {
+          el.style.display = el.dataset.prevDisplay;
+          delete el.dataset.prevDisplay;
+        }
+      });
+      const sortBar = document.querySelector(".sort-bar");
+      if (sortBar) sortBar.style.display = isSearchActive ? "none" : "flex";
+      const clrBtn = document.getElementById("btnClearSearch");
+      if (clrBtn) clrBtn.style.display = isSearchActive ? "flex" : "none";
+    }
+
     window.renderMenu = function () {
       const rawQ = (document.getElementById("searchDish").value || "").trim();
       const q = rawQ.toLowerCase();
+      const isSearchActive = Boolean(webState.isSearching || rawQ.length > 0);
+      syncSearchModeUI(isSearchActive);
+
+      const box = document.getElementById("menuContainer");
+      const countEl = document.getElementById("menuCountSummary");
+
+      // When user focused search or cleared text without typing yet -> keep dish area blank
+      if (isSearchActive && !rawQ) {
+        if (countEl) countEl.textContent = "";
+        box.innerHTML = "";
+        return;
+      }
+
       const catField = webState.activeCuisine === "ALL" ? "category" : "subCategory";
 
       let list;
@@ -2307,8 +2367,6 @@
         });
       }
 
-      const box = document.getElementById("menuContainer");
-      const countEl = document.getElementById("menuCountSummary");
       if (countEl) {
         countEl.textContent = q
           ? `${list.length} dish${list.length === 1 ? "" : "es"} (All Menu)`
