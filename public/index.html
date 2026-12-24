@@ -108,6 +108,9 @@
           <span id="soundToggleIcon">🔊</span>
           <span id="soundToggleLabel" class="desktop-only">Bell ON</span>
         </button>
+        <button id="btnRingtonePicker" class="btn-topbar-sound" onclick="openRingtonePickerModal()" title="Choose Singing Ringtone or Upload Custom MP3" style="padding:6px 9px;">
+          <span>🎵</span>
+        </button>
 
         <!-- Quick Pause Kitchen Action -->
         <button id="btnTopPause" class="btn-topbar-pause" onclick="handleTopPauseClick()" title="Quick Kitchen Pause">
@@ -3221,6 +3224,27 @@
           <button type="submit" id="btnSubmitBroadcast" class="btn-action-primary" style="background:#7c3aed;">🚀 Send Broadcast</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- ================= RINGTONE PICKER MODAL ================= -->
+  <div id="ringtonePickerModal" class="modal-backdrop hidden" style="z-index: 9998;" onclick="if(event.target===this)closeRingtonePickerModal()">
+    <div class="modal-dialog" style="max-width: 440px; border-radius: 16px; overflow: hidden;" onclick="event.stopPropagation()">
+      <div class="modal-header" style="padding: 14px 18px; border-bottom: 1px solid #e2e8f0;">
+        <h3 style="margin: 0; font-size: 1rem; font-weight: 800; color: #0f172a;">🎵 Choose Order Ringtone</h3>
+        <button type="button" class="btn-close-modal" onclick="closeRingtonePickerModal()">✕</button>
+      </div>
+      <div class="modal-body" style="padding: 16px 18px; display:flex; flex-direction:column; gap:10px;">
+        <div id="ringtoneOptionsList" style="display:flex; flex-direction:column; gap:8px;"></div>
+        <div style="border-top:1px dashed #cbd5e1; padding-top:10px; margin-top:2px;">
+          <label style="display:block; font-size:0.78rem; font-weight:800; color:#334155; margin-bottom:6px;">🎧 Upload Custom Song / Ringtone (.mp3 / .wav, max 2 MB)</label>
+          <input type="file" id="customRingtoneFileInput" accept="audio/*" onchange="handleCustomRingtoneUpload(this)" style="font-size:0.8rem; width:100%;" />
+          <div id="customRingtoneFileStatus" style="font-size:0.74rem; color:#065f46; font-weight:700; margin-top:4px;"></div>
+        </div>
+      </div>
+      <div class="modal-footer" style="padding: 12px 18px; display: flex; justify-content: flex-end; background: #f8fafc; border-top: 1px solid #e2e8f0;">
+        <button type="button" class="btn-action-primary" onclick="closeRingtonePickerModal()" style="padding: 8px 18px;">Done</button>
+      </div>
     </div>
   </div>
 

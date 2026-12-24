@@ -106,10 +106,95 @@ const _prevOrderStatuses = new Map();
 const _prevOrderPayClaims = new Map();
 const _acknowledgedOrderIds = new Set();
 
-function buildOrderBellWavUrl() {
+const RINGTONE_STYLES = [
+  { id: "flute", title: "🎶 Desi Flute / Sitar Melody", desc: "Pleasant Indian classical Sa-Ga-Pa-Sa rising tune" },
+  { id: "marimba", title: "🎵 Singing Marimba Jingle", desc: "Catchy 6-note musical jingle (modern food-app vibe)" },
+  { id: "temple", title: "🔔 Singing Bowl & Temple Chime", desc: "Warm resonant harmonic bell chord" },
+  { id: "classic", title: "📣 Classic Loud Double-Bell", desc: "Crisp high-pitch kitchen bell" },
+  { id: "custom", title: "🎧 Custom Uploaded Song / Audio", desc: "Play your own uploaded .mp3 / .wav file" }
+];
+
+function getSelectedRingtoneStyle() {
+  return localStorage.getItem("gc_ringtone_style") || "marimba";
+}
+
+function getRingtoneNotes(style, urgent = false) {
+  if (style === "flute") {
+    return {
+      duration: 1.45,
+      decay: 5.5,
+      oscType: "sine",
+      hits: [
+        { start: 0.0, len: 0.28, f: 523.25 },
+        { start: 0.22, len: 0.28, f: 659.25 },
+        { start: 0.44, len: 0.30, f: 783.99 },
+        { start: 0.68, len: 0.34, f: 1046.5 },
+        { start: 0.96, len: 0.26, f: 783.99 },
+        { start: 1.16, len: 0.36, f: 1046.5 }
+      ]
+    };
+  }
+  if (style === "temple") {
+    return {
+      duration: 1.5,
+      decay: 3.8,
+      oscType: "sine",
+      hits: [
+        { start: 0.0, len: 0.65, f: 440.0 },
+        { start: 0.08, len: 0.65, f: 554.37 },
+        { start: 0.16, len: 0.65, f: 659.25 },
+        { start: 0.72, len: 0.75, f: 880.0 },
+        { start: 0.80, len: 0.70, f: 659.25 }
+      ]
+    };
+  }
+  if (style === "classic") {
+    return {
+      duration: 1.25,
+      decay: 8.5,
+      oscType: "triangle",
+      hits: urgent
+        ? [
+            { start: 0.0, len: 0.24, f: 1046.5 },
+            { start: 0.16, len: 0.24, f: 1318.51 },
+            { start: 0.32, len: 0.30, f: 1567.98 },
+            { start: 0.68, len: 0.24, f: 1046.5 },
+            { start: 0.84, len: 0.24, f: 1318.51 },
+            { start: 1.0, len: 0.36, f: 1567.98 }
+          ]
+        : [
+            { start: 0.0, len: 0.22, f: 1046.5 },
+            { start: 0.16, len: 0.24, f: 1318.51 },
+            { start: 0.32, len: 0.32, f: 1567.98 }
+          ]
+    };
+  }
+  // Default: "marimba" singing jingle
+  return {
+    duration: 1.4,
+    decay: 6.5,
+    oscType: "triangle",
+    hits: [
+      { start: 0.0, len: 0.24, f: 523.25 },
+      { start: 0.18, len: 0.24, f: 659.25 },
+      { start: 0.36, len: 0.24, f: 783.99 },
+      { start: 0.54, len: 0.24, f: 880.0 },
+      { start: 0.72, len: 0.24, f: 783.99 },
+      { start: 0.90, len: 0.45, f: 1046.5 }
+    ]
+  };
+}
+
+function buildOrderBellWavUrl(styleOverride = null) {
   try {
+    const style = styleOverride || getSelectedRingtoneStyle();
+    if (style === "custom") {
+      const customData = localStorage.getItem("gc_custom_ringtone_data");
+      if (customData) return customData;
+    }
+    const prof = getRingtoneNotes(style === "custom" ? "marimba" : style, true);
     const sampleRate = 22050;
-    const duration = 1.15;
+    const duration = prof.duration || 1.4;
     const numSamples = Math.floor(sampleRate * duration);
     const buf = new ArrayBuffer(44 + numSamples * 2);
     const view = new DataView(buf);
@@ -128,23 +213,17 @@ function buildOrderBellWavUrl() {
     writeStr(36, "data");
     view.setUint32(40, numSamples * 2, true);
 
-    const hits = [
-      { start: 0.0, len: 0.24, f1: 1046.5, f2: 1567.98, f3: 2093.0 },
-      { start: 0.20, len: 0.26, f1: 1318.51, f2: 1975.53, f3: 2637.02 },
-      { start: 0.56, len: 0.24, f1: 1046.5, f2: 1567.98, f3: 2093.0 },
-      { start: 0.76, len: 0.36, f1: 1318.51, f2: 1975.53, f3: 2637.02 }
-    ];
     for (let i = 0; i < numSamples; i++) {
       const t = i / sampleRate;
       let sample = 0;
-      for (const h of hits) {
+      for (const h of prof.hits) {
         if (t >= h.start && t <= h.start + h.len) {
           const dt = t - h.start;
-          const env = Math.min(1, dt / 0.008) * Math.exp(-dt * 8.5);
+          const env = Math.min(1, dt / 0.012) * Math.exp(-dt * (prof.decay || 6.0));
           sample += env * (
-            0.55 * Math.sin(2 * Math.PI * h.f1 * dt) +
-            0.30 * Math.sin(2 * Math.PI * h.f2 * dt) +
-            0.15 * Math.sin(2 * Math.PI * h.f3 * dt)
+            0.58 * Math.sin(2 * Math.PI * h.f * dt) +
+            0.28 * Math.sin(2 * Math.PI * (h.f * 1.5) * dt) +
+            0.14 * Math.sin(2 * Math.PI * (h.f * 2.0) * dt)
           );
         }
       }
@@ -155,6 +234,21 @@ function buildOrderBellWavUrl() {
   } catch (_) {
     return null;
   }
+}
+
+function reloadBellWavAudio() {
+  try {
+    if (_bellWavAudio) {
+      _bellWavAudio.pause();
+      _bellWavAudio = null;
+    }
+    const url = buildOrderBellWavUrl();
+    if (url) {
+      _bellWavAudio = new Audio(url);
+      _bellWavAudio.volume = 1.0;
+      _bellWavAudioPrimed = false;
+    }
+  } catch (_) {}
 }
 
 function showAudioUnlockBanner(show) {
@@ -249,15 +343,30 @@ document.addEventListener("visibilitychange", () => {
   }, { passive: true, capture: true });
 })();
 
-function playKitchenOrderBell(urgent = false) {
-  if (!state.soundEnabled) return;
-  const ctx = ensureAudioContext();
+function playKitchenOrderBell(urgent = false, styleOverride = null) {
+  if (!state.soundEnabled && !styleOverride) return;
+  const style = styleOverride || getSelectedRingtoneStyle();
+  const ctx = ensureAudioContext(Boolean(styleOverride));
   if (ctx && ctx.state === "suspended") {
     showAudioUnlockBanner(true);
   }
 
+  // If custom uploaded MP3/WAV is selected (and not previewing another built-in style)
+  if (style === "custom" && localStorage.getItem("gc_custom_ringtone_data")) {
+    if (!_bellWavAudio) reloadBellWavAudio();
+    if (_bellWavAudio) {
+      try {
+        _bellWavAudio.volume = 1.0;
+        _bellWavAudio.currentTime = 0;
+        const p = _bellWavAudio.play();
+        if (p && p.catch) p.catch(() => {});
+        return;
+      } catch (_) {}
+    }
+  }
+
   // When tab is in background or browser is minimized, HTML5 <audio> plays reliably even if Web Audio is throttled
-  if (document.hidden && _bellWavAudio) {
+  if (document.hidden && _bellWavAudio && !styleOverride) {
     try {
       _bellWavAudio.volume = 1.0;
       _bellWavAudio.currentTime = 0;
@@ -266,7 +375,7 @@ function playKitchenOrderBell(urgent = false) {
     } catch (_) {}
   }
 
-  // Primary rich Zomato/Swiggy-style crisp metallic double-bell ring via Web Audio API
+  // Primary melodic / singing bell ring via Web Audio API
   let playedWebAudio = false;
   if (ctx && ctx.state === "running") {
     try {
@@ -282,45 +391,31 @@ function playKitchenOrderBell(urgent = false) {
       comp.connect(masterGain);
       masterGain.connect(ctx.destination);
 
-      const hits = urgent
-        ? [
-            { f: 1046.5, t: 0.0, d: 0.24 },
-            { f: 1318.51, t: 0.16, d: 0.24 },
-            { f: 1567.98, t: 0.32, d: 0.30 },
-            { f: 1046.5, t: 0.68, d: 0.24 },
-            { f: 1318.51, t: 0.84, d: 0.24 },
-            { f: 1567.98, t: 1.00, d: 0.36 }
-          ]
-        : [
-            { f: 1046.5, t: 0.0, d: 0.22 },
-            { f: 1318.51, t: 0.16, d: 0.24 },
-            { f: 1567.98, t: 0.32, d: 0.32 }
-          ];
-
-      hits.forEach(({ f, t, d }) => {
+      const prof = getRingtoneNotes(style === "custom" ? "marimba" : style, urgent);
+      prof.hits.forEach(({ f, start, len }) => {
         const osc1 = ctx.createOscillator();
         const osc2 = ctx.createOscillator();
         const osc3 = ctx.createOscillator();
         const gain = ctx.createGain();
         osc1.type = "sine";
-        osc2.type = "triangle";
+        osc2.type = prof.oscType || "triangle";
         osc3.type = "sine";
-        osc1.frequency.setValueAtTime(f, now + t);
-        osc2.frequency.setValueAtTime(f * 1.5, now + t);
-        osc3.frequency.setValueAtTime(f * 2.0, now + t);
-        gain.gain.setValueAtTime(0.001, now + t);
-        gain.gain.exponentialRampToValueAtTime(urgent ? 0.95 : 0.72, now + t + 0.012);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + t + d);
+        osc1.frequency.setValueAtTime(f, now + start);
+        osc2.frequency.setValueAtTime(f * 1.5, now + start);
+        osc3.frequency.setValueAtTime(f * 2.0, now + start);
+        gain.gain.setValueAtTime(0.001, now + start);
+        gain.gain.exponentialRampToValueAtTime(urgent ? 0.95 : 0.72, now + start + 0.014);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + start + len);
         osc1.connect(gain);
         osc2.connect(gain);
         osc3.connect(gain);
         gain.connect(comp);
-        osc1.start(now + t);
-        osc2.start(now + t);
-        osc3.start(now + t);
-        osc1.stop(now + t + d + 0.02);
-        osc2.stop(now + t + d + 0.02);
-        osc3.stop(now + t + d + 0.02);
+        osc1.start(now + start);
+        osc2.start(now + start);
+        osc3.start(now + start);
+        osc1.stop(now + start + len + 0.02);
+        osc2.stop(now + start + len + 0.02);
+        osc3.stop(now + start + len + 0.02);
       });
       playedWebAudio = true;
     } catch (_) {}
@@ -401,6 +496,81 @@ window.toggleKitchenSound = function () {
 window.acknowledgeOrderBell = function (orderId) {
   if (orderId) _acknowledgedOrderIds.add(orderId);
   evaluateKitchenBellQueue();
+};
+
+window.openRingtonePickerModal = function () {
+  const modal = document.getElementById("ringtonePickerModal");
+  if (!modal) return;
+  renderRingtoneOptions();
+  modal.classList.remove("hidden");
+};
+
+window.closeRingtonePickerModal = function () {
+  const modal = document.getElementById("ringtonePickerModal");
+  if (modal) modal.classList.add("hidden");
+};
+
+function renderRingtoneOptions() {
+  const listEl = document.getElementById("ringtoneOptionsList");
+  const statusEl = document.getElementById("customRingtoneFileStatus");
+  if (!listEl) return;
+  const cur = getSelectedRingtoneStyle();
+  const customName = localStorage.getItem("gc_custom_ringtone_name") || "";
+  if (statusEl) {
+    statusEl.textContent = customName ? `✅ Saved Custom Audio: ${customName}` : "";
+  }
+  listEl.innerHTML = RINGTONE_STYLES.map((r) => {
+    const isSel = cur === r.id;
+    const isDisabled = r.id === "custom" && !localStorage.getItem("gc_custom_ringtone_data");
+    return `
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 12px; border-radius:12px; border:1.5px solid ${isSel ? "#065f46" : "#e2e8f0"}; background:${isSel ? "#ecfdf5" : "#fff"};">
+        <label style="display:flex; align-items:flex-start; gap:8px; cursor:${isDisabled ? "not-allowed" : "pointer"}; flex:1; opacity:${isDisabled ? "0.6" : "1"};">
+          <input type="radio" name="gcRingtoneChoice" value="${r.id}" ${isSel ? "checked" : ""} ${isDisabled ? "disabled" : ""} onchange="selectRingtoneStyle('${r.id}')" style="margin-top:3px;" />
+          <div>
+            <div style="font-size:0.86rem; font-weight:800; color:#0f172a;">${r.title}</div>
+            <div style="font-size:0.74rem; color:#475569;">${r.desc}${r.id === "custom" && customName ? ` (${escapeHtml(customName)})` : ""}</div>
+          </div>
+        </label>
+        <button type="button" onclick="previewRingtoneStyle('${r.id}')" ${isDisabled ? "disabled" : ""} style="background:#0f172a; color:#fff; border:none; border-radius:8px; padding:6px 10px; font-size:0.74rem; font-weight:800; cursor:pointer; white-space:nowrap;">▶ Test</button>
+      </div>
+    `;
+  }).join("");
+}
+
+window.selectRingtoneStyle = function (styleId) {
+  localStorage.setItem("gc_ringtone_style", styleId);
+  reloadBellWavAudio();
+  renderRingtoneOptions();
+  playKitchenOrderBell(true, styleId);
+};
+
+window.previewRingtoneStyle = function (styleId) {
+  ensureAudioContext(true);
+  playKitchenOrderBell(true, styleId);
+};
+
+window.handleCustomRingtoneUpload = function (input) {
+  const file = input?.files?.[0];
+  if (!file) return;
+  if (file.size > 2 * 1024 * 1024) {
+    alert("⚠️ Audio file must be under 2 MB.");
+    input.value = "";
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      localStorage.setItem("gc_custom_ringtone_data", String(reader.result || ""));
+      localStorage.setItem("gc_custom_ringtone_name", file.name);
+      localStorage.setItem("gc_ringtone_style", "custom");
+      reloadBellWavAudio();
+      renderRingtoneOptions();
+      playKitchenOrderBell(true, "custom");
+    } catch (err) {
+      alert("⚠️ Could not save audio in browser storage (file too large).");
+    }
+  };
+  reader.readAsDataURL(file);
 };
 
 function getUnacknowledgedRingingOrders() {
