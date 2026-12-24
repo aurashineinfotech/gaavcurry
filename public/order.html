@@ -1821,7 +1821,7 @@
         webState._restoringDraft = false;
       }
 
-      if (!_renderedFromCache || _prevMenuSig !== _nextMenuSig) {
+      if (!_renderedFromCache || _prevMenuSig !== _nextMenuSig || (webState.customerOrders && webState.customerOrders.length > 0)) {
         renderCategories();
         renderMenu();
       }
@@ -1888,18 +1888,15 @@
       }).join("");
       const cuisineHeader = `<div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:4px 4px 10px; margin-bottom:6px; border-bottom:1px solid #e2e8f0;">${cuisineBtns}</div>`;
 
-      const cats = getActiveCategoryList();
+      const cats = getActiveCategoryList().filter((c) => c !== "ALL");
       const rows = cats.map((cat) => {
         const field = webState.activeCuisine === "ALL" ? "category" : "subCategory";
-        const count = cat === "ALL"
-          ? baseList.length
-          : baseList.filter((d) => (d[field] || d.category) === cat).length;
-        if (cat !== "ALL" && count === 0) return "";
+        const count = baseList.filter((d) => (d[field] || d.category) === cat).length;
+        if (count === 0) return "";
         const active = webState.activeCategory === cat ? "active" : "";
-        const label = cat === "ALL" ? "All Dishes" : esc(cat);
         return `
           <button type="button" class="menu-popover-item ${active}" onclick="jumpToCategory('${esc(cat)}')">
-            <span>${label}</span>
+            <span>${esc(cat)}</span>
             <span class="menu-popover-count">${count}</span>
           </button>
         `;
@@ -2464,6 +2461,30 @@
       if (webState.activeCategory === "ALL") {
         const availableList = list.filter((d) => isDishAvailableForOrder(d));
         const unavailableList = sortDishes(list.filter((d) => !isDishAvailableForOrder(d)));
+
+        // Build "Previously Ordered" section at the very top if customer has past orders
+        const prevDishes = [];
+        const seenPrevIds = new Set();
+        for (const ord of (webState.customerOrders || [])) {
+          if (!ord || ord.status === "Cancelled" || ord.status === "Rejected") continue;
+          for (const it of (ord.items || [])) {
+            const rawName = String(it?.name || "").replace(/\s*\([^)]*\)\s*$/g, "").trim().toLowerCase();
+            if (!rawName) continue;
+            const matched = availableList.find((d) => !seenPrevIds.has(d.id) && d.name.toLowerCase() === rawName);
+            if (matched) {
+              seenPrevIds.add(matched.id);
+              prevDishes.push(matched);
+            }
+          }
+          if (prevDishes.length >= 8) break;
+        }
+        const prevSection = prevDishes.length > 0 ? `
+          <div id="cat-sec-prev-ordered" class="cat-section-header" style="margin-top:4px;">
+            <span class="cat-section-title" style="color:#065f46;">🔁 Previously Ordered</span>
+          </div>
+          ${prevDishes.map((d) => renderDishCardHtml(d)).join("")}
+        ` : "";
+
         const orderedCats = getActiveCategoryList().filter((c) => c !== "ALL");
         const sections = orderedCats.map((cat) => {
           const catItems = sortDishes(availableList.filter((d) => (d[catField] || d.category) === cat));
@@ -2481,7 +2502,7 @@
           </div>
           ${unavailableList.map((d) => renderDishCardHtml(d)).join("")}
         ` : "";
-        box.innerHTML = sections + unavailableSection;
+        box.innerHTML = prevSection + sections + unavailableSection;
         return;
       }
 
