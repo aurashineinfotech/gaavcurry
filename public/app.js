@@ -3246,7 +3246,7 @@ window.setMenuCuisineFilter = function (cuisine) {
 };
 
 window.setMenuStockFilter = function (stk) {
-  state.menuStockFilter = stk || "ALL";
+  state.menuStockFilter = state.menuStockFilter === stk ? "ALL" : (stk || "ALL");
   document.querySelectorAll("#menuStockPills .filter-pill").forEach((btn) => {
     btn.classList.toggle("active", btn.getAttribute("data-stock") === state.menuStockFilter);
   });
