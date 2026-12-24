@@ -2491,6 +2491,9 @@ function renderOrdersTable() {
               <button class="btn-tbl-action" style="background:#059669; color:#fff; font-weight:800;" onclick="verifyOrderPayment('${order.orderId}', 'APPROVE')" title="Verify &amp; Mark Payment as Paid">✅ Verify Paid</button>
               ${isVerifyPending ? `<button class="btn-tbl-action" style="background:#dc2626; color:#fff; font-weight:700;" onclick="verifyOrderPayment('${order.orderId}', 'REJECT')" title="Mark Not Paid &amp; Notify Customer">❌ Not Paid</button>` : ""}
             ` : ""}
+            ${isPaidUpi && order.payment?.paidAt && (Date.now() - new Date(order.payment.paidAt).getTime() <= 60000) && !["Delivered", "Out for Delivery", "Partner Picked Up", "Cancelled", "Rejected"].includes(order.status) ? `
+              <button class="btn-tbl-action" style="background:#fef2f2; color:#dc2626; border:1px solid #fecaca; font-weight:800;" onclick="undoOrderPaid('${order.orderId}')" title="Accidentally verified? Revert to Unpaid within 1 min">↩️ Undo Paid (${Math.max(1, Math.ceil((60000 - (Date.now() - new Date(order.payment.paidAt).getTime())) / 1000))}s)</button>
+            ` : ""}
             <button class="btn-tbl-action" onclick="acknowledgeOrderBell('${order.orderId}'); openOrderDetailModal('${order.orderId}')" title="View Full Details">👁️ View</button>
             <button class="btn-tbl-action" onclick="openOrderEditModal('${order.orderId}')" title="Edit Customer Details / Slot">✏️ Edit</button>
             <button class="btn-tbl-action kot" onclick="acknowledgeOrderBell('${order.orderId}'); openKotModal('${order.orderId}')" title="Print 80mm KOT">🖨️ KOT</button>
@@ -2516,6 +2519,23 @@ function renderOrdersTable() {
     `;
   }).join("");
 }
+
+window.undoOrderPaid = async function (orderId) {
+  if (!(await appConfirm(`Revert Order #${orderId} back to UNPAID?\n\nCustomer will be notified on WhatsApp to complete payment.`, { title: "↩️ Undo Verify Paid?", okText: "Yes, Mark Unpaid" }))) return;
+  try {
+    const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}/undo-paid`, { method: "POST" });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      alert("⚠️ " + (data.error || "Could not undo payment."));
+      return;
+    }
+    showDashboardToast("↩️ Reverted to Unpaid", `Order #${orderId} marked Unpaid & customer notified.`, "↩️", 3500);
+    await fetchBootstrap(true);
+    if (state.activeTab === "orders") renderOrdersTable();
+  } catch (err) {
+    alert("Network error: " + err.message);
+  }
+};
 
 window.verifyOrderPayment = async function (orderId, action = "APPROVE") {
   acknowledgeOrderBell(orderId);
@@ -5620,7 +5640,11 @@ window.openOrderEditModal = function (orderId) {
   document.getElementById("editCustomerLandmark").value = order.customer.landmark || "";
   document.getElementById("editDeliverySlot").value = order.deliverySlot;
   document.getElementById("editOrderStatus").value = order.status;
-  document.getElementById("editPaymentStatus").value = order.payment.status;
+  const paySel = document.getElementById("editPaymentStatus");
+  if (paySel) {
+    const st = order.payment?.status || "PENDING_UPI_QR";
+    paySel.value = [...paySel.options].some((o) => o.value === st) ? st : "PENDING_UPI_QR";
+  }
   document.getElementById("editKitchenNotes").value = order.kitchenNotes || "";
 
   document.getElementById("orderEditModal")?.classList.remove("hidden");

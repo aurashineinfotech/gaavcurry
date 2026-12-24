@@ -812,10 +812,27 @@ async function rejectOrderUpiPayment(orderId) {
     return { ok: true, order };
   }
 
+  const wasPaid = order.payment?.status === "PAID";
   order.status = "Payment Pending";
   if (!order.payment) order.payment = {};
   order.payment.status = "PENDING_UPI_QR";
   order.payment.rejectedAt = new Date().toISOString();
+  delete order.payment.paidAt;
+  order.borzoScheduledAt = null;
+  order.prepStartAt = null;
+  order.prepAlertSent = false;
+  if (order.partner && order.partner.bookingStatus === "SCHEDULED") {
+    order.partner = {
+      provider: "Pending UPI",
+      bookingStatus: "PENDING_PAYMENT",
+      scheduledAt: null,
+      name: "Awaiting Payment",
+      trackingUrl: ""
+    };
+  }
+  if (wasPaid) {
+    try { restoreInventoryForOrder(order, "Payment Reverted to Unpaid"); } catch (_) {}
+  }
   upsertSingleOrder(order);
 
   const payUrl = order.payment?.shortUrl || getDirectUpiPayUrl(order.orderId);

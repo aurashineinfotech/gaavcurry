@@ -3760,6 +3760,31 @@ app.post("/api/orders/:orderId/feedback", (req, res) => {
 });
 
 // ================= OWNER DASHBOARD: EDIT ORDER DETAILS =================
+app.post("/api/orders/:orderId/undo-paid", async (req, res) => {
+  const { orderId } = req.params;
+  const order = (db.orders || []).find((o) => o.orderId === orderId);
+  if (!order) return res.status(404).json({ ok: false, error: "Order not found." });
+  if (order.payment?.status !== "PAID") {
+    return res.status(400).json({ ok: false, error: "Order is not marked as PAID." });
+  }
+  if (["Delivered", "Out for Delivery", "Partner Picked Up"].includes(order.status)) {
+    return res.status(400).json({ ok: false, error: "Cannot undo payment after rider pickup or delivery." });
+  }
+  const paidMs = order.payment?.paidAt ? new Date(order.payment.paidAt).getTime() : 0;
+  if (!paidMs || Date.now() - paidMs > 60 * 1000) {
+    return res.status(400).json({ ok: false, error: "1-minute Undo Paid window has expired. Use Edit Order if needed." });
+  }
+  const out = await rejectOrderUpiPayment(orderId);
+  if (!out.ok) return res.status(400).json(out);
+  addOwnerNotification({
+    type: "PAYMENT_REVERTED",
+    orderId,
+    title: `↩️ Payment Reverted to Unpaid • #${orderId}`,
+    message: `Owner reverted accidental Verify Paid within 1 min. Customer notified to pay.`
+  });
+  res.json({ ok: true, order: out.order });
+});
+
 app.put("/api/orders/:orderId", (req, res) => {
   const { orderId } = req.params;
   const order = db.orders.find((o) => o.orderId === orderId);
@@ -3793,7 +3818,21 @@ app.put("/api/orders/:orderId", (req, res) => {
     }
   }
   if (kitchenNotes !== undefined) order.kitchenNotes = kitchenNotes;
-  if (paymentStatus && order.payment) order.payment.status = paymentStatus;
+  if (paymentStatus && order.payment) {
+    const wasPaid = order.payment.status === "PAID";
+    order.payment.status = paymentStatus;
+    if (paymentStatus === "PENDING_UPI_QR") {
+      order.status = "Payment Pending";
+      order.payment.rejectedAt = new Date().toISOString();
+      delete order.payment.paidAt;
+      order.borzoScheduledAt = null;
+      order.prepStartAt = null;
+      order.prepAlertSent = false;
+      if (wasPaid) {
+        try { restoreInventoryForOrder(order, "Edited to Unpaid"); } catch (_) {}
+      }
+    }
+  }
 
   if (
     order.payment?.status === "PAID" &&
