@@ -1798,11 +1798,20 @@ function upsertSingleOrder(order, opts = {}) {
   });
 }
 
+function saveKvKey(key, value) {
+  const now = new Date().toISOString();
+  const str = JSON.stringify(value ?? null);
+  if (_rowHashes[key] === str) return;
+  stmts.upsertKv.run(String(key), str, now);
+  _rowHashes[key] = str;
+}
+
 module.exports = {
   sql,
   runInTransaction,
   db,
   saveDb,
+  saveKvKey,
   upsertSingleOrder,
   getOperatingStatus,
   calculateCartPricing,

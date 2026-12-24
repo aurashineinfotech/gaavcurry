@@ -53,7 +53,8 @@ const {
   createSqliteBackupSnapshot,
   listSqliteBackups,
   getDatabaseHealth,
-  setKvMeta
+  setKvMeta,
+  saveKvKey
 } = require("./data/store");
 
 const {
@@ -448,7 +449,7 @@ function addAuditLog({ action, status = "INFO", details = "", req = null, roleOv
   };
   db.auditLogs.unshift(entry);
   if (db.auditLogs.length > 200) db.auditLogs.length = 200;
-  saveDb(db);
+  saveKvKey("auditLogs", db.auditLogs);
   return entry;
 }
 
