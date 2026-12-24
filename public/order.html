@@ -706,18 +706,19 @@
           </div>
         </div>
 
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-          <div class="form-group" id="deliverySlotGroup">
-            <label>🕒 Delivery Time Slot</label>
-            <select id="deliverySlotSelect" onchange="persistDraftOrderState()"></select>
-          </div>
-          <div class="form-group">
-            <label>🏷️ Promo Coupon</label>
-            <select id="couponSelect" onchange="persistDraftOrderState(); recalculateBill()">
-              <option value="">-- No Coupon --</option>
-            </select>
-            <div id="couponFeedbackMsg" style="font-size:0.72rem; font-weight:700; margin-top:4px; display:none;"></div>
-          </div>
+        <div class="form-group" id="deliverySlotGroup" style="margin-bottom:10px;">
+          <label style="margin-bottom:6px; display:block;">🕒 Delivery Time Slot</label>
+          <select id="deliverySlotSelect" style="display:none;" onchange="persistDraftOrderState()"></select>
+          <div id="slotDayTabs" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:7px;"></div>
+          <div id="slotTimeChips" style="display:grid; grid-template-columns:1fr 1fr; gap:6px;"></div>
+        </div>
+
+        <div class="form-group">
+          <label>🏷️ Promo Coupon</label>
+          <select id="couponSelect" onchange="persistDraftOrderState(); recalculateBill()">
+            <option value="">-- No Coupon --</option>
+          </select>
+          <div id="couponFeedbackMsg" style="font-size:0.72rem; font-weight:700; margin-top:4px; display:none;"></div>
         </div>
 
         <div id="dineInPaymentBox" class="form-group" style="display:none; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:10px 12px;">
@@ -1848,10 +1849,72 @@
       }
 
       const slotSel = document.getElementById("deliverySlotSelect");
-      slotSel.innerHTML = webState.slots.map((s) => {
-        const display = s.label === "Deliver Now" ? "⚡ Deliver Now" : (s.label.startsWith("Tomorrow ") ? `📅 ${s.label}` : `🕒 ${s.label}`);
-        return `<option value="${esc(s.label)}">${esc(display)}</option>`;
-      }).join("");
+      slotSel.innerHTML = webState.slots.map((s) => `<option value="${esc(s.label)}">${esc(s.label)}</option>`).join("");
+
+      window.selectSlotDayTab = function (tab) {
+        webState.slotDayTab = tab;
+        const slots = webState.slots || [];
+        if (tab === "NOW") {
+          const nowSlot = slots.find((s) => s.label === "Deliver Now");
+          if (nowSlot) slotSel.value = nowSlot.label;
+        } else {
+          const prefix = tab === "TOMORROW" ? "Tomorrow " : "Today ";
+          const list = slots.filter((s) => s.label.startsWith(prefix));
+          if (list.length > 0 && !String(slotSel.value || "").startsWith(prefix)) {
+            slotSel.value = list[0].label;
+          }
+        }
+        persistDraftOrderState();
+        renderDeliverySlotPicker();
+      };
+
+      window.selectDeliveryTimeChip = function (label) {
+        slotSel.value = label;
+        persistDraftOrderState();
+        renderDeliverySlotPicker();
+      };
+
+      function renderDeliverySlotPicker() {
+        const tabsEl = document.getElementById("slotDayTabs");
+        const chipsEl = document.getElementById("slotTimeChips");
+        if (!tabsEl || !chipsEl) return;
+        const slots = webState.slots || [];
+        const hasNow = slots.some((s) => s.label === "Deliver Now");
+        const todaySlots = slots.filter((s) => s.label.startsWith("Today "));
+        const tomorrowSlots = slots.filter((s) => s.label.startsWith("Tomorrow "));
+
+        const curVal = String(slotSel.value || "");
+        if (!webState.slotDayTab) {
+          if (curVal === "Deliver Now" && hasNow) webState.slotDayTab = "NOW";
+          else if (curVal.startsWith("Tomorrow ") && tomorrowSlots.length) webState.slotDayTab = "TOMORROW";
+          else if (todaySlots.length) webState.slotDayTab = "TODAY";
+          else if (hasNow) webState.slotDayTab = "NOW";
+          else webState.slotDayTab = "TOMORROW";
+        }
+
+        const tabBtnStyle = (active) =>
+          `flex:1; min-width:92px; padding:8px 10px; border-radius:10px; font-size:0.78rem; font-weight:800; cursor:pointer; border:1.5px solid ${active ? "#065f46" : "#cbd5e1"}; background:${active ? "#065f46" : "#f8fafc"}; color:${active ? "#fff" : "#334155"}; text-align:center;`;
+
+        let tabsHtml = "";
+        if (hasNow) tabsHtml += `<button type="button" onclick="selectSlotDayTab('NOW')" style="${tabBtnStyle(webState.slotDayTab === "NOW")}">⚡ Deliver Now</button>`;
+        if (todaySlots.length) tabsHtml += `<button type="button" onclick="selectSlotDayTab('TODAY')" style="${tabBtnStyle(webState.slotDayTab === "TODAY")}">🕒 Today</button>`;
+        if (tomorrowSlots.length) tabsHtml += `<button type="button" onclick="selectSlotDayTab('TOMORROW')" style="${tabBtnStyle(webState.slotDayTab === "TOMORROW")}">📅 Tomorrow</button>`;
+        tabsEl.innerHTML = tabsHtml;
+
+        if (webState.slotDayTab === "NOW") {
+          chipsEl.style.display = "none";
+          chipsEl.innerHTML = "";
+          return;
+        }
+        const activeList = webState.slotDayTab === "TOMORROW" ? tomorrowSlots : todaySlots;
+        chipsEl.style.display = "grid";
+        chipsEl.innerHTML = activeList.map((s) => {
+          const isSel = slotSel.value === s.label;
+          const shortTime = s.label.replace(/^(Today|Tomorrow)\s+/i, "");
+          return `<button type="button" onclick="selectDeliveryTimeChip('${esc(s.label)}')" style="padding:8px 6px; border-radius:9px; font-size:0.74rem; font-weight:800; cursor:pointer; border:1.5px solid ${isSel ? "#065f46" : "#e2e8f0"}; background:${isSel ? "#ecfdf5" : "#fff"}; color:${isSel ? "#065f46" : "#1e293b"}; text-align:center; white-space:nowrap;">${isSel ? "✓ " : ""}${esc(shortTime)}</button>`;
+        }).join("");
+      }
+      renderDeliverySlotPicker();
 
       const cpSel = document.getElementById("couponSelect");
       cpSel.innerHTML = `<option value="">-- Select Offer / Coupon --</option>` +
@@ -1884,6 +1947,8 @@
           }
           if (draft.deliverySlot && [...slotSel.options].some((o) => o.value === draft.deliverySlot)) {
             slotSel.value = draft.deliverySlot;
+            webState.slotDayTab = null;
+            renderDeliverySlotPicker();
           }
           if (draft.couponCode && [...cpSel.options].some((o) => o.value === draft.couponCode)) {
             cpSel.value = draft.couponCode;
