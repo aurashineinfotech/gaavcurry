@@ -415,7 +415,8 @@ const DEFAULT_ALLOWED_ADMIN_IPS = [
   "2402:e280:3d28:25d:98b2:20c3:8c41:ffce",
   "45.250.47.128",
   "2409:40c0:1066:d8c8:88ad:166a:d6a9:c570",
-  "2402:e280:3d28:25d:9c8:f39:13cb:6789"
+  "2402:e280:3d28:25d:9c8:f39:13cb:6789",
+  "114.79.178.38"
 ];
 
 function normalizeClientIp(rawIp) {
