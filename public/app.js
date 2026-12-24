@@ -2398,12 +2398,17 @@ async function loadChatThreads(silent = false) {
     if (res.ok && data.ok) {
       const threads = data.threads || [];
       if (data.waStats) {
+        state.waStats = data.waStats;
         const elSent = document.getElementById("waCrmTotalSent");
         const elToday = document.getElementById("waCrmTodaySent");
         const elChats = document.getElementById("waCrmTotalChats");
         if (elSent) elSent.textContent = Number(data.waStats.totalSent || 0).toLocaleString("en-IN");
         if (elToday) elToday.textContent = Number(data.waStats.todaySent || 0).toLocaleString("en-IN");
         if (elChats) elChats.textContent = Number(data.waStats.totalThreads || threads.length).toLocaleString("en-IN");
+        const custSent = document.getElementById("custKpiWaSent");
+        const custToday = document.getElementById("custKpiWaToday");
+        if (custSent) custSent.textContent = Number(data.waStats.totalSent || 0).toLocaleString("en-IN");
+        if (custToday) custToday.textContent = `Today: ${Number(data.waStats.todaySent || 0).toLocaleString("en-IN")} sent`;
       }
       const nextFp = threads
         .map((t) => `${t.phone}:${t.lastMessageTime}:${t.unread}:${t.lastMessage}`)
@@ -3323,6 +3328,14 @@ async function loadCustomers() {
       if (kpiVip) kpiVip.textContent = `${vipCust} VIPs`;
       const kpiLtv = document.getElementById("custKpiLtv");
       if (kpiLtv) kpiLtv.textContent = `₹${totalLtv.toLocaleString("en-IN")}`;
+      if (!state.waStats) {
+        loadChatThreads(true);
+      } else {
+        const custSent = document.getElementById("custKpiWaSent");
+        const custToday = document.getElementById("custKpiWaToday");
+        if (custSent) custSent.textContent = Number(state.waStats.totalSent || 0).toLocaleString("en-IN");
+        if (custToday) custToday.textContent = `Today: ${Number(state.waStats.todaySent || 0).toLocaleString("en-IN")} sent`;
+      }
 
       const countAll = document.getElementById("custCountAll");
       if (countAll) countAll.textContent = totalCust;
