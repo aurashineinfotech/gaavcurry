@@ -71,7 +71,10 @@ function createWindow() {
         {
           label: "Reload (F5)",
           accelerator: "F5",
-          click: () => mainWindow?.reload()
+          click: async () => {
+            await session.defaultSession.clearCache().catch(() => {});
+            mainWindow?.loadURL(`${LIVE_APP_URL}?_u=${Date.now()}`);
+          }
         },
         {
           label: "Hard Refresh / Clear Cache",
@@ -94,7 +97,12 @@ function createWindow() {
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate));
 
-  mainWindow.loadURL(LIVE_APP_URL);
+  // Always clear HTTP cache on launch so every server/UI update reflects immediately in the .exe
+  session.defaultSession.clearCache().catch(() => {}).finally(() => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.loadURL(`${LIVE_APP_URL}?_v=${Date.now()}`);
+    }
+  });
 
   // Open external links (WhatsApp wa.me, Google Maps, Cashfree docs) in default Windows browser
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
