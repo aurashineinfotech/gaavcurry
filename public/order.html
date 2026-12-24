@@ -1641,8 +1641,8 @@
         pill.textContent = "🔴 Kitchen Closed";
       } else if (op.allowPreOrder !== false) {
         pill.textContent = op.opensInMins
-          ? `📅 Opens in ${formatDurationShort(op.opensInMins)} • Pre-Orders Open`
-          : "📅 Pre-Orders Open";
+          ? `📅 Opens in ${formatDurationShort(op.opensInMins)}`
+          : "🔴 Kitchen Closed";
       } else {
         pill.textContent = "🔴 Kitchen Closed";
       }
