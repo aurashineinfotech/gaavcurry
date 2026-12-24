@@ -100,6 +100,8 @@ let _bellWavAudio = null;
 let _initialOrdersSeeded = false;
 const _initialLoadedOrderIds = new Set();
 const _newArrivalRingOrderIds = new Set();
+const _wakeupRingOrderIds = new Set();
+const _prevOrderStatuses = new Map();
 const _acknowledgedOrderIds = new Set();
 
 function buildOrderBellWavUrl() {
@@ -375,18 +377,32 @@ function getUnacknowledgedRingingOrders() {
   const nowMs = Date.now();
   if (!_initialOrdersSeeded) {
     (state.orders || []).forEach((o) => {
-      if (o?.orderId) _initialLoadedOrderIds.add(o.orderId);
+      if (o?.orderId) {
+        _initialLoadedOrderIds.add(o.orderId);
+        _prevOrderStatuses.set(o.orderId, o.status);
+      }
     });
     _initialOrdersSeeded = true;
   } else {
     (state.orders || []).forEach((o) => {
-      if (o?.orderId && !_initialLoadedOrderIds.has(o.orderId) && !["Cancelled", "Rejected", "Delivered"].includes(o.status)) {
+      if (!o?.orderId) return;
+      const prevSt = _prevOrderStatuses.get(o.orderId);
+      if (prevSt === "Scheduled" && o.status === "Preparing") {
+        _acknowledgedOrderIds.delete(o.orderId);
+        _wakeupRingOrderIds.add(o.orderId);
+      }
+      _prevOrderStatuses.set(o.orderId, o.status);
+      if (!_initialLoadedOrderIds.has(o.orderId) && !["Cancelled", "Rejected", "Delivered"].includes(o.status)) {
         _newArrivalRingOrderIds.add(o.orderId);
       }
     });
   }
   return (state.orders || []).filter((o) => {
     if (!o || !o.orderId || _acknowledgedOrderIds.has(o.orderId)) return false;
+    // Always ring loudly when a Scheduled Pre-Order hits its 1-hour prep wakeup!
+    if (_wakeupRingOrderIds.has(o.orderId) && o.status === "Preparing") {
+      return true;
+    }
     // Always ring loudly when customer clicked "I Have Paid" and Owner/Staff needs to verify!
     if (o.status === "Payment Verification Pending" || o.payment?.status === "AWAITING_OWNER_VERIFY") {
       return true;
@@ -951,8 +967,15 @@ async function fetchBootstrap(silent = false) {
       state.ownerNotifications.forEach((n) => _seenNotifIds.add(n.id));
       _initialNotifSeedDone = true;
     } else {
+      const wakeupNotifs = state.ownerNotifications.filter(
+        (n) => n.id && !_seenNotifIds.has(n.id) && n.type === "PREORDER_WAKEUP" && n.orderId
+      );
+      wakeupNotifs.forEach((n) => {
+        _acknowledgedOrderIds.delete(n.orderId);
+        _wakeupRingOrderIds.add(n.orderId);
+      });
       const newGeneralNotifs = state.ownerNotifications.filter(
-        (n) => n.id && !_seenNotifIds.has(n.id) && !["NEW_ORDER", "PAYMENT_CONFIRMED", "PAYMENT_VERIFY_REQUEST"].includes(n.type)
+        (n) => n.id && !_seenNotifIds.has(n.id) && !["NEW_ORDER", "PAYMENT_CONFIRMED", "PAYMENT_VERIFY_REQUEST", "PREORDER_WAKEUP"].includes(n.type)
       );
       state.ownerNotifications.forEach((n) => { if (n.id) _seenNotifIds.add(n.id); });
       if (newGeneralNotifs.length > 0 && getUnacknowledgedRingingOrders().length === 0) {
