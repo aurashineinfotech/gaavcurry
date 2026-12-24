@@ -107,17 +107,14 @@ const _prevOrderPayClaims = new Map();
 const _acknowledgedOrderIds = new Set();
 
 const RINGTONE_STYLES = [
-  { id: "song_marimba", title: "🎵 Marimba Song Ringtone (Default)", desc: "Crisp melodic marimba song saved in /audio/marimba-ringtone.mp3", audioUrl: "/audio/marimba-ringtone.mp3" },
-  { id: "song_upbeat", title: "🎶 Upbeat Happy Song", desc: "Cheerful melodic track saved in /audio/song-ringtone.mp3", audioUrl: "/audio/song-ringtone.mp3" },
-  { id: "flute", title: "🪈 Desi Flute / Sitar Melody", desc: "Indian classical Raag Bhupali bansuri tune" },
-  { id: "marimba", title: "🎹 Singing Synth Jingle", desc: "8-note musical arpeggio jingle" },
-  { id: "temple", title: "🔔 Singing Bowl & Temple Chime", desc: "Warm resonant harmonic bell chord" },
-  { id: "classic", title: "📣 Classic Loud Double-Bell", desc: "Crisp high-pitch kitchen bell" },
+  { id: "song_marimba", title: "🎵 Marimba Song Ringtone (Default)", desc: "Crisp melodic marimba song", audioUrl: "/audio/marimba-ringtone.mp3" },
+  { id: "song_upbeat", title: "🎶 Upbeat Happy Song", desc: "Cheerful melodic track", audioUrl: "/audio/song-ringtone.mp3" },
   { id: "custom", title: "🎧 Custom Uploaded Song / Audio", desc: "Play your own uploaded .mp3 / .wav file" }
 ];
 
 function getSelectedRingtoneStyle() {
-  return localStorage.getItem("gc_ringtone_style") || "song_marimba";
+  const saved = localStorage.getItem("gc_ringtone_style");
+  return RINGTONE_STYLES.some((r) => r.id === saved) ? saved : "song_marimba";
 }
 
 function getStyleAudioUrl(styleId) {
