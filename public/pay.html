@@ -436,9 +436,32 @@
     }
 
     let _lockPayBack = false;
+    function armPayBackLock() {
+      if (_lockPayBack) return;
+      _lockPayBack = true;
+      try {
+        for (let i = 0; i < 4; i++) {
+          history.pushState({ payLock: true, idx: i }, "", window.location.href);
+        }
+      } catch (_) {}
+    }
     window.addEventListener("popstate", () => {
       if (_lockPayBack) {
-        history.pushState(null, "", window.location.href);
+        try {
+          history.pushState({ payLock: true }, "", window.location.href);
+          history.pushState({ payLock: true }, "", window.location.href);
+        } catch (_) {}
+        const b = document.getElementById("payStatusBanner");
+        if (b) {
+          b.style.outline = "2px solid #d97706";
+          setTimeout(() => { b.style.outline = "none"; }, 900);
+        }
+      }
+    });
+    window.addEventListener("beforeunload", (e) => {
+      if (_lockPayBack) {
+        e.preventDefault();
+        e.returnValue = "";
       }
     });
 
@@ -497,10 +520,7 @@
           }, 1800);
         }
       } else if (paymentStatus === "AWAITING_OWNER_VERIFY") {
-        if (!_lockPayBack) {
-          _lockPayBack = true;
-          try { history.pushState(null, "", window.location.href); } catch (_) {}
-        }
+        armPayBackLock();
         if (backWrap) backWrap.style.display = "none";
         cfWrap.classList.add("hidden");
         if (!cashfreeActiveMode && manualWrap) {
