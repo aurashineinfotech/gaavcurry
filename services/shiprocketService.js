@@ -400,7 +400,7 @@ async function getShiprocketWalletStatus(force = false) {
     configured: true,
     provider: "SHIPROCKET_QUICK",
     balance: Number.isFinite(bal) ? bal : null,
-    lowBalance: Number.isFinite(bal) ? bal < 200 : false,
+    lowBalance: Number.isFinite(bal) ? bal <= 100 : false,
     error: res.ok ? null : (res.error || "Unable to fetch Shiprocket wallet")
   };
   cachedWallet = { at: now, snapshot: snap };

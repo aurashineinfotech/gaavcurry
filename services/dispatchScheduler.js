@@ -25,8 +25,60 @@ const {
   sendWhatsAppMessage,
   bookDelivery,
   testBorzoConnection,
-  getBorzoOrderInfo
+  getBorzoOrderInfo,
+  shiprocketService
 } = require("./integrations");
+
+const SHIPROCKET_LOW_ALERT_PHONES = ["919987659517", "919833628782"];
+let _lastShiprocketAlertMs = 0;
+
+async function checkShiprocketLowBalanceAlert(force = false) {
+  try {
+    if (!shiprocketService?.getShiprocketCreds?.().configured) return;
+    const w = await shiprocketService.getShiprocketWalletStatus(force);
+    if (!w || !w.ok || w.balance === null || w.balance === undefined) return;
+    const bal = Number(w.balance);
+    if (!Number.isFinite(bal)) return;
+
+    if (bal > 100) {
+      // Reset cooldown once wallet is recharged above ₹100
+      if (getKvMeta("shiprocketLowAlertActive")) {
+        setKvMeta("shiprocketLowAlertActive", "");
+      }
+      return;
+    }
+
+    const nowMs = Date.now();
+    const lastSentIso = getKvMeta("lastShiprocketLowAlertAt");
+    const lastSentMs = lastSentIso ? new Date(lastSentIso).getTime() : 0;
+    // Alert once when dropping <= ₹100, and remind at most every 4 hours if still <= ₹100
+    if (nowMs - _lastShiprocketAlertMs < 4 * 60 * 60 * 1000) return;
+    if (lastSentMs && nowMs - lastSentMs < 4 * 60 * 60 * 1000) return;
+
+    _lastShiprocketAlertMs = nowMs;
+    setKvMeta("lastShiprocketLowAlertAt", new Date(nowMs).toISOString());
+    setKvMeta("shiprocketLowAlertActive", "1");
+
+    addOwnerNotification({
+      type: "LOW_BORZO_WALLET",
+      title: `⚠️ Low Shiprocket Wallet: ₹${bal}`,
+      message: `Shiprocket wallet balance (₹${bal}) is ≤ ₹100. WhatsApp alert sent to Poonam Parab & Owner.`
+    });
+
+    const bodyText =
+      `⚠️ *Shiprocket Wallet Low Balance Alert*\n\n` +
+      `Namaskar Poonam Parab ji / Team,\n` +
+      `Gaav Curry ke Shiprocket Quick wallet mein abhi sirf *₹${bal}* bache hain (₹100 ya usse kam).\n\n` +
+      `Kripya jaldi recharge karein taaki delivery orders dispatch hone mein koi rukawat na aaye. 🙏\n` +
+      `🔗 Recharge: https://app.shiprocket.in/seller/billing`;
+
+    for (const ph of SHIPROCKET_LOW_ALERT_PHONES) {
+      try {
+        await sendWhatsAppMessage(ph, { type: "text", text: { body: bodyText } });
+      } catch (_) {}
+    }
+  } catch (_) {}
+}
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000; // UTC+05:30 (India Standard Time, no DST)
 
@@ -958,9 +1010,10 @@ async function processScheduledOrdersTick(now = new Date()) {
       });
     }
 
-    // ================= 9. BACKGROUND BORZO WALLET BALANCE CHECK (EVERY 10 MINS) =================
+    // ================= 9. BACKGROUND WALLET BALANCE CHECK (EVERY 10 MINS) =================
     if (nowMs - _lastWalletCheckMs >= 10 * 60 * 1000) {
       getBorzoWalletStatus(false).catch(() => {});
+      checkShiprocketLowBalanceAlert(false).catch(() => {});
     }
   } catch (err) {
     console.error("Error in processScheduledOrdersTick:", err);
