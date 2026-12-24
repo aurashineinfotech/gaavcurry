@@ -2017,7 +2017,63 @@
       return safe.replace(rx, '<mark style="background:#fef08a; color:#0f172a; border-radius:3px; padding:0 2px;">$1</mark>');
     }
 
-    function scoreDishMatch(d, rawQ) {
+    function phoneticSkeleton(s) {
+      return String(s || "")
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, " ")
+        .replace(/(.)\1+/g, "$1")
+        .replace(/ph/g, "f")
+        .replace(/kh/g, "k")
+        .replace(/bh/g, "b")
+        .replace(/sh/g, "s")
+        .replace(/ch/g, "c")
+        .replace(/ee|ea|ie/g, "i")
+        .replace(/oo|ou/g, "u")
+        .replace(/aa/g, "a")
+        .replace(/w/g, "v")
+        .replace(/y/g, "i")
+        .replace(/z/g, "j")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function editDistance(a, b) {
+      const m = a.length, n = b.length;
+      if (Math.abs(m - n) > 4) return 99;
+      const dp = Array.from({ length: n + 1 }, (_, j) => j);
+      for (let i = 1; i <= m; i++) {
+        let prev = i - 1;
+        dp[0] = i;
+        for (let j = 1; j <= n; j++) {
+          const tmp = dp[j];
+          dp[j] = a[i - 1] === b[j - 1] ? prev : 1 + Math.min(prev, dp[j], dp[j - 1]);
+          prev = tmp;
+        }
+      }
+      return dp[n];
+    }
+
+    function fuzzyTokenScore(tok, words, fullStr, skelTok, skelWords) {
+      if (fullStr.includes(tok)) return 100;
+      if (skelTok.length >= 2 && skelWords.some((w) => w.includes(skelTok))) return 80;
+      let best = -1;
+      const maxDist = tok.length <= 4 ? 1 : tok.length <= 8 ? 2 : 3;
+      for (let i = 0; i < words.length; i++) {
+        const w = words[i];
+        if (!w) continue;
+        if (tok.length >= 3 && w.startsWith(tok.slice(0, 3))) best = Math.max(best, 55);
+        const d1 = editDistance(tok, w);
+        if (d1 <= maxDist) best = Math.max(best, 75 - d1 * 18);
+        const sw = skelWords[i] || "";
+        if (sw && skelTok.length >= 2) {
+          const d2 = editDistance(skelTok, sw);
+          if (d2 <= maxDist) best = Math.max(best, 70 - d2 * 15);
+        }
+      }
+      return best;
+    }
+
+    function scoreDishMatch(d, rawQ, allowLoose = false) {
       const normQ = normalizeSearchText(rawQ);
       if (!normQ) return 0;
       const tokens = normQ.split(/\s+/).filter(Boolean);
@@ -2025,17 +2081,38 @@
       const normCat = normalizeSearchText((d.category || "") + " " + (d.subCategory || "") + " " + (d.cuisine || ""));
       const normDesc = normalizeSearchText((d.description || "") + " " + (d.marathi || ""));
       const fullText = `${normName} ${normCat} ${normDesc}`;
+      const nameWords = normName.split(/\s+/).filter(Boolean);
+      const allWords = fullText.split(/\s+/).filter(Boolean);
+      const skelNameWords = phoneticSkeleton(normName).split(/\s+/).filter(Boolean);
+      const skelAllWords = phoneticSkeleton(fullText).split(/\s+/).filter(Boolean);
+
+      let fuzzySum = 0;
+      let matchedTokens = 0;
       for (const tok of tokens) {
-        if (!fullText.includes(tok)) return -1;
+        const skelTok = phoneticSkeleton(tok);
+        const nameHit = fuzzyTokenScore(tok, nameWords, normName, skelTok, skelNameWords);
+        const anyHit = nameHit >= 0 ? nameHit : fuzzyTokenScore(tok, allWords, fullText, skelTok, skelAllWords);
+        if (anyHit >= 0) {
+          matchedTokens++;
+          fuzzySum += (nameHit >= 0 ? anyHit * 1.5 : anyHit);
+        } else if (!allowLoose && tokens.length === 1) {
+          return -1;
+        }
       }
+      if (matchedTokens === 0 && !allowLoose) return -1;
+
       const isOrderable = Boolean(d.inStock && Number(d.price) > 0);
       let score = isOrderable ? 10000 : 0;
-      if (normName.startsWith(normQ)) score += 500;
-      else if (new RegExp(`(?:^|\\s)${escapeRegExp(normQ)}`).test(normName)) score += 300;
-      else if (tokens.every((t) => normName.includes(t))) score += 200;
-      else if (tokens.some((t) => normName.includes(t))) score += 100;
-      if (tokens.some((t) => normCat.includes(t))) score += 60;
-      if (tokens.some((t) => normDesc.includes(t))) score += 20;
+      if (normName.startsWith(normQ)) score += 600;
+      else if (new RegExp(`(?:^|\\s)${escapeRegExp(normQ)}`).test(normName)) score += 350;
+      score += matchedTokens * 120 + fuzzySum;
+      if (allowLoose && matchedTokens === 0) {
+        // Character overlap fallback so similar dishes still rank above random ones
+        const qChars = new Set(normQ.replace(/\s+/g, "").split(""));
+        let overlap = 0;
+        for (const ch of qChars) if (normName.includes(ch)) overlap++;
+        score += overlap * 10 + (d.isThali ? 15 : 0);
+      }
       return score;
     }
 
@@ -2427,14 +2504,23 @@
       const catField = webState.activeCuisine === "ALL" ? "category" : "subCategory";
 
       let list;
+      let isLooseFallback = false;
       if (q) {
-        // Global Search across entire menu while respecting Veg Only
-        list = webState.menu
-          .filter((d) => !webState.vegOnly || d.isVeg)
-          .map((d) => ({ dish: d, score: scoreDishMatch(d, rawQ) }))
+        // Global Smart Fuzzy Search across entire menu while respecting Veg Only
+        const vegPool = webState.menu.filter((d) => !webState.vegOnly || d.isVeg);
+        list = vegPool
+          .map((d) => ({ dish: d, score: scoreDishMatch(d, rawQ, false) }))
           .filter((x) => x.score >= 0)
           .sort((a, b) => b.score - a.score)
           .map((x) => x.dish);
+        if (list.length === 0 && vegPool.length > 0) {
+          isLooseFallback = true;
+          list = vegPool
+            .map((d) => ({ dish: d, score: scoreDishMatch(d, rawQ, true) }))
+            .sort((a, b) => b.score - a.score)
+            .slice(0, 10)
+            .map((x) => x.dish);
+        }
       } else {
         list = webState.menu.filter((d) => {
           if (webState.vegOnly && !d.isVeg) return false;
@@ -2454,7 +2540,10 @@
       }
 
       if (q) {
-        box.innerHTML = list.map((d) => renderDishCardHtml(d, rawQ)).join("");
+        const hint = isLooseFallback
+          ? `<div style="font-size:0.76rem; font-weight:700; color:#64748b; padding:4px 2px 6px;">🔍 Closest matches for "<strong>${esc(rawQ)}</strong>"</div>`
+          : "";
+        box.innerHTML = hint + list.map((d) => renderDishCardHtml(d, rawQ)).join("");
         return;
       }
 
