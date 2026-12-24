@@ -2448,9 +2448,7 @@
       }
 
       if (countEl) {
-        countEl.textContent = q
-          ? `${list.length} dish${list.length === 1 ? "" : "es"} (All Menu)`
-          : `${list.length} dish${list.length === 1 ? "" : "es"}`;
+        countEl.textContent = "";
       }
 
       if (list.length === 0) {
@@ -2473,7 +2471,6 @@
           return `
             <div id="${catSlug(cat)}" class="cat-section-header">
               <span class="cat-section-title">${esc(cat)}</span>
-              <span class="cat-section-count">${catItems.length}</span>
             </div>
             ${catItems.map((d) => renderDishCardHtml(d)).join("")}
           `;
@@ -2481,7 +2478,6 @@
         const unavailableSection = unavailableList.length > 0 ? `
           <div id="cat-sec-unavailable" class="cat-section-header" style="margin-top:18px; border-top:1px dashed #cbd5e1; padding-top:12px;">
             <span class="cat-section-title" style="color:#64748b;">⏳ Sold Out &amp; Seasonal</span>
-            <span class="cat-section-count">${unavailableList.length}</span>
           </div>
           ${unavailableList.map((d) => renderDishCardHtml(d)).join("")}
         ` : "";
