@@ -51,16 +51,18 @@
       align-items: center;
       gap: 6px;
     }
-    .hero h1 { font-size: 0.9rem; font-weight: 800; letter-spacing: -0.01em; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .hero p { font-size: 0.65rem; color: #a7f3d0; margin-top: 1px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hero h1 { font-size: 0.94rem; font-weight: 800; letter-spacing: -0.01em; line-height: 1.2; }
+    .hero p { font-size: 0.65rem; color: #a7f3d0; margin-top: 1px; line-height: 1.2; }
     .status-pill {
-      font-size: 0.65rem;
+      display: inline-block;
+      font-size: 0.62rem;
       font-weight: 800;
-      padding: 3px 8px;
+      padding: 2px 7px;
       border-radius: 999px;
       background: rgba(255,255,255,0.16);
       border: 1px solid rgba(255,255,255,0.28);
       white-space: nowrap;
+      margin-top: 3px;
     }
     .search-row {
       max-width: 760px;
@@ -469,18 +471,21 @@
 </head>
 <body>
   <header class="hero">
-    <div class="hero-top">
-      <div style="display:flex; align-items:center; gap:7px; min-width:0; flex:1;">
-        <img src="/gaavcurry-logo.png" alt="Gaav Curry" style="height:28px; width:auto; background:#fff; padding:2px 5px; border-radius:7px; box-shadow:0 2px 6px rgba(0,0,0,0.16); flex-shrink:0;" />
+    <div class="hero-top" style="align-items:flex-start;">
+      <div style="display:flex; align-items:flex-start; gap:8px; min-width:0; flex:1;">
+        <img src="/gaavcurry-logo.png" alt="Gaav Curry" style="height:32px; width:auto; background:#fff; padding:2px 6px; border-radius:8px; box-shadow:0 2px 6px rgba(0,0,0,0.16); flex-shrink:0; margin-top:2px;" />
         <div style="min-width:0; flex:1;">
           <h1>Gaav Curry • Chav Maharashtrachi</h1>
           <p>Operated by <strong>Parampara Foods</strong></p>
+          <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap; margin-top:3px;">
+            <span id="storeStatusPill" class="status-pill" style="margin-top:0;">🟢 Open</span>
+            <span id="dineInHeroBadge" style="display:none; background:#fef3c7; color:#92400e; padding:2px 7px; border-radius:999px; font-size:0.62rem; font-weight:800; white-space:nowrap;">🍽️ Dine-In</span>
+          </div>
         </div>
       </div>
-      <div style="display:flex; gap:5px; align-items:center; flex-shrink:0;">
-        <button type="button" id="btnMyOrders" onclick="openMyOrdersModal()" style="display:none; background:#fff; color:#065f46; border:1.5px solid #a7f3d0; padding:3px 7px; border-radius:999px; font-size:0.66rem; font-weight:800; cursor:pointer; white-space:nowrap;">📦 (<span id="myOrdersCount">0</span>)</button>
-        <span id="dineInHeroBadge" style="display:none; background:#fef3c7; color:#92400e; padding:3px 7px; border-radius:999px; font-size:0.65rem; font-weight:800; white-space:nowrap;">🍽️ Dine-In</span>
-        <span id="storeStatusPill" class="status-pill">🟢 Open</span>
+      <div style="display:flex; flex-direction:column; gap:4px; align-items:flex-end; flex-shrink:0;">
+        <button type="button" id="btnMyOrders" onclick="openMyOrdersModal()" style="display:inline-flex; align-items:center; gap:3px; background:#fff; color:#065f46; border:1px solid #a7f3d0; padding:3px 8px; border-radius:999px; font-size:0.66rem; font-weight:800; cursor:pointer; white-space:nowrap;">📦 Orders (<span id="myOrdersCount">0</span>)</button>
+        <button type="button" onclick="openCartAndChangeAddress()" style="display:inline-flex; align-items:center; gap:3px; background:rgba(255,255,255,0.16); color:#fff; border:1px solid rgba(255,255,255,0.34); padding:3px 8px; border-radius:999px; font-size:0.66rem; font-weight:800; cursor:pointer; white-space:nowrap;">📍 Address</button>
       </div>
     </div>
     <div class="search-row">
