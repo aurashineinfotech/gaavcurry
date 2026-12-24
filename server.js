@@ -1996,6 +1996,43 @@ app.post("/api/public/order/:orderId/claim-paid", async (req, res) => {
   });
 });
 
+app.post("/api/public/order/:orderId/cancel", (req, res) => {
+  const { orderId } = req.params;
+  const order = (db.orders || []).find((o) => o.orderId === orderId);
+  if (!order) return res.status(404).json({ ok: false, error: "Order not found." });
+
+  const accessKey = req.query.k || req.body?.k;
+  if (!verifyInvoiceAccessKey(order.orderId, accessKey, db, saveDb)) {
+    return res.status(403).json({ ok: false, error: "Invalid payment link key." });
+  }
+  if (order.payment?.status === "PAID" || ["Delivered", "Out for Delivery", "Partner Picked Up"].includes(order.status)) {
+    return res.status(400).json({ ok: false, error: "Paid or dispatched orders cannot be cancelled here." });
+  }
+
+  order.status = "Cancelled";
+  order.cancelledBy = "Customer (I don't wish to continue)";
+  order.cancelledAt = new Date().toISOString();
+  if (!order.payment) order.payment = {};
+  order.payment.status = "EXPIRED";
+  try {
+    restoreInventoryForOrder(order, "Customer Cancelled");
+  } catch (_) {}
+  upsertSingleOrder(order);
+
+  addOwnerNotification({
+    type: "ORDER_CANCELLED",
+    orderId: order.orderId,
+    title: `❌ Order Cancelled by Customer • #${order.orderId}`,
+    message: `${order.customer?.name || "Customer"} chose "I don't wish to continue" on the payment page.`
+  });
+
+  return res.json({
+    ok: true,
+    status: order.status,
+    paymentStatus: "EXPIRED"
+  });
+});
+
 app.get("/api/pay/:orderId", async (req, res) => {
   const { orderId } = req.params;
   const order = (db.orders || []).find((o) => o.orderId === orderId);

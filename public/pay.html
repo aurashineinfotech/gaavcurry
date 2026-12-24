@@ -258,6 +258,7 @@
         <div style="display:flex; flex-direction:column; gap:8px;">
           <a id="manualUpiAppLink" href="#" style="display:block; padding:11px 10px; border-radius:10px; background:#eff6ff; border:1px solid #93c5fd; color:#1e40af; text-decoration:none; font-weight:800; font-size:clamp(0.76rem, 3.4vw, 0.86rem); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">📱 Open UPI App (GPay / PhonePe / Paytm)</a>
           <button type="button" id="btnClaimPaid" class="btn-confirm-paid" style="background:#065f46;" onclick="claimManualPaid()">✅ I Have Paid</button>
+          <button type="button" id="btnCancelUnpaidOrder" onclick="openCancelOrderModal()" style="width:100%; padding:10px; border-radius:10px; border:1px solid #fecaca; background:#fef2f2; color:#b91c1c; font-size:0.84rem; font-weight:800; cursor:pointer;">❌ Cancel Order</button>
         </div>
       </div>
 
@@ -287,6 +288,25 @@
       <button type="button" onclick="closeRejectedModal()" style="width:100%; background:#dc2626; color:#fff; border:none; border-radius:10px; padding:11px; font-size:0.9rem; font-weight:800; cursor:pointer;">
         OK, Pay Again
       </button>
+    </div>
+  </div>
+
+  <!-- Cancel Unpaid Order Confirmation Modal -->
+  <div id="cancelOrderModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.68); z-index:999; align-items:center; justify-content:center; padding:16px;" onclick="if(event.target===this)closeCancelOrderModal()">
+    <div style="width:100%; max-width:350px; background:#fff; border-radius:18px; padding:20px 18px; text-align:center; box-shadow:0 20px 40px rgba(0,0,0,0.35); border:2px solid #fecaca;">
+      <div style="font-size:2.1rem; line-height:1; margin-bottom:8px;">❌</div>
+      <div style="font-size:1.05rem; font-weight:800; color:#0f172a; margin-bottom:6px;">Cancel Order?</div>
+      <div style="font-size:0.85rem; color:#475569; font-weight:600; line-height:1.45; margin-bottom:16px;">
+        Are you sure you want to cancel this order?
+      </div>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <button type="button" id="btnConfirmCancelOrder" onclick="confirmCancelOrder()" style="width:100%; background:#dc2626; color:#fff; border:none; border-radius:10px; padding:11px; font-size:0.88rem; font-weight:800; cursor:pointer;">
+          I Don't Wish to Continue
+        </button>
+        <button type="button" onclick="closeCancelOrderModal()" style="width:100%; background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; border-radius:10px; padding:10px; font-size:0.86rem; font-weight:800; cursor:pointer;">
+          Keep Order &amp; Pay
+        </button>
+      </div>
     </div>
   </div>
 
@@ -494,6 +514,43 @@
           banner.className = "status-box hidden";
         }
         startAutoPolling();
+      }
+    }
+
+    function openCancelOrderModal() {
+      const m = document.getElementById("cancelOrderModal");
+      if (m) m.style.display = "flex";
+    }
+    function closeCancelOrderModal() {
+      const m = document.getElementById("cancelOrderModal");
+      if (m) m.style.display = "none";
+    }
+    async function confirmCancelOrder() {
+      const btn = document.getElementById("btnConfirmCancelOrder");
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "⏳ Cancelling...";
+      }
+      try {
+        const res = await fetch(`/api/public/order/${encodeURIComponent(orderId)}/cancel${querySuffix}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ k: keyParam })
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          closeCancelOrderModal();
+          renderPaymentState("EXPIRED", "Cancelled", null);
+        } else {
+          alert("⚠️ " + (data.error || "Could not cancel order."));
+        }
+      } catch (err) {
+        alert("Network error: " + err.message);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "I Don't Wish to Continue";
+        }
       }
     }
 
