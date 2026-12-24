@@ -37,7 +37,7 @@
     .hero {
       background: linear-gradient(135deg, #064e3b 0%, #047857 100%);
       color: #fff;
-      padding: calc(16px + env(safe-area-inset-top)) 16px 14px;
+      padding: calc(8px + env(safe-area-inset-top)) 12px 9px;
       position: sticky;
       top: 0;
       z-index: 40;
@@ -49,14 +49,14 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 10px;
+      gap: 6px;
     }
-    .hero h1 { font-size: 1.15rem; font-weight: 800; letter-spacing: -0.01em; }
-    .hero p { font-size: 0.76rem; color: #a7f3d0; margin-top: 2px; }
+    .hero h1 { font-size: 0.9rem; font-weight: 800; letter-spacing: -0.01em; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hero p { font-size: 0.65rem; color: #a7f3d0; margin-top: 1px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .status-pill {
-      font-size: 0.72rem;
+      font-size: 0.65rem;
       font-weight: 800;
-      padding: 4px 10px;
+      padding: 3px 8px;
       border-radius: 999px;
       background: rgba(255,255,255,0.16);
       border: 1px solid rgba(255,255,255,0.28);
@@ -64,28 +64,28 @@
     }
     .search-row {
       max-width: 760px;
-      margin: 10px auto 0;
+      margin: 7px auto 0;
       display: flex;
-      gap: 8px;
+      gap: 6px;
     }
     .search-input {
       flex: 1;
-      padding: 9px 12px;
-      border-radius: 10px;
+      padding: 7px 10px;
+      border-radius: 8px;
       border: none;
       font-family: inherit;
-      font-size: 0.85rem;
+      font-size: 15px;
       font-weight: 600;
       outline: none;
     }
     .veg-btn {
-      padding: 0 12px;
-      border-radius: 10px;
+      padding: 0 10px;
+      border-radius: 8px;
       border: 1.5px solid rgba(255,255,255,0.4);
       background: rgba(255,255,255,0.12);
       color: #fff;
       font-family: inherit;
-      font-size: 0.76rem;
+      font-size: 0.72rem;
       font-weight: 800;
       cursor: pointer;
       white-space: nowrap;
@@ -460,7 +460,7 @@
     }
     .menu-popover-item.active .menu-popover-count { color: var(--primary); }
     @media (max-width: 480px) {
-      .hero-top { flex-wrap: wrap; }
+      .hero-top { flex-wrap: nowrap; }
       #checkoutModal form div[style*="grid-template-columns:1fr 1fr"] {
         grid-template-columns: 1fr !important;
       }
@@ -470,16 +470,16 @@
 <body>
   <header class="hero">
     <div class="hero-top">
-      <div style="display:flex; align-items:center; gap:10px;">
-        <img src="/gaavcurry-logo.png" alt="Gaav Curry" style="height:44px; width:auto; background:#fff; padding:4px 8px; border-radius:10px; box-shadow:0 2px 8px rgba(0,0,0,0.18);" />
-        <div>
+      <div style="display:flex; align-items:center; gap:7px; min-width:0; flex:1;">
+        <img src="/gaavcurry-logo.png" alt="Gaav Curry" style="height:28px; width:auto; background:#fff; padding:2px 5px; border-radius:7px; box-shadow:0 2px 6px rgba(0,0,0,0.16); flex-shrink:0;" />
+        <div style="min-width:0; flex:1;">
           <h1>Gaav Curry • Chav Maharashtrachi</h1>
           <p>Operated by <strong>Parampara Foods</strong></p>
         </div>
       </div>
-      <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; justify-content:flex-end;">
-        <button type="button" id="btnMyOrders" onclick="openMyOrdersModal()" style="display:none; background:#fff; color:#065f46; border:1.5px solid #a7f3d0; padding:5px 10px; border-radius:999px; font-size:0.75rem; font-weight:800; cursor:pointer;">📦 My Orders (<span id="myOrdersCount">0</span>)</button>
-        <span id="dineInHeroBadge" style="display:none; background:#fef3c7; color:#92400e; padding:4px 10px; border-radius:999px; font-size:0.74rem; font-weight:800;">🍽️ Dine-In</span>
+      <div style="display:flex; gap:5px; align-items:center; flex-shrink:0;">
+        <button type="button" id="btnMyOrders" onclick="openMyOrdersModal()" style="display:none; background:#fff; color:#065f46; border:1.5px solid #a7f3d0; padding:3px 7px; border-radius:999px; font-size:0.66rem; font-weight:800; cursor:pointer; white-space:nowrap;">📦 (<span id="myOrdersCount">0</span>)</button>
+        <span id="dineInHeroBadge" style="display:none; background:#fef3c7; color:#92400e; padding:3px 7px; border-radius:999px; font-size:0.65rem; font-weight:800; white-space:nowrap;">🍽️ Dine-In</span>
         <span id="storeStatusPill" class="status-pill">🟢 Open</span>
       </div>
     </div>
