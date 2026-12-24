@@ -1230,6 +1230,13 @@ app.post("/api/public/calculate-bill", async (req, res) => {
     locationForCalc = await applyLiveDeliveryQuoteToLocation(resolved, { address, lat, lng, subtotal: prelim.subtotal || 0 });
   }
 
+  if (!Array.isArray(items) || items.length === 0 || items.some((it) => !Number.isFinite(Number(it?.qty)) || Number(it.qty) <= 0 || Number(it.qty) > 50)) {
+    return res.status(400).json({
+      ok: false,
+      error: "Invalid item quantity. Quantity must be between 1 and 50."
+    });
+  }
+
   const pricing = calculateCartPricing({
     items,
     location: locationForCalc,
@@ -1289,7 +1296,8 @@ app.post("/api/public/web-order", async (req, res) => {
     : "";
 
   const cleanPhoneDigits = String(phone || "").replace(/\D/g, "");
-  if (!name.trim() || cleanPhoneDigits.length < 10 || (!isPickupOrDineIn && !address.trim())) {
+  const isValidIndianPhone = /^(?:91|0)?\d{10}$/.test(cleanPhoneDigits);
+  if (!name.trim() || !isValidIndianPhone || (!isPickupOrDineIn && !address.trim())) {
     return res.status(400).json({
       ok: false,
       error: isPickupOrDineIn
@@ -1362,6 +1370,13 @@ app.post("/api/public/web-order", async (req, res) => {
       });
     }
     resolvedLoc = await applyLiveDeliveryQuoteToLocation(resolvedLoc, { address: address.trim(), lat, lng, subtotal: prelimOrder.subtotal || 0 });
+  }
+
+  if (!Array.isArray(items) || items.length === 0 || items.some((it) => !Number.isFinite(Number(it?.qty)) || Number(it.qty) <= 0 || Number(it.qty) > 50)) {
+    return res.status(400).json({
+      ok: false,
+      error: "Invalid item quantity. Quantity must be between 1 and 50."
+    });
   }
 
   const pricing = calculateCartPricing({
@@ -2945,6 +2960,13 @@ app.get("/api/public/reverse-geocode", async (req, res) => {
 
 app.post("/api/cart/calculate", (req, res) => {
   const { items = [], areaId = "chandivali", location = null, address = "", thaliSharing = null } = req.body;
+  if (!Array.isArray(items) || items.length === 0 || items.some((it) => !Number.isFinite(Number(it?.qty)) || Number(it.qty) <= 0 || Number(it.qty) > 50)) {
+    return res.status(400).json({
+      ok: false,
+      error: "Invalid item quantity. Quantity must be between 1 and 50."
+    });
+  }
+
   const pricing = calculateCartPricing({ items, areaId, location, address, thaliSharing });
   res.json({
     ok: true,
@@ -3009,6 +3031,13 @@ app.post("/api/orders", async (req, res) => {
       lat: customer.lat,
       lng: customer.lng,
       subtotal: prelimPos.subtotal || 0
+    });
+  }
+
+  if (!Array.isArray(items) || items.length === 0 || items.some((it) => !Number.isFinite(Number(it?.qty)) || Number(it.qty) <= 0 || Number(it.qty) > 50)) {
+    return res.status(400).json({
+      ok: false,
+      error: "Invalid item quantity. Quantity must be between 1 and 50."
     });
   }
 
