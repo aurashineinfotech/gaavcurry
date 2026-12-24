@@ -506,7 +506,6 @@
     </div>
   </div>
 
-  <div class="cats-strip" id="categoryStrip"></div>
 
   <!-- Order Mode Switcher Bar (Delivery / Takeaway; Dine-In auto-selected via Table QR) -->
   <div id="orderModeBarWrap" style="max-width:980px; margin:10px auto 0; padding:0 14px;">
@@ -1866,12 +1865,14 @@
 
     function renderCategories() {
       const strip = document.getElementById("categoryStrip");
-      const cats = getActiveCategoryList();
-      strip.innerHTML = cats.map((cat) => `
-        <button type="button" class="cat-chip ${webState.activeCategory === cat ? "active" : ""}" onclick="selectCat('${esc(cat)}')">
-          ${cat === "ALL" ? (webState.activeCuisine === "ALL" ? "🍽️ All Dishes" : `🍽️ All ${esc(webState.activeCuisine)}`) : esc(cat)}
-        </button>
-      `).join("");
+      if (strip) {
+        const cats = getActiveCategoryList();
+        strip.innerHTML = cats.map((cat) => `
+          <button type="button" class="cat-chip ${webState.activeCategory === cat ? "active" : ""}" onclick="selectCat('${esc(cat)}')">
+            ${cat === "ALL" ? (webState.activeCuisine === "ALL" ? "🍽️ All Dishes" : `🍽️ All ${esc(cat)}`) : esc(cat)}
+          </button>
+        `).join("");
+      }
       renderMenuPopover();
     }
 
