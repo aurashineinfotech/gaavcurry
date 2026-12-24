@@ -398,6 +398,61 @@ app.use((err, req, res, next) => {
   }
   next(err);
 });
+const DEFAULT_ALLOWED_ADMIN_IPS = [
+  "103.212.143.128",
+  "2409:40c0:1020:c7fa:20e5:c293:f17e:41be",
+  "114.79.178.18",
+  "111.125.235.162",
+  "206.84.225.83",
+  "114.79.136.242",
+  "49.36.114.215",
+  "103.112.8.66",
+  "111.125.210.143",
+  "2401:4900:abab:a676:1d01:781b:3c38:86a2",
+  "49.36.112.117",
+  "125.23.156.194",
+  "15.206.45.168",
+  "2402:e280:3d28:25d:98b2:20c3:8c41:ffce",
+  "45.250.47.128",
+  "2409:40c0:1066:d8c8:88ad:166a:d6a9:c570",
+  "2402:e280:3d28:25d:9c8:f39:13cb:6789"
+];
+
+function normalizeClientIp(rawIp) {
+  let s = String(rawIp || "").trim().toLowerCase();
+  if (s.startsWith("::ffff:")) s = s.slice(7);
+  return s;
+}
+
+function getAllowedAdminIps() {
+  if (!db.config) db.config = {};
+  if (!Array.isArray(db.config.allowedAdminIps)) {
+    db.config.allowedAdminIps = [...DEFAULT_ALLOWED_ADMIN_IPS];
+    if (db.config.ipWhitelistEnabled === undefined) db.config.ipWhitelistEnabled = true;
+    saveKvKey("config", db.config);
+  }
+  return db.config.allowedAdminIps.map(normalizeClientIp).filter(Boolean);
+}
+
+function isAllowedAdminIp(req) {
+  if (db.config?.ipWhitelistEnabled === false) return true;
+  const { ip } = getClientInfo(req);
+  const norm = normalizeClientIp(ip);
+  if (norm === "127.0.0.1" || norm === "::1" || norm === "localhost") return true;
+  const allowed = getAllowedAdminIps();
+  return allowed.includes(norm);
+}
+
+// Restrict Admin Portal ("/" & "/index.html") strictly to whitelisted IPs; redirect everyone else straight to /order
+app.use((req, res, next) => {
+  if ((req.method === "GET" || req.method === "HEAD") && (req.path === "/" || req.path === "/index.html")) {
+    if (!isAllowedAdminIp(req)) {
+      return res.redirect(302, "/order");
+    }
+  }
+  next();
+});
+
 app.use(
   express.static(path.join(__dirname, "public"), {
     dotfiles: "deny",
@@ -500,6 +555,9 @@ function extractOwnerToken(req) {
 
 app.get("/api/auth/status", (req, res) => {
   res.setHeader("Set-Cookie", "gc_owner_token=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax");
+  if (!isAllowedAdminIp(req)) {
+    return res.status(403).json({ ok: false, code: "IP_NOT_ALLOWED", authenticated: false });
+  }
   const token = extractOwnerToken(req);
   const sess = getValidSession(token);
   res.json({
@@ -511,6 +569,10 @@ app.get("/api/auth/status", (req, res) => {
 });
 
 app.post("/api/auth/login", (req, res) => {
+  if (!isAllowedAdminIp(req)) {
+    addAuditLog({ action: "BLOCKED_IP_LOGIN", status: "ALERT", details: "Admin login blocked (IP not in whitelist)", req });
+    return res.status(403).json({ ok: false, code: "IP_NOT_ALLOWED", error: "Access restricted to authorized IPs." });
+  }
   const { pin } = req.body || {};
   const enteredPin = String(pin || "").trim();
   const ownerPin = getOwnerPin();
@@ -776,6 +838,44 @@ app.post("/api/auth/staff-pin", requireAdmin, (req, res) => {
     staffPin: getStaffPin(),
     staffLoginEnabled: isStaffLoginEnabled(),
     revokedCount
+  });
+});
+
+app.get("/api/security/allowed-ips", requireAdmin, (req, res) => {
+  const { ip } = getClientInfo(req);
+  res.json({
+    ok: true,
+    enabled: db.config?.ipWhitelistEnabled !== false,
+    currentIp: normalizeClientIp(ip),
+    ips: getAllowedAdminIps()
+  });
+});
+
+app.post("/api/security/allowed-ips", requireAdmin, (req, res) => {
+  const { action, ip, enabled } = req.body || {};
+  if (!db.config) db.config = {};
+  const list = getAllowedAdminIps();
+  if (typeof enabled === "boolean") {
+    db.config.ipWhitelistEnabled = enabled;
+  }
+  const target = normalizeClientIp(ip);
+  if (action === "ADD" && target) {
+    if (!list.includes(target)) list.push(target);
+    db.config.allowedAdminIps = list;
+  } else if (action === "REMOVE" && target) {
+    const cur = normalizeClientIp(getClientInfo(req).ip);
+    if (target === cur) {
+      return res.status(400).json({ ok: false, error: "Cannot remove your own current PC IP." });
+    }
+    db.config.allowedAdminIps = list.filter((x) => x !== target);
+  }
+  saveKvKey("config", db.config);
+  addAuditLog({ action: "IP_WHITELIST_UPDATED", status: "INFO", details: `${action || "TOGGLE"} ${target || ""} (enabled=${db.config.ipWhitelistEnabled !== false})`, req });
+  res.json({
+    ok: true,
+    enabled: db.config.ipWhitelistEnabled !== false,
+    currentIp: normalizeClientIp(getClientInfo(req).ip),
+    ips: getAllowedAdminIps()
   });
 });
 

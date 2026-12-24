@@ -3142,6 +3142,25 @@
           </form>
         </div>
 
+        <!-- Allowed Admin IPs Whitelist Card -->
+        <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:10px; padding:14px; margin-bottom:16px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+            <div>
+              <h4 style="font-size:0.88rem; margin:0; color:#065f46;">🔒 Allowed Admin IPs (Unauthorized IPs → /order)</h4>
+              <span style="font-size:0.74rem; color:#475569;">Your IP: <strong id="currentAdminIpLabel" style="font-family:monospace; color:#065f46;">...</strong></span>
+            </div>
+            <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-size:0.78rem; font-weight:800; color:#065f46;">
+              <input type="checkbox" id="ipWhitelistToggle" checked onchange="toggleIpWhitelist(this.checked)" />
+              <span>IP Lock ON</span>
+            </label>
+          </div>
+          <div style="display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+            <input type="text" id="newAllowedIpInput" placeholder="Enter IPv4 or IPv6 address to allow..." style="flex:1; min-width:180px; padding:7px 10px; border:1px solid #86efac; border-radius:8px; font-size:0.82rem; font-family:monospace;" />
+            <button type="button" onclick="addAllowedAdminIp()" class="btn-action-primary" style="padding:7px 14px; font-size:0.8rem;">➕ Allow IP</button>
+          </div>
+          <div id="allowedIpsList" style="display:flex; flex-wrap:wrap; gap:6px; max-height:140px; overflow-y:auto;"></div>
+        </div>
+
         <h4 style="font-size:0.88rem; margin-bottom:8px; color:#0f172a;">🕵️ Recent Role, IP &amp; Activity Logs</h4>
         <div id="auditLogsList" style="max-height:280px; overflow-y:auto; display:flex; flex-direction:column; gap:8px;">
           <div style="color:#64748b; font-size:0.82rem;">Loading audit logs...</div>
@@ -3265,6 +3284,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=20261224rt7"></script>
+  <script src="/app.js?v=20261224rt8"></script>
 </body>
 </html>

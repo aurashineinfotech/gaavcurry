@@ -1008,6 +1008,8 @@ window.openSecurityAuditModal = async function () {
     }
   } catch (_) {}
 
+  loadAllowedAdminIpsUi();
+
   const list = document.getElementById("auditLogsList");
   if (!list) return;
   list.innerHTML = `<div style="color:#64748b; font-size:0.82rem;">Loading IP &amp; activity logs...</div>`;
@@ -1087,6 +1089,65 @@ window.submitChangeOwnerPin = async function (e) {
   } catch (err) {
     alert("Error: " + err.message);
   }
+};
+
+window.loadAllowedAdminIpsUi = async function () {
+  try {
+    const res = await fetch("/api/security/allowed-ips");
+    const data = await res.json();
+    if (!res.ok || !data.ok) return;
+    const lbl = document.getElementById("currentAdminIpLabel");
+    if (lbl) lbl.textContent = data.currentIp || "";
+    const tog = document.getElementById("ipWhitelistToggle");
+    if (tog) tog.checked = data.enabled !== false;
+    const wrap = document.getElementById("allowedIpsList");
+    if (!wrap) return;
+    wrap.innerHTML = (data.ips || []).map((ip) => {
+      const isMe = ip === data.currentIp;
+      return `<span style="display:inline-flex; align-items:center; gap:5px; background:#fff; border:1px solid #86efac; border-radius:999px; padding:3px 9px; font-size:0.72rem; font-family:monospace; color:#0f172a;">
+        ${escapeHtml(ip)}${isMe ? " (You)" : ""}
+        ${isMe ? "" : `<button type="button" onclick="removeAllowedAdminIp('${escapeHtml(ip)}')" style="border:none; background:none; color:#dc2626; cursor:pointer; font-weight:800; padding:0 2px;" title="Remove IP">✕</button>`}
+      </span>`;
+    }).join("");
+  } catch (_) {}
+};
+
+window.addAllowedAdminIp = async function () {
+  const inp = document.getElementById("newAllowedIpInput");
+  const ip = inp?.value.trim() || "";
+  if (!ip) return;
+  const res = await fetch("/api/security/allowed-ips", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "ADD", ip })
+  });
+  const data = await res.json();
+  if (res.ok && data.ok) {
+    if (inp) inp.value = "";
+    loadAllowedAdminIpsUi();
+  } else {
+    alert("⚠️ " + (data.error || "Could not add IP"));
+  }
+};
+
+window.removeAllowedAdminIp = async function (ip) {
+  const res = await fetch("/api/security/allowed-ips", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "REMOVE", ip })
+  });
+  const data = await res.json();
+  if (res.ok && data.ok) loadAllowedAdminIpsUi();
+  else alert("⚠️ " + (data.error || "Could not remove IP"));
+};
+
+window.toggleIpWhitelist = async function (enabled) {
+  await fetch("/api/security/allowed-ips", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled: Boolean(enabled) })
+  });
+  loadAllowedAdminIpsUi();
 };
 
 window.revokeDeviceSession = async function (id) {
