@@ -460,6 +460,7 @@
       }
 
       if (paymentStatus === "PAID") {
+        try { localStorage.removeItem("gaavcurry_web_draft_v1"); } catch (_) {}
         cfWrap.classList.add("hidden");
         if (manualWrap) manualWrap.classList.add("hidden");
         banner.className = "status-box status-paid";
