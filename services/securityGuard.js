@@ -150,6 +150,27 @@ function verifyInvoiceAccessKey(orderId, providedKey, db, saveDbFn) {
 }
 
 /**
+ * Computes & verifies an HMAC-SHA256 access key bound to a customer's phone number
+ * so personalized menu/order-history links cannot be enumerated by changing ?phone=.
+ */
+function computeCustomerAccessKey(phone, db, saveDbFn) {
+  const cleanDigits = String(phone || "").replace(/\D/g, "");
+  const secret = getInvoiceSigningSecret(db, saveDbFn);
+  return crypto
+    .createHmac("sha256", secret)
+    .update(`CUSTOMER:${cleanDigits}`)
+    .digest("hex")
+    .slice(0, 14);
+}
+
+function verifyCustomerAccessKey(phone, providedKey, db, saveDbFn) {
+  const cleanDigits = String(phone || "").replace(/\D/g, "");
+  if (!cleanDigits || !providedKey) return false;
+  const expected = computeCustomerAccessKey(cleanDigits, db, saveDbFn);
+  return timingSafeEqualStr(String(providedKey).trim(), expected);
+}
+
+/**
  * Verifies Meta WhatsApp Cloud API x-hub-signature-256 against WHATSAPP_APP_SECRET or META_APP_SECRET
  */
 function verifyMetaWebhookSignature(rawBody, signatureHeader) {
@@ -206,6 +227,8 @@ module.exports = {
   checkRateLimit,
   computeInvoiceAccessKey,
   verifyInvoiceAccessKey,
+  computeCustomerAccessKey,
+  verifyCustomerAccessKey,
   verifyMetaWebhookSignature,
   securityHeadersMiddleware
 };

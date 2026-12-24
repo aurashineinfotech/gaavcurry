@@ -4,7 +4,28 @@
  */
 
 const crypto = require("crypto");
+const fs = require("fs");
+const path = require("path");
 const { db } = require("../data/store");
+
+try {
+  const envPath = path.join(__dirname, "..", ".env");
+  if (fs.existsSync(envPath)) {
+    const parsedEnv = {};
+    const lines = fs.readFileSync(envPath, "utf8").split(/\r?\n/);
+    for (const line of lines) {
+      const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
+      if (m) {
+        parsedEnv[m[1]] = m[2].replace(/^['"]|['"]$/g, "").trim();
+      }
+    }
+    for (const [k, v] of Object.entries(parsedEnv)) {
+      if (v && (!process.env[k] || String(process.env[k]).includes("your_"))) {
+        process.env[k] = v;
+      }
+    }
+  }
+} catch (_) {}
 
 const CASHFREE_URLS = {
   sandbox: "https://sandbox.cashfree.com/pg",
