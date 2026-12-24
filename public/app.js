@@ -120,31 +120,46 @@ function getSelectedRingtoneStyle() {
 
 function getRingtoneNotes(style, urgent = false) {
   if (style === "flute") {
+    // Raag Bhupali Bansuri melody (Sa Re Ga Pa Dha Sa' Dha Pa) + gentle Tanpura drone
     return {
-      duration: 1.45,
-      decay: 5.5,
+      duration: 2.0,
+      decay: 3.4,
+      attack: 0.045,
       oscType: "sine",
+      vibratoHz: 5.2,
+      vibratoDepth: 4.5,
+      harmonyRatio: 2.0,
+      droneFreqs: [261.63, 392.0],
       hits: [
         { start: 0.0, len: 0.28, f: 523.25 },
-        { start: 0.22, len: 0.28, f: 659.25 },
-        { start: 0.44, len: 0.30, f: 783.99 },
-        { start: 0.68, len: 0.34, f: 1046.5 },
-        { start: 0.96, len: 0.26, f: 783.99 },
-        { start: 1.16, len: 0.36, f: 1046.5 }
+        { start: 0.22, len: 0.28, f: 587.33 },
+        { start: 0.44, len: 0.30, f: 659.25 },
+        { start: 0.68, len: 0.32, f: 783.99 },
+        { start: 0.94, len: 0.30, f: 880.0 },
+        { start: 1.18, len: 0.42, f: 1046.5 },
+        { start: 1.48, len: 0.26, f: 880.0 },
+        { start: 1.68, len: 0.38, f: 783.99 }
       ]
     };
   }
   if (style === "temple") {
+    // Resonant Singing Bowl chord + twinkling temple bells
     return {
-      duration: 1.5,
-      decay: 3.8,
+      duration: 2.0,
+      decay: 2.2,
+      attack: 0.03,
       oscType: "sine",
+      vibratoHz: 2.5,
+      vibratoDepth: 1.5,
+      harmonyRatio: 2.0,
+      droneFreqs: [293.66, 440.0],
       hits: [
-        { start: 0.0, len: 0.65, f: 440.0 },
-        { start: 0.08, len: 0.65, f: 554.37 },
-        { start: 0.16, len: 0.65, f: 659.25 },
-        { start: 0.72, len: 0.75, f: 880.0 },
-        { start: 0.80, len: 0.70, f: 659.25 }
+        { start: 0.0, len: 1.0, f: 587.33 },
+        { start: 0.06, len: 0.95, f: 739.99 },
+        { start: 0.12, len: 0.90, f: 880.0 },
+        { start: 0.85, len: 0.55, f: 1174.66 },
+        { start: 1.12, len: 0.75, f: 880.0 },
+        { start: 1.38, len: 0.70, f: 1174.66 }
       ]
     };
   }
@@ -152,7 +167,9 @@ function getRingtoneNotes(style, urgent = false) {
     return {
       duration: 1.25,
       decay: 8.5,
+      attack: 0.008,
       oscType: "triangle",
+      harmonyRatio: 1.5,
       hits: urgent
         ? [
             { start: 0.0, len: 0.24, f: 1046.5 },
@@ -169,18 +186,23 @@ function getRingtoneNotes(style, urgent = false) {
           ]
     };
   }
-  // Default: "marimba" singing jingle
+  // Default: "marimba" — bright, joyful musical arpeggio (C5 E5 G5 B5 C6 G5 E5 C6)
   return {
-    duration: 1.4,
-    decay: 6.5,
-    oscType: "triangle",
+    duration: 1.85,
+    decay: 4.8,
+    attack: 0.01,
+    oscType: "sine",
+    harmonyRatio: 2.0,
+    droneFreqs: [261.63],
     hits: [
-      { start: 0.0, len: 0.24, f: 523.25 },
-      { start: 0.18, len: 0.24, f: 659.25 },
-      { start: 0.36, len: 0.24, f: 783.99 },
-      { start: 0.54, len: 0.24, f: 880.0 },
-      { start: 0.72, len: 0.24, f: 783.99 },
-      { start: 0.90, len: 0.45, f: 1046.5 }
+      { start: 0.0, len: 0.32, f: 523.25 },
+      { start: 0.16, len: 0.32, f: 659.25 },
+      { start: 0.32, len: 0.32, f: 783.99 },
+      { start: 0.48, len: 0.34, f: 987.77 },
+      { start: 0.66, len: 0.46, f: 1046.5 },
+      { start: 1.00, len: 0.28, f: 783.99 },
+      { start: 1.18, len: 0.28, f: 659.25 },
+      { start: 1.36, len: 0.52, f: 1046.5 }
     ]
   };
 }
@@ -392,30 +414,49 @@ function playKitchenOrderBell(urgent = false, styleOverride = null) {
       masterGain.connect(ctx.destination);
 
       const prof = getRingtoneNotes(style === "custom" ? "marimba" : style, urgent);
+      if (Array.isArray(prof.droneFreqs)) {
+        prof.droneFreqs.forEach((df) => {
+          const dOsc = ctx.createOscillator();
+          const dGain = ctx.createGain();
+          dOsc.type = "sine";
+          dOsc.frequency.setValueAtTime(df, now);
+          dGain.gain.setValueAtTime(0.001, now);
+          dGain.gain.linearRampToValueAtTime(0.14, now + 0.08);
+          dGain.gain.exponentialRampToValueAtTime(0.001, now + prof.duration);
+          dOsc.connect(dGain);
+          dGain.connect(comp);
+          dOsc.start(now);
+          dOsc.stop(now + prof.duration + 0.02);
+        });
+      }
       prof.hits.forEach(({ f, start, len }) => {
         const osc1 = ctx.createOscillator();
         const osc2 = ctx.createOscillator();
-        const osc3 = ctx.createOscillator();
         const gain = ctx.createGain();
         osc1.type = "sine";
-        osc2.type = prof.oscType || "triangle";
-        osc3.type = "sine";
+        osc2.type = prof.oscType || "sine";
         osc1.frequency.setValueAtTime(f, now + start);
-        osc2.frequency.setValueAtTime(f * 1.5, now + start);
-        osc3.frequency.setValueAtTime(f * 2.0, now + start);
+        osc2.frequency.setValueAtTime(f * (prof.harmonyRatio || 2.0), now + start);
+        if (prof.vibratoHz && prof.vibratoDepth) {
+          const lfo = ctx.createOscillator();
+          const lfoGain = ctx.createGain();
+          lfo.frequency.setValueAtTime(prof.vibratoHz, now + start);
+          lfoGain.gain.setValueAtTime(prof.vibratoDepth, now + start);
+          lfo.connect(lfoGain);
+          lfoGain.connect(osc1.frequency);
+          lfo.start(now + start);
+          lfo.stop(now + start + len + 0.02);
+        }
         gain.gain.setValueAtTime(0.001, now + start);
-        gain.gain.exponentialRampToValueAtTime(urgent ? 0.95 : 0.72, now + start + 0.014);
+        gain.gain.exponentialRampToValueAtTime(urgent ? 0.85 : 0.65, now + start + (prof.attack || 0.014));
         gain.gain.exponentialRampToValueAtTime(0.001, now + start + len);
         osc1.connect(gain);
         osc2.connect(gain);
-        osc3.connect(gain);
         gain.connect(comp);
         osc1.start(now + start);
         osc2.start(now + start);
-        osc3.start(now + start);
         osc1.stop(now + start + len + 0.02);
         osc2.stop(now + start + len + 0.02);
-        osc3.stop(now + start + len + 0.02);
       });
       playedWebAudio = true;
     } catch (_) {}
@@ -523,15 +564,15 @@ function renderRingtoneOptions() {
     const isSel = cur === r.id;
     const isDisabled = r.id === "custom" && !localStorage.getItem("gc_custom_ringtone_data");
     return `
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 12px; border-radius:12px; border:1.5px solid ${isSel ? "#065f46" : "#e2e8f0"}; background:${isSel ? "#ecfdf5" : "#fff"};">
-        <label style="display:flex; align-items:flex-start; gap:8px; cursor:${isDisabled ? "not-allowed" : "pointer"}; flex:1; opacity:${isDisabled ? "0.6" : "1"};">
-          <input type="radio" name="gcRingtoneChoice" value="${r.id}" ${isSel ? "checked" : ""} ${isDisabled ? "disabled" : ""} onchange="selectRingtoneStyle('${r.id}')" style="margin-top:3px;" />
+      <div onclick="${isDisabled ? "" : `selectRingtoneStyle('${r.id}')`}" style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 12px; border-radius:12px; border:1.5px solid ${isSel ? "#065f46" : "#e2e8f0"}; background:${isSel ? "#ecfdf5" : "#fff"}; cursor:${isDisabled ? "not-allowed" : "pointer"}; opacity:${isDisabled ? "0.6" : "1"};">
+        <div style="display:flex; align-items:flex-start; gap:8px; flex:1;">
+          <input type="radio" name="gcRingtoneChoice" value="${r.id}" ${isSel ? "checked" : ""} ${isDisabled ? "disabled" : ""} style="margin-top:3px; pointer-events:none;" />
           <div>
-            <div style="font-size:0.86rem; font-weight:800; color:#0f172a;">${r.title}</div>
+            <div style="font-size:0.86rem; font-weight:800; color:#0f172a;">${r.title} ${isSel ? `<span style="background:#065f46;color:#fff;font-size:0.65rem;padding:1px 6px;border-radius:999px;margin-left:4px;">Active</span>` : ""}</div>
             <div style="font-size:0.74rem; color:#475569;">${r.desc}${r.id === "custom" && customName ? ` (${escapeHtml(customName)})` : ""}</div>
           </div>
-        </label>
-        <button type="button" onclick="previewRingtoneStyle('${r.id}')" ${isDisabled ? "disabled" : ""} style="background:#0f172a; color:#fff; border:none; border-radius:8px; padding:6px 10px; font-size:0.74rem; font-weight:800; cursor:pointer; white-space:nowrap;">▶ Test</button>
+        </div>
+        <button type="button" onclick="event.stopPropagation(); previewRingtoneStyle('${r.id}')" ${isDisabled ? "disabled" : ""} style="background:#0f172a; color:#fff; border:none; border-radius:8px; padding:6px 10px; font-size:0.74rem; font-weight:800; cursor:pointer; white-space:nowrap;">▶ Test</button>
       </div>
     `;
   }).join("");
