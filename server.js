@@ -939,7 +939,7 @@ app.get("/api/public/menu", (req, res) => {
       }
 
       customerOrders = (db.orders || [])
-        .filter((o) => o && o.status !== "Payment Pending" && normalizePhone(o.customer?.phone) === cleanPhone)
+        .filter((o) => o && normalizePhone(o.customer?.phone) === cleanPhone)
         .slice(0, 30)
         .map((o) => ({
           orderId: o.orderId,
@@ -958,10 +958,11 @@ app.get("/api/public/menu", (req, res) => {
           paymentStatus: o.payment?.status || "PENDING",
           paymentMethod: o.payment?.method || "UPI",
           isUpcoming: !["Delivered", "Cancelled", "Rejected"].includes(o.status),
+          payKey: computeInvoiceAccessKey(o.orderId, db, saveDb),
           trackUrl: getOrderTrackUrl(o.orderId),
           invoiceUrl: getInvoiceUrl(o.orderId),
           payUrl:
-            o.payment?.status === "PAID" || o.payment?.status === "PAY_AT_COUNTER"
+            o.payment?.status === "PAID" || o.payment?.status === "PAY_AT_COUNTER" || ["Cancelled", "Rejected"].includes(o.status)
               ? null
               : getDirectUpiPayUrl(o.orderId)
         }));

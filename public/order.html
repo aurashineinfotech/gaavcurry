@@ -1181,11 +1181,32 @@
       setOrderMode(mode);
     };
 
+    window.cancelPendingCustomerOrder = async function (ordId, payKey) {
+      if (!ordId) return;
+      try {
+        const res = await fetch(`/api/public/order/${encodeURIComponent(ordId)}/cancel`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ k: payKey })
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          webState.customerOrders = (webState.customerOrders || []).filter((x) => x.orderId !== ordId);
+          renderCustomerOrdersUi();
+        } else {
+          alert("⚠️ " + (data.error || "Could not cancel order."));
+        }
+      } catch (err) {
+        alert("Network error: " + err.message);
+      }
+    };
+
     function renderOrderCardHtml(o) {
       const dt = o.createdAt ? new Date(o.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "";
       const itemsHtml = (o.items || []).slice(0, 5).map((i) => `${esc(i.name)} × ${i.qty}`).join(", ");
       const typeLabel = o.orderType === "DINE_IN" ? `🍽️ Dine-In${o.tableNo ? " (" + o.tableNo + ")" : ""}` : o.orderType === "TAKEAWAY" ? "🛍️ Takeaway" : "🛵 Delivery";
       const badgeColor = o.status === "Delivered" ? "#16a34a" : (o.status === "Cancelled" || o.status === "Rejected") ? "#dc2626" : "#1d4ed8";
+      const canCancelPending = o.paymentStatus !== "PAID" && !["Delivered", "Cancelled", "Rejected", "Out for Delivery", "Partner Picked Up"].includes(o.status);
       return `
         <div style="border:1px solid #e2e8f0; border-radius:12px; padding:12px; margin-bottom:10px; background:#f8fafc;">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
@@ -1195,7 +1216,8 @@
           <div style="font-size:0.74rem; color:#475569; margin-bottom:4px;">${typeLabel} &bull; ${esc(dt)}</div>
           <div style="font-size:0.78rem; color:#1e293b; margin-bottom:8px;">${itemsHtml}</div>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            ${o.payUrl ? `<a href="${esc(o.payUrl)}" style="background:#065f46; color:#fff; text-decoration:none; padding:5px 10px; border-radius:7px; font-size:0.74rem; font-weight:800;">⚡ Pay Now (Cashfree)</a>` : ""}
+            ${o.payUrl ? `<a href="${esc(o.payUrl)}" style="background:#065f46; color:#fff; text-decoration:none; padding:5px 10px; border-radius:7px; font-size:0.74rem; font-weight:800;">💳 Pay Now</a>` : ""}
+            ${canCancelPending ? `<button type="button" onclick="cancelPendingCustomerOrder('${esc(o.orderId)}', '${esc(o.payKey || "")}')" style="background:#fef2f2; color:#dc2626; border:1px solid #fecaca; padding:5px 10px; border-radius:7px; font-size:0.74rem; font-weight:800; cursor:pointer;">❌ Cancel / Delete</button>` : ""}
             ${o.trackUrl ? `<a href="${esc(o.trackUrl)}" style="background:#eff6ff; color:#1d4ed8; border:1px solid #93c5fd; text-decoration:none; padding:5px 10px; border-radius:7px; font-size:0.74rem; font-weight:800;">📍 Track Order</a>` : ""}
             ${o.invoiceUrl ? `<a href="${esc(o.invoiceUrl)}" style="background:#fff; color:#334155; border:1px solid #cbd5e1; text-decoration:none; padding:5px 10px; border-radius:7px; font-size:0.74rem; font-weight:800;">🧾 Invoice</a>` : ""}
           </div>
