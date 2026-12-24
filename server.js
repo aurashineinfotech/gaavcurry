@@ -780,7 +780,39 @@ app.post("/api/auth/staff-pin", requireAdmin, (req, res) => {
 });
 
 app.get("/api/audit-logs", requireAdmin, (req, res) => {
-  res.json({ ok: true, logs: db.auditLogs || [] });
+  const curToken = extractOwnerToken(req);
+  const now = Date.now();
+  const activeSessions = Object.entries(db.authSessions || {})
+    .filter(([, s]) => s && (!s.expiresAt || now <= s.expiresAt))
+    .map(([tok, s]) => ({
+      id: tok.slice(0, 12),
+      role: s.role || "ADMIN",
+      ip: s.ip || "Unknown",
+      userAgent: s.userAgent || "Unknown",
+      createdAt: s.createdAt || null,
+      isCurrent: tok === curToken
+    }))
+    .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+  res.json({ ok: true, logs: db.auditLogs || [], activeSessions });
+});
+
+app.post("/api/auth/sessions/revoke", requireAdmin, (req, res) => {
+  const { id } = req.body || {};
+  const prefix = String(id || "").trim();
+  if (!prefix) return res.status(400).json({ ok: false, error: "Session id required." });
+  const curToken = extractOwnerToken(req);
+  let revoked = 0;
+  for (const tok of Object.keys(db.authSessions || {})) {
+    if (tok !== curToken && tok.startsWith(prefix)) {
+      delete db.authSessions[tok];
+      revoked++;
+    }
+  }
+  if (revoked > 0) {
+    addAuditLog({ action: "SESSION_REVOKED", status: "INFO", details: `Revoked ${revoked} device session(s)`, req });
+    saveDb(db);
+  }
+  res.json({ ok: true, revoked });
 });
 
 function getInvoiceUrl(orderId) {

@@ -1015,12 +1015,33 @@ window.openSecurityAuditModal = async function () {
     const res = await fetch("/api/audit-logs");
     const data = await res.json();
     if (res.ok && data.ok) {
+      const active = data.activeSessions || [];
       const logs = data.logs || [];
-      if (logs.length === 0) {
+      const activeHtml = active.length > 0
+        ? `
+          <div style="background:#f0fdf4; border:1px solid #86efac; border-radius:10px; padding:10px 12px; margin-bottom:10px;">
+            <div style="font-size:0.82rem; font-weight:800; color:#065f46; margin-bottom:8px;">🖥️ Currently Logged-In Computers / Devices (${active.length})</div>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              ${active.map((s) => `
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:#fff; border:1px solid #bbf7d0; border-radius:8px; padding:8px 10px; font-size:0.78rem;">
+                  <div>
+                    <strong style="color:#0f172a;">🌐 ${escapeHtml(s.ip)}</strong>
+                    <span style="background:${s.role === "STAFF" ? "#dbeafe" : "#dcfce7"}; color:${s.role === "STAFF" ? "#1d4ed8" : "#065f46"}; font-size:0.68rem; font-weight:800; padding:1px 6px; border-radius:999px; margin-left:4px;">${escapeHtml(s.role)}</span>
+                    ${s.isCurrent ? `<span style="background:#0f172a; color:#fff; font-size:0.66rem; font-weight:800; padding:1px 6px; border-radius:999px; margin-left:4px;">This PC</span>` : ""}
+                    <div style="font-size:0.7rem; color:#475569; margin-top:2px;">📱 ${escapeHtml(s.userAgent)} • 🕒 ${formatDateTime(s.createdAt)}</div>
+                  </div>
+                  ${s.isCurrent ? "" : `<button type="button" onclick="revokeDeviceSession('${escapeHtml(s.id)}')" style="background:#fef2f2; color:#dc2626; border:1px solid #fecaca; border-radius:7px; padding:5px 9px; font-size:0.72rem; font-weight:800; cursor:pointer; white-space:nowrap;">🚫 Logout</button>`}
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        `
+        : "";
+      if (logs.length === 0 && active.length === 0) {
         list.innerHTML = `<div style="color:#64748b; font-size:0.82rem;">No security logs recorded yet.</div>`;
         return;
       }
-      list.innerHTML = logs.map((l) => {
+      list.innerHTML = activeHtml + logs.map((l) => {
         const isAlert = l.status === "ALERT";
         const isStaffActor = l.actorRole === "STAFF";
         return `
@@ -1062,6 +1083,24 @@ window.submitChangeOwnerPin = async function (e) {
       openSecurityAuditModal();
     } else {
       alert("⚠️ " + (data.error || "Could not change Admin PIN"));
+    }
+  } catch (err) {
+    alert("Error: " + err.message);
+  }
+};
+
+window.revokeDeviceSession = async function (id) {
+  try {
+    const res = await fetch("/api/auth/sessions/revoke", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id })
+    });
+    const data = await res.json();
+    if (res.ok && data.ok) {
+      openSecurityAuditModal();
+    } else {
+      alert("⚠️ " + (data.error || "Could not logout device"));
     }
   } catch (err) {
     alert("Error: " + err.message);
