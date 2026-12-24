@@ -882,6 +882,20 @@
     </div>
   </div>
 
+  <!-- Store Closed / Schedule Order Popup Modal -->
+  <div id="storeClosedPopupModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.72); z-index:998; align-items:center; justify-content:center; padding:16px;" onclick="if(event.target===this)closeStoreClosedPopup()">
+    <div style="width:100%; max-width:360px; background:#fff; border-radius:20px; padding:22px 20px; text-align:center; box-shadow:0 24px 48px rgba(0,0,0,0.34); border:1.5px solid #fecaca;">
+      <div id="storeClosedIcon" style="font-size:2.3rem; line-height:1; margin-bottom:10px;">🕒</div>
+      <div id="storeClosedTitle" style="font-size:1.08rem; font-weight:800; color:#991b1b; margin-bottom:6px;">Restaurant is Closed</div>
+      <div id="storeClosedBody" style="font-size:0.86rem; color:#475569; font-weight:600; line-height:1.48; margin-bottom:18px;">
+        We are currently closed. You can schedule your order for an upcoming time slot!
+      </div>
+      <button type="button" id="storeClosedBtn" onclick="closeStoreClosedPopup()" style="width:100%; background:#065f46; color:#fff; border:none; border-radius:12px; padding:12px; font-size:0.9rem; font-weight:800; cursor:pointer;">
+        📅 Schedule Order
+      </button>
+    </div>
+  </div>
+
   <!-- Clear Cart Confirmation Modal -->
   <div id="clearCartConfirmModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.65); z-index:999; align-items:center; justify-content:center; padding:16px;" onclick="if(event.target===this)closeClearCartConfirm()">
     <div style="width:100%; max-width:340px; background:#fff; border-radius:18px; padding:20px 18px; text-align:center; box-shadow:0 20px 40px rgba(0,0,0,0.32); border:1.5px solid #e2e8f0;">
@@ -1634,6 +1648,45 @@
       }
     }
 
+    window.closeStoreClosedPopup = function () {
+      const m = document.getElementById("storeClosedPopupModal");
+      if (m) m.style.display = "none";
+    };
+
+    function maybeShowStoreClosedPopup(op, isDineInCtx) {
+      if (!op || window._storeClosedPopupShown || webState.addToOrderId) return;
+      const isClosed = isDineInCtx ? !op.isOpenForDineIn : !op.isOpenForLive;
+      if (!isClosed) return;
+      window._storeClosedPopupShown = true;
+      const modal = document.getElementById("storeClosedPopupModal");
+      const iconEl = document.getElementById("storeClosedIcon");
+      const titleEl = document.getElementById("storeClosedTitle");
+      const bodyEl = document.getElementById("storeClosedBody");
+      const btnEl = document.getElementById("storeClosedBtn");
+      if (!modal) return;
+
+      if (isDineInCtx) {
+        if (iconEl) iconEl.textContent = "🍽️";
+        if (titleEl) titleEl.textContent = op.isDineInPaused ? "Dine-In is Paused" : "Restaurant is Closed";
+        if (bodyEl) bodyEl.textContent = op.opensInMins
+          ? `Dine-In is currently closed. Kitchen opens in ${formatDurationShort(op.opensInMins)}.`
+          : (op.bannerMessage || "Dine-In is currently closed. Please check back later.");
+        if (btnEl) btnEl.textContent = "OK, Got It";
+      } else if (op.allowPreOrder !== false && op.code !== "HOLIDAY_CLOSED") {
+        if (iconEl) iconEl.textContent = "📅";
+        if (titleEl) titleEl.textContent = op.code === "TEMPORARILY_PAUSED" ? "Restaurant is Temporarily Paused" : "Restaurant is Closed";
+        const openHint = op.opensInMins ? ` (opens in ${formatDurationShort(op.opensInMins)})` : "";
+        if (bodyEl) bodyEl.textContent = `We are currently closed${openHint}, but you can schedule your order now for an upcoming delivery slot!`;
+        if (btnEl) btnEl.textContent = "📅 Schedule Order";
+      } else {
+        if (iconEl) iconEl.textContent = "🔴";
+        if (titleEl) titleEl.textContent = "Restaurant is Closed";
+        if (bodyEl) bodyEl.textContent = op.bannerMessage || "Kitchen is currently closed. Please check back soon!";
+        if (btnEl) btnEl.textContent = "OK, Got It";
+      }
+      modal.style.display = "flex";
+    }
+
     function esc(s) {
       return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
     }
@@ -1754,6 +1807,7 @@
       webState.freeDeliveryMaxKm = data.freeDeliveryMaxKm ?? 6;
 
       renderOperatingStatusPill(data.operatingStatus, webState.isDineIn || qMode === "dinein" || Boolean(qTable));
+      maybeShowStoreClosedPopup(data.operatingStatus, webState.isDineIn || qMode === "dinein" || Boolean(qTable));
 
       if (data.savedCustomer) {
         if (data.savedCustomer.name && data.savedCustomer.name !== "WhatsApp Customer") {
