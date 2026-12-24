@@ -476,8 +476,8 @@
         <img src="/gaavcurry-logo.png" alt="Gaav Curry" style="height:40px; width:auto; background:#fff; padding:3px 6px; border-radius:8px; box-shadow:0 2px 6px rgba(0,0,0,0.16); flex-shrink:0;" />
         <div style="display:inline-flex; flex-direction:column; justify-content:space-between; align-items:stretch; min-width:0; max-width:100%;">
           <h1 style="margin:0; font-size:0.96rem; line-height:1.15; white-space:nowrap;">Gaav Curry</h1>
-          <div style="display:flex; align-items:center; gap:4px; margin-top:4px;">
-            <span id="storeStatusPill" class="status-pill" style="margin-top:0; width:100%; text-align:center;">🟢 Open</span>
+          <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap; margin-top:4px;">
+            <span id="storeStatusPill" class="status-pill" style="margin-top:0; flex:1; text-align:center;">🟢 Open</span>
             <span id="dineInHeroBadge" style="display:none; background:#fef3c7; color:#92400e; padding:2px 7px; border-radius:999px; font-size:0.62rem; font-weight:800; white-space:nowrap;">🍽️ Dine-In</span>
           </div>
         </div>
@@ -1151,7 +1151,7 @@
       } else if (webState.isTakeaway) {
         const btn = document.getElementById("btnSubmitWebOrder");
         if (btn) btn.disabled = false;
-        if (heroBadge) { heroBadge.style.display = "inline-block"; heroBadge.textContent = "🛍️ Takeaway"; }
+        if (heroBadge) heroBadge.style.display = "none";
         if (diBanner) diBanner.style.display = "block";
         if (diText) diText.innerHTML = `🛍️ Takeaway / Self-Pickup &bull; ₹0 Charges <button type="button" onclick="setOrderMode('DELIVERY')" style="margin-left:8px; background:#fff; border:1px solid #d97706; color:#92400e; border-radius:6px; padding:2px 8px; font-size:0.7rem; font-weight:800; cursor:pointer;">🛵 Switch to Delivery</button>`;
         if (diTableWrap) diTableWrap.style.display = "none";
