@@ -507,15 +507,6 @@
   </div>
 
 
-  <!-- Order Mode Switcher Bar (Delivery / Takeaway; Dine-In auto-selected via Table QR) -->
-  <div id="orderModeBarWrap" style="max-width:980px; margin:10px auto 0; padding:0 14px;">
-    <div id="orderModeGrid" style="display:grid; grid-template-columns:repeat(2, 1fr); gap:8px; background:#f1f5f9; padding:5px; border-radius:12px; border:1px solid #e2e8f0;">
-      <button type="button" id="modePillDelivery" onclick="setOrderMode('DELIVERY')" style="border:none; border-radius:9px; padding:8px 6px; font-size:0.78rem; font-weight:800; cursor:pointer; background:#065f46; color:#fff;">🛵 Delivery</button>
-      <button type="button" id="modePillDineIn" onclick="setOrderMode('DINE_IN')" style="display:none; border:none; border-radius:9px; padding:8px 6px; font-size:0.78rem; font-weight:800; cursor:pointer; background:transparent; color:#334155;">🍽️ Dine-In</button>
-      <button type="button" id="modePillTakeaway" onclick="setOrderMode('TAKEAWAY')" style="border:none; border-radius:9px; padding:8px 6px; font-size:0.78rem; font-weight:800; cursor:pointer; background:transparent; color:#334155;">🛍️ Takeaway</button>
-    </div>
-  </div>
-
   <!-- Customer Upcoming Order Quick Banner -->
   <div id="upcomingOrderBanner" style="display:none; max-width:980px; margin:8px auto 0; padding:0 14px;">
     <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; background:#eff6ff; border:1.5px solid #93c5fd; border-radius:10px; padding:9px 12px; font-size:0.78rem;">
@@ -526,19 +517,9 @@
     </div>
   </div>
 
-  <div id="topDeliverToBar" style="max-width:980px; margin:8px auto 0; padding:0 14px;">
-    <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:8px 12px; font-size:0.78rem;">
-      <div style="flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-        <span style="font-weight:800; color:#065f46;">📍 Delivering to:</span>
-        <span id="topDeliverToText" style="color:#334155; font-weight:600;">Set your delivery address</span>
-      </div>
-      <button type="button" onclick="openCartAndChangeAddress()" style="background:#fff; border:1px solid #065f46; color:#065f46; border-radius:7px; padding:4px 10px; font-size:0.74rem; font-weight:800; cursor:pointer; white-space:nowrap;">Change / Add</button>
-    </div>
-  </div>
-
   <main class="container">
     <div class="promo-strip" id="promoBanner">
-      🍛 100% Fresh Authentic Kitchen &bull; Dine-In &amp; Takeaway Open Now &bull; Zero App Commission
+      🍛 100% Fresh Authentic Kitchen &bull; Dine-In &amp; Takeaway
     </div>
     <div class="sort-bar">
       <div class="sort-pills" id="sortPillsBar">
@@ -622,10 +603,13 @@
           </div>
         </div>
 
-        <!-- Quick Switch to Takeaway at Address Step -->
-        <div id="checkoutDeliveryTakeawaySwitch" style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; background:#eff6ff; border:1px solid #bfdbfe; border-radius:9px; padding:7px 10px; margin-bottom:10px; font-size:0.74rem;">
-          <span style="color:#1e3a8a; font-weight:700; white-space:nowrap;">🛵 Delivery selected</span>
-          <button type="button" onclick="setOrderMode('TAKEAWAY')" style="background:#1d4ed8; color:#fff; border:none; border-radius:6px; padding:5px 9px; font-size:0.71rem; font-weight:800; cursor:pointer; white-space:nowrap; max-width:100%;">🛍️ Switch to Takeaway (₹0)</button>
+        <!-- Delivery / Takeaway Switcher Inside Checkout -->
+        <div id="orderModeBarWrap" style="margin-bottom:10px;">
+          <div id="orderModeGrid" style="display:grid; grid-template-columns:repeat(2, 1fr); gap:6px; background:#f1f5f9; padding:4px; border-radius:10px; border:1px solid #e2e8f0;">
+            <button type="button" id="modePillDelivery" onclick="setOrderMode('DELIVERY')" style="border:none; border-radius:8px; padding:8px 6px; font-size:0.78rem; font-weight:800; cursor:pointer; background:#065f46; color:#fff;">🛵 Delivery</button>
+            <button type="button" id="modePillDineIn" onclick="setOrderMode('DINE_IN')" style="display:none; border:none; border-radius:8px; padding:8px 6px; font-size:0.78rem; font-weight:800; cursor:pointer; background:transparent; color:#334155;">🍽️ Dine-In</button>
+            <button type="button" id="modePillTakeaway" onclick="setOrderMode('TAKEAWAY')" style="border:none; border-radius:8px; padding:8px 6px; font-size:0.78rem; font-weight:800; cursor:pointer; background:transparent; color:#334155;">🛍️ Takeaway</button>
+          </div>
         </div>
 
         <!-- Saved Address Summary & Picker -->
@@ -1124,7 +1108,7 @@
       const addrEd = document.getElementById("addressEditorBox");
       const sumBox = document.getElementById("savedAddressSummaryBox");
       const pickBox = document.getElementById("savedAddressPickerBox");
-      const delivSw = document.getElementById("checkoutDeliveryTakeawaySwitch");
+      const delivSw = document.getElementById("orderModeBarWrap");
       const stickySub = document.getElementById("stickySubtotalText");
 
       const packRow = document.getElementById("billPackingRow");
@@ -1153,7 +1137,7 @@
         if (btn) btn.disabled = false;
         if (heroBadge) heroBadge.style.display = "none";
         if (diBanner) diBanner.style.display = "block";
-        if (diText) diText.innerHTML = `🛍️ Takeaway / Self-Pickup &bull; ₹0 Charges <button type="button" onclick="setOrderMode('DELIVERY')" style="margin-left:8px; background:#fff; border:1px solid #d97706; color:#92400e; border-radius:6px; padding:2px 8px; font-size:0.7rem; font-weight:800; cursor:pointer;">🛵 Switch to Delivery</button>`;
+        if (diText) diText.innerHTML = `🛍️ Takeaway / Self-Pickup &bull; ₹0 Charges`;
         if (diTableWrap) diTableWrap.style.display = "none";
         if (diPay) syncOwnerPaymentModeUI();
         if (slotGrp) slotGrp.style.display = "none";
@@ -1164,7 +1148,7 @@
         if (addrEd) addrEd.style.display = "none";
         if (sumBox) sumBox.style.display = "none";
         if (pickBox) pickBox.style.display = "none";
-        if (delivSw) delivSw.style.display = "none";
+        if (delivSw) delivSw.style.display = "block";
         if (stickySub) stickySub.textContent = "Takeaway • ₹0 Delivery Charges";
       } else {
         if (heroBadge) heroBadge.style.display = "none";
@@ -1174,7 +1158,7 @@
         if (packRow) packRow.style.display = "flex";
         if (delivRow) delivRow.style.display = "flex";
         if (topBar) topBar.style.display = "block";
-        if (delivSw) delivSw.style.display = "flex";
+        if (delivSw) delivSw.style.display = "block";
         if (webState.savedAddresses.length > 0 && webState.selectedAddressId) {
           if (sumBox) sumBox.style.display = "block";
           if (addrEd) addrEd.style.display = "none";
