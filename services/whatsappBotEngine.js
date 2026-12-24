@@ -710,6 +710,31 @@ async function notifyCustomerMarkedUpiPaid(order, utr = "", proofUrl = "") {
 async function approveOrderUpiPayment(orderId, approvedBy = "Owner") {
   const order = (db.orders || []).find((o) => o.orderId === orderId);
   if (!order) return { ok: false, error: "Order not found." };
+  if (order.payment?.status === "PAID" && order.pendingAddon && order.pendingAddon.status !== "PAID") {
+    const addon = order.pendingAddon;
+    for (const ni of (addon.items || [])) {
+      const existing = (order.items || []).find((x) => x.dishId === ni.dishId && x.name === ni.name);
+      if (existing) {
+        existing.qty += ni.qty;
+        existing.lineTotal = (existing.lineTotal || 0) + ni.lineTotal;
+      } else {
+        order.items.push(ni);
+      }
+    }
+    order.subtotal = (order.subtotal || 0) + (addon.subtotal || 0);
+    order.gstAmount = (order.gstAmount || 0) + (addon.gstAmount || 0);
+    order.total = Math.round(((order.total || 0) + (addon.total || 0)) * 100) / 100;
+    try { deductInventoryForOrder({ ...order, items: addon.items }); } catch (_) {}
+    delete order.pendingAddon;
+    upsertSingleOrder(order);
+    addOwnerNotification({
+      type: "PAYMENT_CONFIRMED",
+      orderId: order.orderId,
+      title: `✅ Add-On +₹${addon.total} Verified (${approvedBy}) • #${order.orderId}`,
+      message: `Extra items added to #${order.orderId}: ${(addon.items || []).map((i) => `${i.qty}× ${i.name}`).join(", ")}`
+    });
+    return { ok: true, order };
+  }
   if (order.payment?.status === "PAID") {
     return { ok: true, alreadyPaid: true, order };
   }
@@ -779,6 +804,13 @@ async function approveOrderUpiPayment(orderId, approvedBy = "Owner") {
 async function rejectOrderUpiPayment(orderId) {
   const order = (db.orders || []).find((o) => o.orderId === orderId);
   if (!order) return { ok: false, error: "Order not found." };
+
+  if (order.payment?.status === "PAID" && order.pendingAddon) {
+    order.pendingAddon.status = "PENDING_UPI_QR";
+    order.pendingAddon.rejectedAt = new Date().toISOString();
+    upsertSingleOrder(order);
+    return { ok: true, order };
+  }
 
   order.status = "Payment Pending";
   if (!order.payment) order.payment = {};

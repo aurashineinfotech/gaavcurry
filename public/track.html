@@ -344,6 +344,22 @@
           }
         }
 
+        let addItemsHtml = "";
+        if (o.addItemsWindow && o.addItemsWindow.canAddItems && o.addItemsWindow.expiresAtIso) {
+          const addUrl = `/order?addToOrder=${encodeURIComponent(o.orderId)}${o.payKey ? `&k=${encodeURIComponent(o.payKey)}` : ""}`;
+          addItemsHtml = `
+            <div class="card" id="addItemsWindowCard" style="background:#f0fdf4; border-color:#86efac;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                <div>
+                  <div style="font-size:0.86rem; font-weight:800; color:#065f46;">➕ Forgot an Item? Add Now!</div>
+                  <div style="font-size:0.74rem; color:#047857; font-weight:700;">⏱️ Time left: <span id="addItemsCountdown" style="font-variant-numeric:tabular-nums;">05:00</span> • ₹0 Extra Delivery</div>
+                </div>
+                <a href="${esc(addUrl)}" style="background:#065f46; color:#fff; text-decoration:none; padding:8px 12px; border-radius:9px; font-size:0.78rem; font-weight:800; white-space:nowrap;">➕ Add Items</a>
+              </div>
+            </div>
+          `;
+        }
+
         root.innerHTML = `
           <div class="hero-card">
             <div class="hero-top">
@@ -367,6 +383,7 @@
           </div>
 
           ${payCtaHtml}
+          ${addItemsHtml}
           ${riderCardHtml}
           ${feedbackHtml}
 
@@ -397,6 +414,29 @@
             <strong style="color:#0f172a;">PARAMPARA FOODS</strong> &bull; +91 7834001234 &bull; gaavcurry2013@gmail.com
           </div>
         `;
+        if (window._addItemsTimer) {
+          clearInterval(window._addItemsTimer);
+          window._addItemsTimer = null;
+        }
+        if (o.addItemsWindow && o.addItemsWindow.canAddItems && o.addItemsWindow.expiresAtIso) {
+          const expMs = new Date(o.addItemsWindow.expiresAtIso).getTime();
+          const tickAddItems = () => {
+            const cdEl = document.getElementById("addItemsCountdown");
+            const cardEl = document.getElementById("addItemsWindowCard");
+            if (!cdEl || !cardEl) return;
+            const remSec = Math.max(0, Math.floor((expMs - Date.now()) / 1000));
+            if (remSec <= 0) {
+              cardEl.style.display = "none";
+              if (window._addItemsTimer) { clearInterval(window._addItemsTimer); window._addItemsTimer = null; }
+              return;
+            }
+            const mm = String(Math.floor(remSec / 60)).padStart(2, "0");
+            const ss = String(remSec % 60).padStart(2, "0");
+            cdEl.textContent = `${mm}:${ss}`;
+          };
+          tickAddItems();
+          window._addItemsTimer = setInterval(tickAddItems, 1000);
+        }
         if (isTakeawayTrack && ["Partner Picked Up", "Out for Delivery", "Ready"].includes(o.status) && !window._pickupPopupShown) {
           window._pickupPopupShown = true;
           const pm = document.getElementById("takeawayPickupModal");

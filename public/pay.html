@@ -258,13 +258,15 @@
         <div style="display:flex; flex-direction:column; gap:8px;">
           <a id="manualUpiAppLink" href="#" style="display:block; padding:11px 10px; border-radius:10px; background:#eff6ff; border:1px solid #93c5fd; color:#1e40af; text-decoration:none; font-weight:800; font-size:clamp(0.76rem, 3.4vw, 0.86rem); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">📱 Open UPI App (GPay / PhonePe / Paytm)</a>
           <button type="button" id="btnClaimPaid" class="btn-confirm-paid" style="background:#065f46;" onclick="claimManualPaid()">✅ I Have Paid</button>
-          <button type="button" id="btnCancelUnpaidOrder" onclick="openCancelOrderModal()" style="width:100%; padding:10px; border-radius:10px; border:1px solid #fecaca; background:#fef2f2; color:#b91c1c; font-size:0.84rem; font-weight:800; cursor:pointer;">❌ Cancel Order</button>
         </div>
       </div>
 
       <div class="order-meta" id="orderSummaryMeta"></div>
 
       <div id="payStatusBanner" class="status-box hidden"></div>
+      <div id="cancelUnpaidWrap" style="margin-top:10px; display:none;">
+        <button type="button" id="btnCancelUnpaidOrder" onclick="openCancelOrderModal()" style="width:100%; padding:10px; border-radius:10px; border:1px solid #fecaca; background:#fef2f2; color:#b91c1c; font-size:0.84rem; font-weight:800; cursor:pointer;">❌ Cancel Order</button>
+      </div>
       <div id="payBottomActionWrap" style="margin-top:12px; text-align:center;">
         <a id="btnBackToMenuCheckout" href="/order" style="display:inline-block; font-size:0.8rem; font-weight:800; color:#065f46; text-decoration:none; padding:7px 14px; border:1px solid #a7f3d0; border-radius:8px; background:#ecfdf5;">✏️ Modify / Edit Order</a>
       </div>
@@ -315,7 +317,11 @@
     const orderId = pathParts[pathParts.length - 1] || "";
     const urlParams = new URLSearchParams(window.location.search);
     const keyParam = urlParams.get("k") || "";
-    const querySuffix = keyParam ? `?k=${encodeURIComponent(keyParam)}` : "";
+    const addonParam = urlParams.get("addon") === "1";
+    const qsParts = [];
+    if (keyParam) qsParts.push(`k=${encodeURIComponent(keyParam)}`);
+    if (addonParam) qsParts.push("addon=1");
+    const querySuffix = qsParts.length ? `?${qsParts.join("&")}` : "";
     let currentUpiId = "";
     let currentTrackUrl = "";
     let botWaNumber = "";
@@ -484,9 +490,11 @@
         backBtn.href = `/order?editOrder=${encodeURIComponent(orderId)}${keyParam ? `&k=${encodeURIComponent(keyParam)}` : ""}`;
       }
 
+      const cancelWrap = document.getElementById("cancelUnpaidWrap");
       if (orderStatus === "Cancelled" || paymentStatus === "EXPIRED") {
         _lockPayBack = false;
         if (backWrap) backWrap.style.display = "none";
+        if (cancelWrap) cancelWrap.style.display = "none";
         cfWrap.classList.add("hidden");
         if (manualWrap) manualWrap.classList.add("hidden");
         banner.className = "status-box";
@@ -500,6 +508,7 @@
       if (paymentStatus === "PAID") {
         _lockPayBack = false;
         if (backWrap) backWrap.style.display = "none";
+        if (cancelWrap) cancelWrap.style.display = "none";
         try { localStorage.removeItem("gaavcurry_web_draft_v1"); } catch (_) {}
         cfWrap.classList.add("hidden");
         if (manualWrap) manualWrap.classList.add("hidden");
@@ -522,10 +531,9 @@
       } else if (paymentStatus === "AWAITING_OWNER_VERIFY") {
         armPayBackLock();
         if (backWrap) backWrap.style.display = "none";
+        if (cancelWrap) cancelWrap.style.display = "block";
         cfWrap.classList.add("hidden");
-        if (!cashfreeActiveMode && manualWrap) {
-          manualWrap.classList.remove("hidden");
-        }
+        if (manualWrap) manualWrap.classList.add("hidden");
         if (rejectAlert) rejectAlert.classList.add("hidden");
         const claimBtn = document.getElementById("btnClaimPaid");
         if (claimBtn) {
@@ -540,6 +548,7 @@
       } else {
         _lockPayBack = false;
         if (backWrap) backWrap.style.display = "block";
+        if (cancelWrap) cancelWrap.style.display = "block";
         if (!cashfreeActiveMode && manualWrap) {
           manualWrap.classList.remove("hidden");
           const claimBtn = document.getElementById("btnClaimPaid");

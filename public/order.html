@@ -1207,6 +1207,8 @@
       const typeLabel = o.orderType === "DINE_IN" ? `🍽️ Dine-In${o.tableNo ? " (" + o.tableNo + ")" : ""}` : o.orderType === "TAKEAWAY" ? "🛍️ Takeaway" : "🛵 Delivery";
       const badgeColor = o.status === "Delivered" ? "#16a34a" : (o.status === "Cancelled" || o.status === "Rejected") ? "#dc2626" : "#1d4ed8";
       const canCancelPending = o.paymentStatus !== "PAID" && !["Delivered", "Cancelled", "Rejected", "Out for Delivery", "Partner Picked Up"].includes(o.status);
+      const canAddItems = Boolean(o.addItemsWindow && o.addItemsWindow.canAddItems);
+      const addItemsUrl = `/order?addToOrder=${encodeURIComponent(o.orderId)}${o.payKey ? `&k=${encodeURIComponent(o.payKey)}` : ""}`;
       return `
         <div style="border:1px solid #e2e8f0; border-radius:12px; padding:12px; margin-bottom:10px; background:#f8fafc;">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
@@ -1217,6 +1219,7 @@
           <div style="font-size:0.78rem; color:#1e293b; margin-bottom:8px;">${itemsHtml}</div>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
             ${o.payUrl ? `<a href="${esc(o.payUrl)}" style="background:#065f46; color:#fff; text-decoration:none; padding:5px 10px; border-radius:7px; font-size:0.74rem; font-weight:800;">💳 Pay Now</a>` : ""}
+            ${canAddItems ? `<a href="${esc(addItemsUrl)}" style="background:#ecfdf5; color:#065f46; border:1px solid #86efac; text-decoration:none; padding:5px 10px; border-radius:7px; font-size:0.74rem; font-weight:800;">➕ Add Items (${Math.max(1, Math.ceil((o.addItemsWindow.expiresAtIso ? (new Date(o.addItemsWindow.expiresAtIso).getTime() - Date.now()) : 60000) / 60000))}m)</a>` : ""}
             ${canCancelPending ? `<button type="button" onclick="cancelPendingCustomerOrder('${esc(o.orderId)}', '${esc(o.payKey || "")}')" style="background:#fef2f2; color:#dc2626; border:1px solid #fecaca; padding:5px 10px; border-radius:7px; font-size:0.74rem; font-weight:800; cursor:pointer;">❌ Cancel / Delete</button>` : ""}
             ${o.trackUrl ? `<a href="${esc(o.trackUrl)}" style="background:#eff6ff; color:#1d4ed8; border:1px solid #93c5fd; text-decoration:none; padding:5px 10px; border-radius:7px; font-size:0.74rem; font-weight:800;">📍 Track Order</a>` : ""}
             ${o.invoiceUrl ? `<a href="${esc(o.invoiceUrl)}" style="background:#fff; color:#334155; border:1px solid #cbd5e1; text-decoration:none; padding:5px 10px; border-radius:7px; font-size:0.74rem; font-weight:800;">🧾 Invoice</a>` : ""}
@@ -1642,11 +1645,19 @@
       const qPhoneParam = params.get("phone") || "";
       const qKeyParam = params.get("k") || "";
       const qEditOrder = params.get("editOrder") || "";
+      const qAddToOrder = params.get("addToOrder") || "";
       webState.customerKey = qKeyParam;
       webState.customerPhone = qPhoneParam;
       webState.editOrderId = qEditOrder;
+      webState.addToOrderId = qAddToOrder;
       const editBanner = document.getElementById("editOrderCheckoutBanner");
-      if (editBanner && qEditOrder) {
+      if (editBanner && qAddToOrder) {
+        editBanner.style.display = "block";
+        editBanner.style.background = "#ecfdf5";
+        editBanner.style.borderColor = "#86efac";
+        editBanner.style.color = "#065f46";
+        editBanner.textContent = `➕ Adding forgotten items to Order #${qAddToOrder} — ₹0 extra delivery & packing!`;
+      } else if (editBanner && qEditOrder) {
         editBanner.style.display = "block";
         editBanner.textContent = `✏️ Modifying Order #${qEditOrder} — Update items & tap PAY NOW to update bill & QR.`;
       }
@@ -2965,18 +2976,22 @@
         }
         const packRowEl = document.getElementById("billPackingRow");
         const delivRowEl = document.getElementById("billDeliveryRow");
-        if (packRowEl) packRowEl.style.display = (webState.isDineIn || (webState.isTakeaway && !(p.packingCharge > 0))) ? "none" : "flex";
+        const isAddonMode = Boolean(webState.addToOrderId);
+        if (packRowEl) packRowEl.style.display = (isAddonMode || webState.isDineIn || (webState.isTakeaway && !(p.packingCharge > 0))) ? "none" : "flex";
         if (delivRowEl) delivRowEl.style.display = webState.isPickupOrDineIn ? "none" : "flex";
-        document.getElementById("billPacking").textContent = p.packingCharge > 0 ? `₹${p.packingCharge}` : "FREE";
-        document.getElementById("billDelivery").textContent = p.isFreeDelivery ? "FREE (₹0)" : `₹${p.deliveryCharge}`;
+        document.getElementById("billPacking").textContent = isAddonMode ? "FREE (₹0)" : (p.packingCharge > 0 ? `₹${p.packingCharge}` : "FREE");
+        document.getElementById("billDelivery").textContent = (isAddonMode || p.isFreeDelivery) ? "FREE (₹0)" : `₹${p.deliveryCharge}`;
+        const addonSub = Number(p.itemsSubtotal ?? p.subtotal ?? 0);
+        const addonGst = (p.gstEnabled && addonSub > 0) ? Math.round(addonSub * 0.05) : 0;
         const gstRow = document.getElementById("billGstRow");
-        if (p.gstEnabled && p.gstAmount > 0) {
+        const shownGst = isAddonMode ? addonGst : Number(p.gstAmount || 0);
+        if (p.gstEnabled && shownGst > 0) {
           gstRow.style.display = "flex";
-          document.getElementById("billGst").textContent = `₹${p.gstAmount}`;
+          document.getElementById("billGst").textContent = `₹${shownGst}`;
         } else {
           gstRow.style.display = "none";
         }
-        document.getElementById("billGrandTotal").textContent = `₹${p.total}`;
+        document.getElementById("billGrandTotal").textContent = `₹${isAddonMode ? (addonSub + addonGst) : p.total}`;
       } catch (_) {}
     };
 
@@ -2996,7 +3011,7 @@
       webState._alreadyPaidClaim = false;
       const items = getCartItemsArray();
       if (items.length === 0) return;
-      if (!webState.isPickupOrDineIn) {
+      if (!webState.addToOrderId && !webState.isPickupOrDineIn) {
         if (!document.getElementById("custAddress").value.trim()) syncStructuredAddress();
         if (!document.getElementById("custAddress").value.trim()) {
           alert("⚠️ Please enter your Flat/Building and Area & Pincode.");
@@ -3007,10 +3022,39 @@
       }
       const btn = document.getElementById("btnSubmitWebOrder");
       btn.disabled = true;
-      btn.textContent = "⏳ Creating Order...";
+      btn.textContent = webState.addToOrderId ? "⏳ Adding Items..." : "⏳ Creating Order...";
 
       try {
         const paymentMode = getSelectedCheckoutPayMode();
+        if (webState.addToOrderId) {
+          const addRes = await fetch(`/api/public/order/${encodeURIComponent(webState.addToOrderId)}/add-items`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              k: webState.customerKey || "",
+              items,
+              paymentMode
+            })
+          });
+          const addData = await addRes.json();
+          if (addRes.ok && addData.ok) {
+            clearDraftOrderState();
+            renderMenu();
+            updateCartBar();
+            closeCartSheet();
+            if (addData.payUrl) {
+              window.location.href = addData.payUrl;
+              return;
+            }
+            alert(`✅ Items added to Order #${addData.orderId || webState.addToOrderId}!`);
+            if (addData.trackUrl) window.location.href = addData.trackUrl;
+            return;
+          }
+          alert("⚠️ " + (addData.error || "Could not add items to order."));
+          btn.disabled = false;
+          updateDineInSubmitLabel();
+          return;
+        }
         const res = await fetch("/api/public/web-order", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -3125,6 +3169,11 @@
             window.location.href = data.payUrl;
           }
         } else {
+          if (data.blockedByPendingVerify && data.payUrl) {
+            alert("⚠️ " + (data.error || "Payment verification pending for your previous order. Redirecting to it..."));
+            window.location.href = data.payUrl;
+            return;
+          }
           alert("⚠️ " + (data.error || "Could not place order. Please check your details."));
           btn.disabled = false;
           updateDineInSubmitLabel();

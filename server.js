@@ -958,6 +958,7 @@ app.get("/api/public/menu", (req, res) => {
           paymentStatus: o.payment?.status || "PENDING",
           paymentMethod: o.payment?.method || "UPI",
           isUpcoming: !["Delivered", "Cancelled", "Rejected"].includes(o.status),
+          addItemsWindow: getAddItemsWindowStatus(o),
           payKey: computeInvoiceAccessKey(o.orderId, db, saveDb),
           trackUrl: getOrderTrackUrl(o.orderId),
           invoiceUrl: getInvoiceUrl(o.orderId),
@@ -1344,6 +1345,30 @@ app.post("/api/public/web-order", async (req, res) => {
   }
 
   const cleanPhone = normalizePhone(cleanPhoneDigits);
+  if (!checkRateLimit("pub_web_order_phone", cleanPhone, 8, 10 * 60 * 1000).allowed) {
+    return res.status(429).json({
+      ok: false,
+      error: "Too many order attempts on this mobile number. Please wait a few minutes."
+    });
+  }
+
+  // Anti-fake-order lock: block new order while an order is awaiting payment verification
+  const pendingVerifyOrd = (db.orders || []).find(
+    (o) =>
+      o &&
+      o.orderId !== String(editOrderId || "").trim() &&
+      normalizePhone(o.customer?.phone) === cleanPhone &&
+      (o.status === "Payment Verification Pending" || o.payment?.status === "AWAITING_OWNER_VERIFY")
+  );
+  if (pendingVerifyOrd) {
+    return res.status(400).json({
+      ok: false,
+      blockedByPendingVerify: true,
+      existingOrderId: pendingVerifyOrd.orderId,
+      payUrl: getDirectUpiPayUrl(pendingVerifyOrd.orderId),
+      error: `⏳ Order #${pendingVerifyOrd.orderId} is awaiting payment verification. Please wait for confirmation or cancel it before placing another order.`
+    });
+  }
   let resolvedLoc;
   if (isPickupOrDineIn) {
     resolvedLoc = {
@@ -1963,6 +1988,47 @@ app.post("/api/public/order/:orderId/claim-paid", async (req, res) => {
     });
   }
 
+  const isAddonClaim = req.query.addon === "1" || req.body?.addon === true;
+  if (isAddonClaim && order.pendingAddon) {
+    order.pendingAddon.status = "AWAITING_OWNER_VERIFY";
+    order.pendingAddon.submittedAt = new Date().toISOString();
+    order.pendingAddon.rejectedAt = null;
+    upsertSingleOrder(order);
+    addOwnerNotification({
+      type: "PAYMENT_VERIFY_REQUEST",
+      orderId: order.orderId,
+      title: `🔔 Verify Add-On Payment ₹${order.pendingAddon.total} • #${order.orderId}`,
+      message: `${order.customer?.name || "Customer"} clicked "I Have Paid" for forgotten items (+₹${order.pendingAddon.total}).`
+    });
+    const ownerWa = String(db.config?.ownerPhone || process.env.OWNER_WHATSAPP || "").replace(/\D/g, "");
+    if (ownerWa) {
+      try {
+        await sendWhatsAppMessage(ownerWa.length === 10 ? `91${ownerWa}` : ownerWa, {
+          type: "interactive",
+          interactive: {
+            type: "button",
+            header: { type: "text", text: `🔔 Verify Add-On #${order.orderId}` },
+            body: {
+              text: `Customer *${order.customer?.name || "Guest"}* clicked *I Have Paid* for *+₹${order.pendingAddon.total}* (extra items on #${order.orderId}).`
+            },
+            action: {
+              buttons: [
+                { type: "reply", reply: { id: `OWNER_APPROVE_PAY_${order.orderId}`, title: "✅ Verify Paid" } },
+                { type: "reply", reply: { id: `OWNER_REJECT_PAY_${order.orderId}`, title: "❌ Not Paid" } }
+              ]
+            }
+          }
+        });
+      } catch (_) {}
+    }
+    return res.json({
+      ok: true,
+      status: order.status,
+      paymentStatus: "AWAITING_OWNER_VERIFY",
+      trackUrl: getOrderTrackUrl(order.orderId)
+    });
+  }
+
   order.status = "Payment Verification Pending";
   order.payment = {
     ...(order.payment || {}),
@@ -2047,6 +2113,113 @@ app.post("/api/public/order/:orderId/cancel", (req, res) => {
   });
 });
 
+function getAddItemsWindowStatus(order) {
+  if (!order) return { canAddItems: false, remainingSeconds: 0, expiresAtIso: null };
+  const paySt = String(order.payment?.status || "").toUpperCase();
+  const isPaidOrCounter = paySt === "PAID" || paySt === "PAY_AT_COUNTER";
+  const isPrepStage = ["Order Received", "Preparing", "Scheduled"].includes(order.status);
+  if (!isPaidOrCounter || !isPrepStage) {
+    return { canAddItems: false, remainingSeconds: 0, expiresAtIso: null };
+  }
+  const refTimeMs = new Date(order.payment?.paidAt || order.createdAt || 0).getTime();
+  if (!refTimeMs || isNaN(refTimeMs)) return { canAddItems: false, remainingSeconds: 0, expiresAtIso: null };
+  const expiresMs = refTimeMs + 5 * 60 * 1000;
+  const remainingMs = Math.max(0, expiresMs - Date.now());
+  return {
+    canAddItems: remainingMs > 0,
+    remainingSeconds: Math.ceil(remainingMs / 1000),
+    expiresAtIso: new Date(expiresMs).toISOString()
+  };
+}
+
+app.post("/api/public/order/:orderId/add-items", async (req, res) => {
+  const { orderId } = req.params;
+  const order = (db.orders || []).find((o) => o.orderId === orderId);
+  if (!order) return res.status(404).json({ ok: false, error: "Order not found." });
+
+  const accessKey = req.query.k || req.body?.k;
+  if (!verifyInvoiceAccessKey(order.orderId, accessKey, db, saveDb)) {
+    return res.status(403).json({ ok: false, error: "Invalid order key." });
+  }
+
+  const win = getAddItemsWindowStatus(order);
+  if (!win.canAddItems) {
+    return res.status(400).json({ ok: false, error: "⏱️ 5-minute add-items window has expired or order is already out for dispatch." });
+  }
+
+  const items = Array.isArray(req.body?.items) ? req.body.items : [];
+  if (items.length === 0 || items.some((it) => !Number.isFinite(Number(it?.qty)) || Number(it.qty) <= 0 || Number(it.qty) > 50)) {
+    return res.status(400).json({ ok: false, error: "Invalid item quantity (must be 1–50)." });
+  }
+
+  const deltaPricing = calculateCartPricing({
+    items,
+    location: { eligible: true, distanceKm: 0, deliveryCharge: 0 },
+    address: order.customer?.address || "Takeaway",
+    thaliSharing: null,
+    couponCode: null,
+    customerPhone: order.customer?.phone || ""
+  });
+  if (!deltaPricing.items || deltaPricing.items.length === 0) {
+    return res.status(400).json({ ok: false, error: "Selected items are unavailable." });
+  }
+
+  let deltaGst = 0;
+  if (deltaPricing.gstEnabled && deltaPricing.gstType === "EXCLUSIVE") {
+    deltaGst = Math.round((deltaPricing.subtotal || 0) * ((deltaPricing.gstRate || 5) / 100));
+  }
+  const deltaTotal = Math.round(((deltaPricing.subtotal || 0) + deltaGst) * 100) / 100;
+
+  const isCounter = order.payment?.status === "PAY_AT_COUNTER";
+  if (isCounter) {
+    for (const ni of deltaPricing.items) {
+      const existing = (order.items || []).find((x) => x.dishId === ni.dishId && x.name === ni.name);
+      if (existing) {
+        existing.qty += ni.qty;
+        existing.lineTotal = (existing.lineTotal || 0) + ni.lineTotal;
+      } else {
+        order.items.push(ni);
+      }
+    }
+    order.subtotal = (order.subtotal || 0) + (deltaPricing.subtotal || 0);
+    order.gstAmount = (order.gstAmount || 0) + deltaGst;
+    order.total = Math.round(((order.total || 0) + deltaTotal) * 100) / 100;
+    try { deductInventoryForOrder({ ...order, items: deltaPricing.items }); } catch (_) {}
+    upsertSingleOrder(order);
+    addOwnerNotification({
+      type: "ORDER_ITEMS_ADDED",
+      orderId: order.orderId,
+      title: `➕ Extra Items Added (+₹${deltaTotal}) • #${order.orderId}`,
+      message: deltaPricing.items.map((i) => `${i.qty}× ${i.name}`).join(", ")
+    });
+    return res.json({
+      ok: true,
+      immediate: true,
+      addonTotal: deltaTotal,
+      trackUrl: getOrderTrackUrl(order.orderId)
+    });
+  }
+
+  order.pendingAddon = {
+    addonId: `ADD-${Date.now()}`,
+    items: deltaPricing.items,
+    subtotal: deltaPricing.subtotal || 0,
+    gstAmount: deltaGst,
+    total: deltaTotal,
+    status: "PENDING_UPI_QR",
+    createdAt: new Date().toISOString(),
+    rejectedAt: null
+  };
+  upsertSingleOrder(order);
+  const payKey = computeInvoiceAccessKey(order.orderId, db, saveDb);
+  return res.json({
+    ok: true,
+    immediate: false,
+    addonTotal: deltaTotal,
+    payUrl: `/pay/${encodeURIComponent(order.orderId)}?addon=1&k=${encodeURIComponent(payKey)}`
+  });
+});
+
 app.get("/api/pay/:orderId", async (req, res) => {
   const { orderId } = req.params;
   const order = (db.orders || []).find((o) => o.orderId === orderId);
@@ -2062,23 +2235,29 @@ app.get("/api/pay/:orderId", async (req, res) => {
     });
   }
 
+  const isAddonView = req.query.addon === "1" && order.pendingAddon;
+  const targetTotal = isAddonView ? order.pendingAddon.total : order.total;
+  const targetStatus = isAddonView ? (order.pendingAddon.status || "PENDING_UPI_QR") : (order.payment?.status || "PENDING_UPI_QR");
   const upiId = String(db.config?.merchantUpiId || process.env.MERCHANT_UPI_ID || "paytmqr6vnxny@ptys").trim();
   const payeeName = String(db.config?.merchantPayeeName || "Gaav Curry Chandivali").trim();
-  const amountFixed = Number(order.total || 0).toFixed(2);
-  const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payeeName)}&am=${amountFixed}&cu=INR&tn=${encodeURIComponent("GaavCurry " + order.orderId)}`;
+  const amountFixed = Number(targetTotal || 0).toFixed(2);
+  const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payeeName)}&am=${amountFixed}&cu=INR&tn=${encodeURIComponent("GaavCurry " + order.orderId + (isAddonView ? " Addon" : ""))}`;
 
   let qrSvg = "";
   try {
     qrSvg = await QRCode.toString(upiUri, { type: "svg", margin: 1, width: 196 });
   } catch (_) {}
 
-  const itemsSummary = (order.items || []).map((i) => `${i.qty}x ${i.name}`).join(", ");
+  const itemsSummary = isAddonView
+    ? (order.pendingAddon.items || []).map((i) => `${i.qty}x ${i.name}`).join(", ")
+    : (order.items || []).map((i) => `${i.qty}x ${i.name}`).join(", ");
   const cfCreds = getCashfreeCredentials();
 
   res.json({
     ok: true,
     orderId: order.orderId,
-    total: order.total,
+    isAddon: Boolean(isAddonView),
+    total: targetTotal,
     upiId,
     payeeName,
     upiUri,
@@ -2086,8 +2265,8 @@ app.get("/api/pay/:orderId", async (req, res) => {
     itemsSummary,
     deliverySlot: order.deliverySlot,
     orderStatus: order.status,
-    paymentStatus: order.payment?.status || "PENDING_UPI_QR",
-    createdAt: order.createdAt,
+    paymentStatus: targetStatus,
+    createdAt: isAddonView ? order.pendingAddon.createdAt : order.createdAt,
     rejectedAt: order.payment?.rejectedAt || null,
     proofUrl: order.payment?.proofUrl || "",
     trackUrl: getOrderTrackUrl(order.orderId),
@@ -2227,6 +2406,8 @@ app.get("/api/track/:orderId", (req, res) => {
       kitchenNotes: order.kitchenNotes || "",
       paymentStatus: order.payment?.status || "PENDING_UPI_QR",
       paymentMethod: order.payment?.method || "UPI",
+      addItemsWindow: getAddItemsWindowStatus(order),
+      payKey: computeInvoiceAccessKey(order.orderId, db, saveDb),
       payUrl: getDirectUpiPayUrl(order.orderId),
       invoiceUrl: getInvoiceUrl(order.orderId),
       customerName: order.customer?.name || "Customer",
