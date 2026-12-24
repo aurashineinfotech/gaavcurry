@@ -97,6 +97,7 @@ window.alert = function (message) {
 let _audioCtx = null;
 let _bellIntervalId = null;
 let _bellWavAudio = null;
+let _bellWavAudioPrimed = false;
 let _initialOrdersSeeded = false;
 const _initialLoadedOrderIds = new Set();
 const _newArrivalRingOrderIds = new Set();
@@ -176,7 +177,7 @@ function showAudioUnlockBanner(show) {
   document.body.appendChild(el);
 }
 
-function ensureAudioContext() {
+function ensureAudioContext(fromUserGesture = false) {
   try {
     const AudioContextCls = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextCls) return null;
@@ -195,6 +196,24 @@ function ensureAudioContext() {
         _bellWavAudio.volume = 1.0;
       }
     }
+    if (fromUserGesture && _bellWavAudio && !_bellWavAudioPrimed) {
+      _bellWavAudioPrimed = true;
+      _bellWavAudio.muted = true;
+      const p = _bellWavAudio.play();
+      if (p && p.then) {
+        p.then(() => {
+          if (!document.hidden || getUnacknowledgedRingingOrders().length === 0 || !state.soundEnabled) {
+            _bellWavAudio.pause();
+            _bellWavAudio.currentTime = 0;
+          }
+          _bellWavAudio.muted = false;
+          _bellWavAudio.volume = 1.0;
+        }).catch(() => {
+          _bellWavAudio.muted = false;
+          _bellWavAudioPrimed = false;
+        });
+      }
+    }
     return _audioCtx;
   } catch (_) {
     return null;
@@ -202,7 +221,11 @@ function ensureAudioContext() {
 }
 
 ["click", "touchstart", "pointerdown", "keydown"].forEach((evt) => {
-  document.addEventListener(evt, () => ensureAudioContext(), { passive: true });
+  document.addEventListener(evt, () => ensureAudioContext(true), { passive: true });
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (typeof evaluateKitchenBellQueue === "function") evaluateKitchenBellQueue();
 });
 
 (function setupKeyboardAutoDismiss() {
@@ -495,6 +518,21 @@ function evaluateKitchenBellQueue() {
   }
 
   if (hasRinging && state.soundEnabled) {
+    if (document.hidden && _bellWavAudio) {
+      try {
+        _bellWavAudio.loop = true;
+        _bellWavAudio.muted = false;
+        _bellWavAudio.volume = 1.0;
+        if (_bellWavAudio.paused) {
+          const p = _bellWavAudio.play();
+          if (p && p.catch) p.catch(() => {});
+        }
+      } catch (_) {}
+    } else if (_bellWavAudio && _bellWavAudio.loop) {
+      _bellWavAudio.loop = false;
+      _bellWavAudio.pause();
+      _bellWavAudio.currentTime = 0;
+    }
     if (!_bellIntervalId) {
       playKitchenOrderBell(true);
       _bellIntervalId = setInterval(() => {
@@ -502,15 +540,27 @@ function evaluateKitchenBellQueue() {
         if (stillRinging.length === 0 || !state.soundEnabled) {
           clearInterval(_bellIntervalId);
           _bellIntervalId = null;
+          if (_bellWavAudio) {
+            _bellWavAudio.loop = false;
+            _bellWavAudio.pause();
+            _bellWavAudio.currentTime = 0;
+          }
           syncSoundButtonUI(false);
           return;
         }
         playKitchenOrderBell(true);
       }, 2400);
     }
-  } else if (_bellIntervalId) {
-    clearInterval(_bellIntervalId);
-    _bellIntervalId = null;
+  } else {
+    if (_bellWavAudio) {
+      _bellWavAudio.loop = false;
+      _bellWavAudio.pause();
+      _bellWavAudio.currentTime = 0;
+    }
+    if (_bellIntervalId) {
+      clearInterval(_bellIntervalId);
+      _bellIntervalId = null;
+    }
   }
 }
 
