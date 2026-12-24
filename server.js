@@ -1294,6 +1294,7 @@ app.post("/api/public/web-order", async (req, res) => {
     orderType = "DELIVERY",
     tableNo = "",
     paymentMode = "UPI_NOW",
+    editOrderId = "",
     items = []
   } = req.body || {};
 
@@ -1420,9 +1421,21 @@ app.post("/api/public/web-order", async (req, res) => {
     );
   }
 
-  const nowPendingCutoff = Date.now() - 60 * 60 * 1000;
   let existingPendingIdx = -1;
-  const maxPendingScan = Math.min((db.orders || []).length, 400);
+  if (editOrderId && String(editOrderId).trim()) {
+    const cleanEditId = String(editOrderId).trim();
+    const matchIdx = (db.orders || []).findIndex(
+      (o) =>
+        o &&
+        o.orderId === cleanEditId &&
+        o.status === "Payment Pending" &&
+        o.payment?.status !== "PAID" &&
+        o.payment?.status !== "PAY_AT_COUNTER"
+    );
+    if (matchIdx >= 0) existingPendingIdx = matchIdx;
+  }
+  const nowPendingCutoff = Date.now() - 60 * 60 * 1000;
+  const maxPendingScan = existingPendingIdx >= 0 ? 0 : Math.min((db.orders || []).length, 400);
   for (let i = 0; i < maxPendingScan; i++) {
     const o = db.orders[i];
     if (!o) continue;

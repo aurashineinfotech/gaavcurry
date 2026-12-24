@@ -265,8 +265,8 @@
       <div class="order-meta" id="orderSummaryMeta"></div>
 
       <div id="payStatusBanner" class="status-box hidden"></div>
-      <div style="margin-top:12px; text-align:center;">
-        <a href="/order" style="display:inline-block; font-size:0.8rem; font-weight:800; color:#065f46; text-decoration:none; padding:6px 12px; border:1px solid #a7f3d0; border-radius:8px; background:#ecfdf5;">← Back to Menu / Checkout</a>
+      <div id="payBottomActionWrap" style="margin-top:12px; text-align:center;">
+        <a id="btnBackToMenuCheckout" href="/order" style="display:inline-block; font-size:0.8rem; font-weight:800; color:#065f46; text-decoration:none; padding:7px 14px; border:1px solid #a7f3d0; border-radius:8px; background:#ecfdf5;">✏️ Modify / Edit Order</a>
       </div>
       <div style="margin-top:14px; padding-top:12px; border-top:1px solid #e2e8f0; text-align:center; font-size:0.75rem; color:#64748b; line-height:1.45;">
         <strong style="color:#0f172a;">PARAMPARA FOODS</strong> &bull; 📞 +91 7834001234
@@ -435,6 +435,13 @@
       }
     }
 
+    let _lockPayBack = false;
+    window.addEventListener("popstate", () => {
+      if (_lockPayBack) {
+        history.pushState(null, "", window.location.href);
+      }
+    });
+
     let _lastShownRejectedAt = null;
     function closeRejectedModal() {
       const m = document.getElementById("paymentRejectedModal");
@@ -448,7 +455,15 @@
       const rejectAlert = document.getElementById("manualRejectAlert");
       const banner = document.getElementById("payStatusBanner");
 
+      const backWrap = document.getElementById("payBottomActionWrap");
+      const backBtn = document.getElementById("btnBackToMenuCheckout");
+      if (backBtn && orderId) {
+        backBtn.href = `/order?editOrder=${encodeURIComponent(orderId)}${keyParam ? `&k=${encodeURIComponent(keyParam)}` : ""}`;
+      }
+
       if (orderStatus === "Cancelled" || paymentStatus === "EXPIRED") {
+        _lockPayBack = false;
+        if (backWrap) backWrap.style.display = "none";
         cfWrap.classList.add("hidden");
         if (manualWrap) manualWrap.classList.add("hidden");
         banner.className = "status-box";
@@ -460,6 +475,8 @@
       }
 
       if (paymentStatus === "PAID") {
+        _lockPayBack = false;
+        if (backWrap) backWrap.style.display = "none";
         try { localStorage.removeItem("gaavcurry_web_draft_v1"); } catch (_) {}
         cfWrap.classList.add("hidden");
         if (manualWrap) manualWrap.classList.add("hidden");
@@ -480,6 +497,11 @@
           }, 1800);
         }
       } else if (paymentStatus === "AWAITING_OWNER_VERIFY") {
+        if (!_lockPayBack) {
+          _lockPayBack = true;
+          try { history.pushState(null, "", window.location.href); } catch (_) {}
+        }
+        if (backWrap) backWrap.style.display = "none";
         cfWrap.classList.add("hidden");
         if (!cashfreeActiveMode && manualWrap) {
           manualWrap.classList.remove("hidden");
@@ -496,6 +518,8 @@
           `We have notified the kitchen! Your order &amp; rider will start as soon as payment is verified.`;
         startAutoPolling();
       } else {
+        _lockPayBack = false;
+        if (backWrap) backWrap.style.display = "block";
         if (!cashfreeActiveMode && manualWrap) {
           manualWrap.classList.remove("hidden");
           const claimBtn = document.getElementById("btnClaimPaid");
