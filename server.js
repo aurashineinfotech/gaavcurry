@@ -4840,7 +4840,7 @@ function getCustomersDirectory() {
   const customerMap = {};
 
   (db.orders || []).forEach((order) => {
-    if (!order || order.status === "Payment Pending" || order.status === "Payment Verification Pending") return;
+    if (!order || !["Delivered", "Completed"].includes(order.status)) return;
     const rawPhone = order.customer?.phone || "";
     const cleanPhone = normalizePhone(rawPhone) || rawPhone;
     if (!cleanPhone) return;
