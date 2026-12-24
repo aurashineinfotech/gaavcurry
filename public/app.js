@@ -198,7 +198,8 @@ function ensureAudioContext(fromUserGesture = false) {
     }
     if (fromUserGesture && _bellWavAudio && !_bellWavAudioPrimed) {
       _bellWavAudioPrimed = true;
-      _bellWavAudio.muted = true;
+      _bellWavAudio.muted = false;
+      _bellWavAudio.volume = 0.001;
       const p = _bellWavAudio.play();
       if (p && p.then) {
         p.then(() => {
@@ -206,10 +207,9 @@ function ensureAudioContext(fromUserGesture = false) {
             _bellWavAudio.pause();
             _bellWavAudio.currentTime = 0;
           }
-          _bellWavAudio.muted = false;
           _bellWavAudio.volume = 1.0;
         }).catch(() => {
-          _bellWavAudio.muted = false;
+          _bellWavAudio.volume = 1.0;
           _bellWavAudioPrimed = false;
         });
       }
@@ -1000,6 +1000,24 @@ async function startAuthenticatedApp() {
   }
   setInterval(checkLivePulse, 1000);
   setInterval(runLiveDashboardSync, 15000);
+
+  // Unthrottled Web Worker heartbeat so Chrome never sleeps background-tab polling
+  try {
+    const workerBlob = new Blob(["setInterval(() => postMessage(1), 1500);"], { type: "application/javascript" });
+    const pulseWorker = new Worker(URL.createObjectURL(workerBlob));
+    pulseWorker.onmessage = () => {
+      if (document.hidden) checkLivePulse();
+    };
+  } catch (_) {}
+
+  // Instant 0ms cross-tab sync when testing/placing orders in another tab on same origin
+  try {
+    const bc = new BroadcastChannel("gaavcurry_live_events");
+    bc.onmessage = () => {
+      runLiveDashboardSync();
+    };
+  } catch (_) {}
+
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) {
       checkLivePulse();
