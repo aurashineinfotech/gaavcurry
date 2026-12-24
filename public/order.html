@@ -1848,7 +1848,10 @@
       }
 
       const slotSel = document.getElementById("deliverySlotSelect");
-      slotSel.innerHTML = webState.slots.map((s) => `<option value="${esc(s.label)}">${esc(s.shortTitle || s.label)}</option>`).join("");
+      slotSel.innerHTML = webState.slots.map((s) => {
+        const display = s.label === "Deliver Now" ? "⚡ Deliver Now" : (s.label.startsWith("Tomorrow ") ? `📅 ${s.label}` : `🕒 ${s.label}`);
+        return `<option value="${esc(s.label)}">${esc(display)}</option>`;
+      }).join("");
 
       const cpSel = document.getElementById("couponSelect");
       cpSel.innerHTML = `<option value="">-- Select Offer / Coupon --</option>` +

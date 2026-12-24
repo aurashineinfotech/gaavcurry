@@ -1014,7 +1014,7 @@ app.get("/api/public/menu", (req, res) => {
     menu: enrichedMenu,
     categories: db.categories || [],
     coupons: activeCoupons,
-    slots: getAvailableTimeSlots(),
+    slots: getAvailableTimeSlots(new Date(), 30),
     operatingStatus: getOperatingStatus(db.config),
     thaliSharingVegExtra: db.config?.thaliSharingVegExtra || 100,
     thaliSharingNonVegExtra: db.config?.thaliSharingNonVegExtra || 150,

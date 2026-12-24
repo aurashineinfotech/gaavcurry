@@ -31,25 +31,16 @@ const {
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000; // UTC+05:30 (India Standard Time, no DST)
 
 const STANDARD_DAILY_SLOTS = [
-  // Lunch 30-min windows (11:30 AM – 4:00 PM)
-  { startH: 11, startM: 30, label: "11:30 AM – 12:00 PM", shift: "Lunch" },
-  { startH: 12, startM: 0, label: "12:00 PM – 12:30 PM", shift: "Lunch" },
-  { startH: 12, startM: 30, label: "12:30 PM – 1:00 PM", shift: "Lunch" },
-  { startH: 13, startM: 0, label: "1:00 PM – 1:30 PM", shift: "Lunch" },
-  { startH: 13, startM: 30, label: "1:30 PM – 2:00 PM", shift: "Lunch" },
-  { startH: 14, startM: 0, label: "2:00 PM – 2:30 PM", shift: "Lunch" },
-  { startH: 14, startM: 30, label: "2:30 PM – 3:00 PM", shift: "Lunch" },
-  { startH: 15, startM: 0, label: "3:00 PM – 3:30 PM", shift: "Lunch" },
-  { startH: 15, startM: 30, label: "3:30 PM – 4:00 PM", shift: "Lunch" },
-  // Dinner 30-min windows (7:30 PM – 11:30 PM)
-  { startH: 19, startM: 30, label: "7:30 PM – 8:00 PM", shift: "Dinner" },
-  { startH: 20, startM: 0, label: "8:00 PM – 8:30 PM", shift: "Dinner" },
-  { startH: 20, startM: 30, label: "8:30 PM – 9:00 PM", shift: "Dinner" },
-  { startH: 21, startM: 0, label: "9:00 PM – 9:30 PM", shift: "Dinner" },
-  { startH: 21, startM: 30, label: "9:30 PM – 10:00 PM", shift: "Dinner" },
-  { startH: 22, startM: 0, label: "10:00 PM – 10:30 PM", shift: "Dinner" },
-  { startH: 22, startM: 30, label: "10:30 PM – 11:00 PM", shift: "Dinner" },
-  { startH: 23, startM: 0, label: "11:00 PM – 11:30 PM", shift: "Dinner" }
+  // Lunch 1-hour windows (11:30 AM – 3:30 PM)
+  { startH: 11, startM: 30, label: "11:30 AM – 12:30 PM", short: "11:30–12:30 PM", shift: "Lunch" },
+  { startH: 12, startM: 30, label: "12:30 PM – 1:30 PM", short: "12:30–1:30 PM", shift: "Lunch" },
+  { startH: 13, startM: 30, label: "1:30 PM – 2:30 PM", short: "1:30–2:30 PM", shift: "Lunch" },
+  { startH: 14, startM: 30, label: "2:30 PM – 3:30 PM", short: "2:30–3:30 PM", shift: "Lunch" },
+  // Dinner 1-hour windows (7:30 PM – 11:30 PM)
+  { startH: 19, startM: 30, label: "7:30 PM – 8:30 PM", short: "7:30–8:30 PM", shift: "Dinner" },
+  { startH: 20, startM: 30, label: "8:30 PM – 9:30 PM", short: "8:30–9:30 PM", shift: "Dinner" },
+  { startH: 21, startM: 30, label: "9:30 PM – 10:30 PM", short: "9:30–10:30 PM", shift: "Dinner" },
+  { startH: 22, startM: 30, label: "10:30 PM – 11:30 PM", short: "10:30–11:30 PM", shift: "Dinner" }
 ];
 
 let _schedulerInterval = null;
@@ -185,9 +176,9 @@ function getCachedBorzoWalletSnapshot() {
 }
 
 /**
- * Generates upcoming 30-min Lunch & Dinner slots in IST for WhatsApp interactive list (max 9 scheduled + 1 Live = 10 rows)
+ * Generates upcoming 1-hour Lunch & Dinner slots in IST (default max 10 for WhatsApp list; pass higher maxSlots for web checkout)
  */
-function getAvailableTimeSlots(now = new Date()) {
+function getAvailableTimeSlots(now = new Date(), maxSlots = 10) {
   const op = getOperatingStatus(db.config);
   const istNow = getIstComponents(now);
   const minFutureMs = now.getTime() + 40 * 60 * 1000; // Slot must start >= 40 mins from now
@@ -209,14 +200,15 @@ function getAvailableTimeSlots(now = new Date()) {
     return options;
   }
 
-  // 1. Today's upcoming slots
+  // 1. Today's upcoming 1-hour slots
   for (const s of STANDARD_DAILY_SLOTS) {
+    if (options.length >= maxSlots) break;
     const startDt = buildDateFromIst(istNow.year, istNow.month, istNow.day, s.startH, s.startM);
     if (startDt.getTime() >= minFutureMs) {
       options.push({
         id: `SLOT_TODAY_${s.startH}_${s.startM}`,
         label: `Today ${s.label}`,
-        shortTitle: `🕒 ${s.label}`.slice(0, 24),
+        shortTitle: `🕒 ${s.short || s.label}`.slice(0, 24),
         description: `Today ${s.shift} Slot • Kitchen starts 1 hr prior`,
         isPreOrder: true,
         slotStartIso: startDt.toISOString()
@@ -224,15 +216,15 @@ function getAvailableTimeSlots(now = new Date()) {
     }
   }
 
-  // 2. Tomorrow's slots (fill up to 10 total rows for WhatsApp list limit)
-  if (options.length < 10) {
+  // 2. Tomorrow's 1-hour slots (all tomorrow slots on web, or up to maxSlots on WhatsApp)
+  if (options.length < maxSlots) {
     for (const s of STANDARD_DAILY_SLOTS) {
-      if (options.length >= 10) break;
+      if (options.length >= maxSlots) break;
       const startDt = buildDateFromIst(istNow.year, istNow.month, istNow.day + 1, s.startH, s.startM);
       options.push({
         id: `SLOT_TOM_${s.startH}_${s.startM}`,
         label: `Tomorrow ${s.label}`,
-        shortTitle: `📅 Tom ${s.label}`.slice(0, 24),
+        shortTitle: `📅 Tom ${s.short || s.label}`.slice(0, 24),
         description: `Tomorrow ${s.shift} Pre-Order • Fresh on-time delivery`,
         isPreOrder: true,
         slotStartIso: startDt.toISOString()
@@ -240,7 +232,7 @@ function getAvailableTimeSlots(now = new Date()) {
     }
   }
 
-  return options.slice(0, 10);
+  return options.slice(0, maxSlots);
 }
 
 /**
