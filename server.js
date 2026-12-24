@@ -1411,15 +1411,24 @@ app.post("/api/public/web-order", async (req, res) => {
     );
   }
 
-  const existingPendingIdx = (db.orders || []).findIndex(
-    (o) =>
-      o &&
+  const nowPendingCutoff = Date.now() - 60 * 60 * 1000;
+  let existingPendingIdx = -1;
+  const maxPendingScan = Math.min((db.orders || []).length, 400);
+  for (let i = 0; i < maxPendingScan; i++) {
+    const o = db.orders[i];
+    if (!o) continue;
+    const cMs = new Date(o.createdAt || 0).getTime();
+    if (cMs && cMs < nowPendingCutoff) break;
+    if (
       o.status === "Payment Pending" &&
       o.payment?.status !== "PAID" &&
       o.payment?.status !== "PAY_AT_COUNTER" &&
-      normalizePhone(o.customer?.phone) === cleanPhone &&
-      Date.now() - new Date(o.createdAt || 0).getTime() < 60 * 60 * 1000
-  );
+      normalizePhone(o.customer?.phone) === cleanPhone
+    ) {
+      existingPendingIdx = i;
+      break;
+    }
+  }
   const orderId = existingPendingIdx >= 0 ? db.orders[existingPendingIdx].orderId : getNextOrderId();
   const otp = "";
   const isPreOrder = !isPickupOrDineIn && (!operatingStatus.isOpenForLive || !isLiveSlotLabel(deliverySlot));
@@ -4555,7 +4564,16 @@ app.get("/api/orders/:orderId", (req, res) => {
 });
 
 // ================= CUSTOMER CRM DIRECTORY (CRUD) =================
+let _custDirCacheList = null;
+let _custDirCacheTs = 0;
+let _custDirCacheOrderLen = -1;
+
 function getCustomersDirectory() {
+  const now = Date.now();
+  const curLen = (db.orders || []).length;
+  if (_custDirCacheList && curLen === _custDirCacheOrderLen && now - _custDirCacheTs < 3000) {
+    return _custDirCacheList;
+  }
   const customerMap = {};
 
   (db.orders || []).forEach((order) => {
@@ -4598,7 +4616,7 @@ function getCustomersDirectory() {
     }
   });
 
-  return Object.values(customerMap)
+  const result = Object.values(customerMap)
     .filter((c) => Number(c.totalOrders || 0) > 0 || c.manuallyAdded)
     .map((c) => {
       if (c.totalSpend >= 1000 || c.totalOrders >= 3) {
@@ -4611,6 +4629,10 @@ function getCustomersDirectory() {
       return c;
     })
     .sort((a, b) => b.totalSpend - a.totalSpend);
+  _custDirCacheList = result;
+  _custDirCacheTs = now;
+  _custDirCacheOrderLen = curLen;
+  return result;
 }
 
 function getCustomersDirectoryForRole(role = "ADMIN") {
