@@ -2027,7 +2027,7 @@ function renderOrdersTable() {
           ${order.otp ? `<span style="font-size:0.72rem; color:#64748b; display:block; margin-top:2px;">Delivery OTP: <strong>${escapeHtml(order.otp)}</strong></span>` : ""}
         </td>
         <td>
-          ${isBorzoScheduled ? `
+          ${isBorzoScheduled && !["Delivered", "Cancelled", "Rejected"].includes(order.status) ? `
             <span style="font-size:0.74rem; font-weight:800; color:#b45309; background:#fef3c7; border:1px solid #fde68a; padding:2px 7px; border-radius:6px; display:inline-block; margin-bottom:4px;">
               ⏳ Auto ${formatTime(order.borzoScheduledAt)}${borzoMinsLeft > 0 ? ` (${borzoMinsLeft}m)` : " (Due)"}
             </span>
