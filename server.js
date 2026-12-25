@@ -3900,6 +3900,16 @@ app.patch("/api/orders/:orderId/status", async (req, res) => {
   }
 
   if (status) {
+    const isUnpaidOrder =
+      order.payment?.status !== "PAID" &&
+      order.payment?.status !== "PAY_AT_COUNTER" &&
+      order.payment?.method !== "COD";
+    if (isUnpaidOrder && ["Preparing", "Out for Delivery", "Partner Picked Up", "Delivered", "Completed"].includes(status)) {
+      return res.status(400).json({
+        ok: false,
+        error: `⚠️ Cannot mark unpaid order #${order.orderId} as "${status}". Please click ✅ Verify Paid first!`
+      });
+    }
     order.status = status;
     if (["Cancelled", "Rejected"].includes(status)) {
       try {
@@ -4104,6 +4114,17 @@ app.put("/api/orders/:orderId", (req, res) => {
   if (areaId) order.customer.areaId = areaId;
   if (deliverySlot) order.deliverySlot = deliverySlot;
   if (status) {
+    const effectivePayStatus = paymentStatus || order.payment?.status;
+    const isUnpaidOrder =
+      effectivePayStatus !== "PAID" &&
+      effectivePayStatus !== "PAY_AT_COUNTER" &&
+      order.payment?.method !== "COD";
+    if (isUnpaidOrder && ["Preparing", "Out for Delivery", "Partner Picked Up", "Delivered", "Completed"].includes(status)) {
+      return res.status(400).json({
+        ok: false,
+        error: `⚠️ Cannot mark unpaid order #${order.orderId} as "${status}". Please click ✅ Verify Paid first!`
+      });
+    }
     order.status = status;
     if (["Cancelled", "Rejected"].includes(status)) {
       try {
