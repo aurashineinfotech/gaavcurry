@@ -534,9 +534,15 @@ function isAllowedAdminAccess(req, res = null) {
     return true;
   }
 
-  // In HYBRID mode, known Admin IPs OR the Gaav Curry Admin Desktop (.exe) automatically receive a Trusted Device cookie
+  // Always allow Gaav Curry Admin Desktop (.exe / Electron) directly and auto-register its Trusted Device cookie
   const ua = String(req.headers["user-agent"] || "");
-  if (mode === "HYBRID" && (isAllowedAdminIp(req) || /Electron\//i.test(ua))) {
+  if (/Electron\//i.test(ua)) {
+    if (res) issueTrustedDeviceCookie(req, res);
+    return true;
+  }
+
+  // In HYBRID mode, known Admin IPs automatically receive a Trusted Device cookie on visit/login
+  if (mode === "HYBRID" && isAllowedAdminIp(req)) {
     if (res) issueTrustedDeviceCookie(req, res);
     return true;
   }

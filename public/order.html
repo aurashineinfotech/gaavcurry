@@ -483,6 +483,7 @@
         </div>
       </div>
       <div style="display:flex; flex-direction:column; justify-content:space-between; gap:4px; align-items:stretch; flex-shrink:0; width:96px;">
+        <a id="btnBackToExeAdmin" href="/" style="display:none; width:100%; height:21px; align-items:center; justify-content:center; gap:3px; background:#fef3c7; color:#92400e; border:1px solid #fcd34d; padding:0 6px; border-radius:999px; font-size:0.65rem; font-weight:800; text-decoration:none; white-space:nowrap; box-sizing:border-box;">🏠 Admin</a>
         <button type="button" id="btnMyOrders" onclick="openMyOrdersModal()" style="width:100%; height:21px; display:inline-flex; align-items:center; justify-content:center; gap:3px; background:#fff; color:#065f46; border:1px solid #a7f3d0; padding:0 6px; border-radius:999px; font-size:0.65rem; font-weight:800; cursor:pointer; white-space:nowrap; box-sizing:border-box;">📦 Orders (<span id="myOrdersCount">0</span>)</button>
         <button type="button" onclick="openCartAndChangeAddress()" style="width:100%; height:21px; display:inline-flex; align-items:center; justify-content:center; gap:3px; background:rgba(255,255,255,0.16); color:#fff; border:1px solid rgba(255,255,255,0.34); padding:0 6px; border-radius:999px; font-size:0.65rem; font-weight:800; cursor:pointer; white-space:nowrap; box-sizing:border-box;">📍 Address</button>
       </div>
@@ -1693,6 +1694,10 @@
     }
 
     async function initWebMenu() {
+      if (navigator.userAgent.includes("Electron")) {
+        const admBtn = document.getElementById("btnBackToExeAdmin");
+        if (admBtn) admBtn.style.display = "inline-flex";
+      }
       const params = new URLSearchParams(window.location.search);
       const qTable = params.get("table") || "";
       const qMode = String(params.get("mode") || "").toLowerCase();
