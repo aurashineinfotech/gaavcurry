@@ -417,7 +417,9 @@ const DEFAULT_ALLOWED_ADMIN_IPS = [
   "2409:40c0:1066:d8c8:88ad:166a:d6a9:c570",
   "2402:e280:3d28:25d:9c8:f39:13cb:6789",
   "114.79.178.38",
-  "103.212.143.115"
+  "114.79.178.*",
+  "103.212.143.115",
+  "103.212.143.*"
 ];
 
 function normalizeClientIp(rawIp) {
@@ -436,13 +438,21 @@ function getAllowedAdminIps() {
   return db.config.allowedAdminIps.map(normalizeClientIp).filter(Boolean);
 }
 
+function ipMatchesAllowEntry(normIp, normEntry) {
+  if (!normEntry) return false;
+  if (normEntry.endsWith(".*")) {
+    return normIp.startsWith(normEntry.slice(0, -1));
+  }
+  return normIp === normEntry;
+}
+
 function isAllowedAdminIp(req) {
   if (db.config?.ipWhitelistEnabled === false) return true;
   const { ip } = getClientInfo(req);
   const norm = normalizeClientIp(ip);
   if (norm === "127.0.0.1" || norm === "::1" || norm === "localhost") return true;
   const allowed = getAllowedAdminIps();
-  return allowed.includes(norm);
+  return allowed.some((entry) => ipMatchesAllowEntry(norm, entry));
 }
 
 // Restrict Admin Portal ("/" & "/index.html") strictly to whitelisted IPs; redirect everyone else straight to /order
