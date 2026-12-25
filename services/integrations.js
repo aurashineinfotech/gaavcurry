@@ -502,10 +502,34 @@ async function bookDelivery({ orderId, customer, items = [], otp, totalAmount })
   return borzoService.bookBorzoDelivery({ orderId, customer, items, otp, totalAmount });
 }
 
+async function uploadWhatsAppMedia(buffer, filename, mimeType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") {
+  const token = process.env.WHATSAPP_ACCESS_TOKEN;
+  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID || "";
+  const apiVersion = process.env.WHATSAPP_API_VERSION || "v21.0";
+  const isLiveMeta = token && phoneNumberId && !token.includes("your_meta_cloud_api");
+  if (!isLiveMeta || !buffer) return null;
+  try {
+    const fd = new FormData();
+    fd.append("messaging_product", "whatsapp");
+    fd.append("type", mimeType);
+    fd.append("file", new Blob([buffer], { type: mimeType }), filename);
+    const resp = await fetch(`https://graph.facebook.com/${apiVersion}/${phoneNumberId}/media`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: fd
+    });
+    const data = await resp.json();
+    return resp.ok && data?.id ? data.id : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 module.exports = {
   normalizePhone,
   getIntegrationReadiness,
   sendWhatsAppMessage,
+  uploadWhatsAppMedia,
   createRazorpayPaymentLink,
   verifyRazorpaySignature,
   bookDelivery,

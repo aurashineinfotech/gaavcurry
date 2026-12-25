@@ -4292,6 +4292,73 @@ app.get("/api/analytics/export-excel", requireAdmin, async (req, res) => {
   }
 });
 
+function computeClosingReportKey(kind, period) {
+  const secret = String(db.config?.invoiceSecret || process.env.INVOICE_HMAC_SECRET || "gaavcurry-report-secret-v1");
+  return crypto.createHmac("sha256", secret).update(`${kind}:${period}`).digest("hex").slice(0, 16);
+}
+
+async function buildClosingReportArtifact(kind, period) {
+  let from = "";
+  let to = "";
+  let fileName = "";
+  let periodLabel = "";
+  if (kind === "monthly" && /^\d{4}-\d{2}$/.test(String(period || ""))) {
+    const [yr, mo] = String(period).split("-").map(Number);
+    const lastDay = new Date(Date.UTC(yr, mo, 0)).getUTCDate();
+    from = `${period}-01`;
+    to = `${period}-${String(lastDay).padStart(2, "0")}`;
+    periodLabel = `MONTH ${period}`;
+    fileName = `GaavCurry-Monthly-Report-${period}.xlsx`;
+  } else {
+    const d = /^\d{4}-\d{2}-\d{2}$/.test(String(period || "")) ? String(period) : toIstDateKey(new Date());
+    from = d;
+    to = d;
+    periodLabel = `DAILY ${d}`;
+    fileName = `GaavCurry-Daily-Report-${d}.xlsx`;
+  }
+  const ds = buildAnalyticsDataset({ timeframe: "custom", from, to });
+  const gstin = db.config?.gstNumber || "27ABBFP6763D1Z6";
+  const generatedIst = `${toIstDateKey(new Date().toISOString())} ${formatIstTimeOnly(new Date().toISOString())} IST`;
+  const buf = await buildGstReportWorkbook({ ds, gstin, periodLabel, generatedIst });
+  return {
+    buf: Buffer.from(buf),
+    fileName,
+    summary: {
+      period: kind === "monthly" ? period : from,
+      totalOrders: Number(ds.summary?.orderCount || 0),
+      paidSales: Math.round(Number(ds.summary?.totalSales || 0)),
+      cancelledCount: Number(ds.summary?.cancelledCount || 0)
+    }
+  };
+}
+
+global.__buildClosingReportArtifact = buildClosingReportArtifact;
+global.__getClosingReportDownloadUrl = (kind, period) => {
+  const base = (global.LIVE_PUBLIC_BASE_URL || process.env.PUBLIC_INVOICE_BASE_URL || "https://gaavcurry.aurafam.in").replace(/\/$/, "");
+  const k = computeClosingReportKey(kind, period);
+  return `${base}/api/public/closing-report/${encodeURIComponent(kind)}/${encodeURIComponent(period)}?k=${k}`;
+};
+
+app.get("/api/public/closing-report/:kind/:period", async (req, res) => {
+  try {
+    const { kind, period } = req.params;
+    if (!["daily", "monthly"].includes(kind)) {
+      return res.status(400).json({ ok: false, error: "Invalid report kind." });
+    }
+    const expected = computeClosingReportKey(kind, period);
+    const provided = String(req.query.k || "");
+    if (!provided || !timingSafeEqualStr(provided, expected)) {
+      return res.status(403).json({ ok: false, error: "Invalid report link." });
+    }
+    const art = await buildClosingReportArtifact(kind, period);
+    res.setHeader("Content-Disposition", `attachment; filename="${art.fileName}"`);
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.send(art.buf);
+  } catch (err) {
+    res.status(500).json({ ok: false, error: "Could not generate report: " + err.message });
+  }
+});
+
 // ================= KITCHEN & OVERHEAD EXPENSES CRUD =================
 app.get("/api/expenses", requireAdmin, (req, res) => {
   const ds = buildAnalyticsDataset({

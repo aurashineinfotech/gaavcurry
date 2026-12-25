@@ -23,6 +23,7 @@ const {
 } = require("../data/store");
 const {
   sendWhatsAppMessage,
+  uploadWhatsAppMedia,
   bookDelivery,
   testBorzoConnection,
   getBorzoOrderInfo,
@@ -31,6 +32,80 @@ const {
 
 const SHIPROCKET_LOW_ALERT_PHONES = ["919987659517", "919833628782"];
 let _lastShiprocketAlertMs = 0;
+
+async function sendUtilityTemplateWithFallback(phone, templateName, bodyParams, fallbackText) {
+  try {
+    const tplRes = await sendWhatsAppMessage(phone, {
+      type: "template",
+      template: {
+        name: templateName,
+        language: { code: "en" },
+        components: [
+          {
+            type: "body",
+            parameters: bodyParams.map((v) => ({ type: "text", text: String(v ?? "") }))
+          }
+        ]
+      }
+    });
+    if (tplRes && tplRes.ok) return tplRes;
+  } catch (_) {}
+  if (fallbackText) {
+    return sendWhatsAppMessage(phone, { type: "text", text: { body: fallbackText } }).catch(() => null);
+  }
+  return null;
+}
+
+async function sendClosingExcelToOwners(kind, periodKey, nowMs) {
+  if (typeof global.__buildClosingReportArtifact !== "function" || typeof global.__getClosingReportDownloadUrl !== "function") {
+    return false;
+  }
+  const art = await global.__buildClosingReportArtifact(kind, periodKey);
+  const downloadUrl = global.__getClosingReportDownloadUrl(kind, periodKey);
+  const s = art.summary || { period: periodKey, totalOrders: 0, paidSales: 0, cancelledCount: 0 };
+  const tplName = kind === "monthly" ? "gaavcurry_monthly_closing_report" : "gaavcurry_daily_closing_report";
+  const labelTitle = kind === "monthly" ? `Monthly Closing Report (${periodKey})` : `Daily Closing Report (${periodKey})`;
+
+  let mediaId = null;
+  try {
+    mediaId = await uploadWhatsAppMedia(art.buf, art.fileName);
+  } catch (_) {}
+
+  const fallbackText =
+    `📊 *Gaav Curry ${labelTitle}*\n` +
+    `• Paid Orders: *${s.totalOrders}*\n` +
+    `• Paid Sales: *₹${Number(s.paidSales || 0).toLocaleString("en-IN")}*\n` +
+    `• Cancelled: *${s.cancelledCount}*\n` +
+    `📥 Excel Report: ${downloadUrl}`;
+
+  for (const ph of SHIPROCKET_LOW_ALERT_PHONES) {
+    await sendUtilityTemplateWithFallback(
+      ph,
+      tplName,
+      [String(periodKey), String(s.totalOrders), String(s.paidSales), String(s.cancelledCount), downloadUrl],
+      fallbackText
+    );
+    if (mediaId) {
+      try {
+        await sendWhatsAppMessage(ph, {
+          type: "document",
+          document: {
+            id: mediaId,
+            filename: art.fileName,
+            caption: `📊 Gaav Curry ${labelTitle} • Orders: ${s.totalOrders} • Sales: ₹${s.paidSales}`
+          }
+        });
+      } catch (_) {}
+    }
+  }
+
+  addOwnerNotification({
+    type: "DAILY_CLOSING_REPORT",
+    title: `📊 ${labelTitle} Sent to WhatsApp`,
+    message: `Paid Orders: ${s.totalOrders} • Sales: ₹${s.paidSales} • Cancelled: ${s.cancelledCount} • Sent Excel to Poonam Parab & Owner`
+  });
+  return true;
+}
 
 async function checkShiprocketLowBalanceAlert(force = false) {
   try {
@@ -73,9 +148,12 @@ async function checkShiprocketLowBalanceAlert(force = false) {
       `🔗 Recharge: https://app.shiprocket.in/seller/billing`;
 
     for (const ph of SHIPROCKET_LOW_ALERT_PHONES) {
-      try {
-        await sendWhatsAppMessage(ph, { type: "text", text: { body: bodyText } });
-      } catch (_) {}
+      await sendUtilityTemplateWithFallback(
+        ph,
+        "gaavcurry_shiprocket_low_balance",
+        [String(bal), "https://app.shiprocket.in/seller/billing"],
+        bodyText
+      );
     }
   } catch (_) {}
 }
@@ -1008,6 +1086,22 @@ async function processScheduledOrdersTick(now = new Date()) {
         title: `📊 Daily Closing Summary (${todayKey}) • ₹${totalRevenue.toLocaleString("en-IN")}`,
         message: `Paid Orders: ${paidValid.length} • Verified Sales: ₹${totalRevenue.toLocaleString("en-IN")} • Top Dish: ${topDishStr} • Cancelled: ${cancelledToday} • Scheduled Pre-Orders: ${upcomingPreOrders}${backupNote}`
       });
+    }
+
+    // ================= 8B. MIDNIGHT 12:00 AM IST DAILY & MONTH-END EXCEL REPORT ON WHATSAPP =================
+    if (istNow.hour === 0 && istNow.minute <= 30) {
+      const yesterdayIstKey = getIstDateKey(new Date(nowMs - 2 * 60 * 60 * 1000));
+      if (getKvMeta("lastDailyExcelReportDate") !== yesterdayIstKey) {
+        setKvMeta("lastDailyExcelReportDate", yesterdayIstKey);
+        await sendClosingExcelToOwners("daily", yesterdayIstKey, nowMs).catch(() => {});
+      }
+      if (istNow.day === 1) {
+        const prevMonthKey = yesterdayIstKey.slice(0, 7);
+        if (getKvMeta("lastMonthlyExcelReportMonth") !== prevMonthKey) {
+          setKvMeta("lastMonthlyExcelReportMonth", prevMonthKey);
+          await sendClosingExcelToOwners("monthly", prevMonthKey, nowMs).catch(() => {});
+        }
+      }
     }
 
     // ================= 9. BACKGROUND WALLET BALANCE CHECK (EVERY 10 MINS) =================
