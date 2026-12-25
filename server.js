@@ -1762,6 +1762,10 @@ app.post("/api/public/web-order", async (req, res) => {
     );
   }
 
+  if (!Number.isFinite(Number(pricing.total)) || Number(pricing.total) <= 0) {
+    return res.status(400).json({ ok: false, error: "Order total must be greater than ₹0." });
+  }
+
   let existingPendingIdx = -1;
   if (editOrderId && String(editOrderId).trim()) {
     const cleanEditId = String(editOrderId).trim();

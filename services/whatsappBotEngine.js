@@ -1005,6 +1005,14 @@ async function _handleIncomingWhatsAppMessageCore({
       await sendWhatsAppMessage(session.phone, reply);
       return { session, reply };
     }
+    if (ord.status === "Cancelled" || ord.status === "Rejected" || ord.payment?.status === "EXPIRED") {
+      const reply = {
+        type: "text",
+        text: { body: `❌ Order *#${ordId}* was cancelled (or payment window expired). Please place a fresh order!` }
+      };
+      await sendWhatsAppMessage(session.phone, reply);
+      return { session, reply };
+    }
     if (ord.payment?.status === "PAID") {
       const reply = {
         type: "text",
