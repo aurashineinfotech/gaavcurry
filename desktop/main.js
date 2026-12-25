@@ -84,6 +84,16 @@ function createWindow() {
             mainWindow?.loadURL(`${LIVE_APP_URL}?_u=${Date.now()}`);
           }
         },
+        {
+          label: "Start Automatically with Windows",
+          type: "checkbox",
+          checked: app.getLoginItemSettings().openAtLogin,
+          click: (menuItem) => {
+            if (app.isPackaged) {
+              app.setLoginItemSettings({ openAtLogin: !!menuItem.checked });
+            }
+          }
+        },
         { type: "separator" },
         {
           label: "Exit",
@@ -186,6 +196,11 @@ if (!gotSingleLock) {
   });
 
   app.whenReady().then(() => {
+    if (app.isPackaged) {
+      try {
+        app.setLoginItemSettings({ openAtLogin: true });
+      } catch (_) {}
+    }
     createWindow();
     createTray();
   });

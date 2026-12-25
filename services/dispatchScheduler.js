@@ -1088,9 +1088,9 @@ async function processScheduledOrdersTick(now = new Date()) {
       });
     }
 
-    // ================= 8B. MIDNIGHT 12:00 AM IST DAILY & MONTH-END EXCEL REPORT ON WHATSAPP =================
-    if (istNow.hour === 0 && istNow.minute <= 30) {
-      const yesterdayIstKey = getIstDateKey(new Date(nowMs - 2 * 60 * 60 * 1000));
+    // ================= 8B. 1:00 AM IST DAILY & MONTH-END EXCEL REPORT ON WHATSAPP =================
+    if (istNow.hour === 1 && istNow.minute <= 30) {
+      const yesterdayIstKey = getIstDateKey(new Date(nowMs - 3 * 60 * 60 * 1000));
       if (getKvMeta("lastDailyExcelReportDate") !== yesterdayIstKey) {
         setKvMeta("lastDailyExcelReportDate", yesterdayIstKey);
         await sendClosingExcelToOwners("daily", yesterdayIstKey, nowMs).catch(() => {});
