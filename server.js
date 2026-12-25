@@ -510,12 +510,12 @@ function issueTrustedDeviceCookie(req, res, labelHint = "") {
   };
   const list = getTrustedDevicesList();
   list.unshift(dev);
-  if (list.length > 30) list.length = 30;
+  if (list.length > 200) list.length = 200;
   db.config.trustedDevices = list;
   saveKvKey("config", db.config);
   res.setHeader(
     "Set-Cookie",
-    `gc_trusted_device=${encodeURIComponent(rawTok)}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax`
+    `gc_trusted_device=${encodeURIComponent(rawTok)}; Path=/; Max-Age=315360000; HttpOnly; SameSite=Lax`
   );
   return dev;
 }
