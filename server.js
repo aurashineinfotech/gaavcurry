@@ -2400,8 +2400,12 @@ app.post("/api/public/order/:orderId/cancel", (req, res) => {
   if (!verifyInvoiceAccessKey(order.orderId, accessKey, db, saveDb)) {
     return res.status(403).json({ ok: false, error: "Invalid payment link key." });
   }
-  if (order.payment?.status === "PAID" || ["Delivered", "Out for Delivery", "Partner Picked Up"].includes(order.status)) {
-    return res.status(400).json({ ok: false, error: "Paid or dispatched orders cannot be cancelled here." });
+  if (
+    order.payment?.status === "PAID" ||
+    (order.payment?.status === "PAY_AT_COUNTER" && order.status !== "Order Received") ||
+    ["Delivered", "Completed", "Out for Delivery", "Partner Picked Up"].includes(order.status)
+  ) {
+    return res.status(400).json({ ok: false, error: "Paid, preparing, or dispatched orders cannot be cancelled here." });
   }
 
   order.status = "Cancelled";
@@ -2460,6 +2464,13 @@ app.post("/api/public/order/:orderId/add-items", async (req, res) => {
   const win = getAddItemsWindowStatus(order);
   if (!win.canAddItems) {
     return res.status(400).json({ ok: false, error: "⏱️ 5-minute add-items window has expired or order is already out for dispatch." });
+  }
+  if (order.pendingAddon?.status === "AWAITING_OWNER_VERIFY") {
+    return res.status(409).json({
+      ok: false,
+      error: "⏳ Your previous added items payment is awaiting verification.",
+      payUrl: `${getDirectUpiPayUrl(order.orderId)}&addon=1`
+    });
   }
 
   const items = Array.isArray(req.body?.items) ? req.body.items : [];

@@ -531,6 +531,15 @@ function scheduleOrderAfterPayment(order, now = new Date()) {
  */
 function validateOrderForRiderBooking(order) {
   if (!order || !order.orderId) return "Order not found.";
+  if (["Cancelled", "Rejected", "Delivered", "Completed"].includes(order.status)) {
+    return `Cannot book rider: Order #${order.orderId} is already ${order.status}.`;
+  }
+  if (["Payment Pending", "Payment Verification Pending"].includes(order.status) || (order.payment?.status !== "PAID" && order.payment?.method !== "COD")) {
+    return `Cannot book rider before payment is verified for #${order.orderId}.`;
+  }
+  if (order.partner?.borzoOrderId || order.partner?.bookingStatus === "AUTO_ASSIGNED") {
+    return `Rider is already booked for #${order.orderId}.`;
+  }
   if (order.orderType === "DINE_IN" || order.orderType === "TAKEAWAY") {
     return `Rider booking is only allowed for Delivery orders (this is ${order.orderType}).`;
   }
