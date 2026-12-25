@@ -1008,6 +1008,7 @@ window.openSecurityAuditModal = async function () {
     }
   } catch (_) {}
 
+  loadTrustedDevicesUi();
   loadAllowedAdminIpsUi();
 
   const list = document.getElementById("auditLogsList");
@@ -1091,6 +1092,70 @@ window.submitChangeOwnerPin = async function (e) {
   }
 };
 
+window.loadTrustedDevicesUi = async function () {
+  try {
+    const res = await fetch("/api/security/trusted-devices");
+    const data = await res.json();
+    if (!res.ok || !data.ok) return;
+    const sel = document.getElementById("trustedDeviceModeSelect");
+    if (sel) sel.value = data.mode || "HYBRID";
+    const wrap = document.getElementById("trustedDevicesList");
+    if (!wrap) return;
+    const devs = data.devices || [];
+    if (devs.length === 0) {
+      wrap.innerHTML = `<div style="font-size:0.76rem; color:#475569;">No trusted devices registered yet (reload page to register this device).</div>`;
+      return;
+    }
+    wrap.innerHTML = devs.map((d) => {
+      const isMe = d.id === data.currentDeviceId;
+      return `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:#fff; border:1px solid #bfdbfe; border-radius:8px; padding:7px 10px; font-size:0.76rem;">
+          <div>
+            <strong style="color:#0f172a;">${escapeHtml(d.label || "Device")}</strong>
+            ${isMe ? `<span style="background:#065f46;color:#fff;font-size:0.65rem;padding:1px 6px;border-radius:999px;margin-left:4px;">This Device</span>` : ""}
+            <div style="font-size:0.68rem; color:#475569;">🌐 ${escapeHtml(d.ip)} • Last seen: ${formatDateTime(d.lastSeenAt)}</div>
+          </div>
+          ${isMe ? "" : `<button type="button" onclick="revokeTrustedDevice('${escapeHtml(d.id)}')" style="background:#fef2f2; color:#dc2626; border:1px solid #fecaca; border-radius:6px; padding:4px 8px; font-size:0.7rem; font-weight:800; cursor:pointer;">🚫 Remove</button>`}
+        </div>
+      `;
+    }).join("");
+  } catch (_) {}
+};
+
+window.setTrustedDeviceMode = async function (mode) {
+  await fetch("/api/security/trusted-devices", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "SET_MODE", mode })
+  });
+  loadTrustedDevicesUi();
+};
+
+window.createDeviceInviteLink = async function () {
+  const inp = document.getElementById("newDeviceInviteLabel");
+  const label = inp?.value.trim() || "";
+  const res = await fetch("/api/security/trusted-devices", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "CREATE_INVITE", label })
+  });
+  const data = await res.json();
+  if (res.ok && data.ok && data.inviteUrl) {
+    try { await navigator.clipboard.writeText(data.inviteUrl); } catch (_) {}
+    if (inp) inp.value = "";
+    alert(`✅ 10-Minute Device Approve Link copied!\n\nOpen this link once on the new device:\n${data.inviteUrl}`);
+  }
+};
+
+window.revokeTrustedDevice = async function (id) {
+  const res = await fetch("/api/security/trusted-devices", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "REVOKE", id })
+  });
+  if (res.ok) loadTrustedDevicesUi();
+};
+
 window.loadAllowedAdminIpsUi = async function () {
   try {
     const res = await fetch("/api/security/allowed-ips");
@@ -1124,7 +1189,8 @@ window.addAllowedAdminIp = async function () {
   const data = await res.json();
   if (res.ok && data.ok) {
     if (inp) inp.value = "";
-    loadAllowedAdminIpsUi();
+    loadTrustedDevicesUi();
+  loadAllowedAdminIpsUi();
   } else {
     alert("⚠️ " + (data.error || "Could not add IP"));
   }
@@ -1147,6 +1213,7 @@ window.toggleIpWhitelist = async function (enabled) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ enabled: Boolean(enabled) })
   });
+  loadTrustedDevicesUi();
   loadAllowedAdminIpsUi();
 };
 

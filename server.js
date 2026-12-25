@@ -455,10 +455,113 @@ function isAllowedAdminIp(req) {
   return allowed.some((entry) => ipMatchesAllowEntry(norm, entry));
 }
 
-// Restrict Admin Portal ("/" & "/index.html") strictly to whitelisted IPs; redirect everyone else straight to /order
+function parseCookies(req) {
+  const raw = String(req.headers?.cookie || "");
+  const out = {};
+  raw.split(";").forEach((part) => {
+    const idx = part.indexOf("=");
+    if (idx > 0) {
+      out[part.slice(0, idx).trim()] = decodeURIComponent(part.slice(idx + 1).trim());
+    }
+  });
+  return out;
+}
+
+function hashDeviceToken(tok) {
+  return crypto.createHash("sha256").update(String(tok || "")).digest("hex");
+}
+
+function getTrustedDevicesList() {
+  if (!db.config) db.config = {};
+  if (!Array.isArray(db.config.trustedDevices)) db.config.trustedDevices = [];
+  return db.config.trustedDevices;
+}
+
+function getMatchedTrustedDevice(req) {
+  const cookies = parseCookies(req);
+  const rawTok = cookies.gc_trusted_device;
+  if (!rawTok) return null;
+  const h = hashDeviceToken(rawTok);
+  return getTrustedDevicesList().find((d) => d && d.tokenHash === h) || null;
+}
+
+function issueTrustedDeviceCookie(req, res, labelHint = "") {
+  const rawTok = crypto.randomBytes(32).toString("hex");
+  const { ip, userAgent } = getClientInfo(req);
+  const uaShort = /iPhone/i.test(userAgent)
+    ? "iPhone"
+    : /Android/i.test(userAgent)
+      ? "Android"
+      : /Electron/i.test(userAgent)
+        ? "Windows App (.exe)"
+        : /Edg/i.test(userAgent)
+          ? "Windows Edge"
+          : /Chrome/i.test(userAgent)
+            ? "Windows Chrome"
+            : "Browser Device";
+  const dev = {
+    id: "DEV-" + crypto.randomBytes(4).toString("hex").toUpperCase(),
+    tokenHash: hashDeviceToken(rawTok),
+    label: labelHint || uaShort,
+    ip: normalizeClientIp(ip),
+    userAgent,
+    createdAt: new Date().toISOString(),
+    lastSeenAt: new Date().toISOString()
+  };
+  const list = getTrustedDevicesList();
+  list.unshift(dev);
+  if (list.length > 30) list.length = 30;
+  db.config.trustedDevices = list;
+  saveKvKey("config", db.config);
+  res.setHeader(
+    "Set-Cookie",
+    `gc_trusted_device=${encodeURIComponent(rawTok)}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax`
+  );
+  return dev;
+}
+
+function isAllowedAdminAccess(req, res = null) {
+  const mode = db.config?.trustedDeviceMode || "HYBRID"; // "STRICT" | "HYBRID" | "OFF"
+  if (mode === "OFF") return true;
+  const { ip } = getClientInfo(req);
+  const norm = normalizeClientIp(ip);
+  if (norm === "127.0.0.1" || norm === "::1" || norm === "localhost") return true;
+
+  const matched = getMatchedTrustedDevice(req);
+  if (matched) {
+    matched.lastSeenAt = new Date().toISOString();
+    matched.ip = norm;
+    return true;
+  }
+
+  // In HYBRID mode, known Admin IPs automatically receive a Trusted Device cookie on visit/login
+  if (mode === "HYBRID" && isAllowedAdminIp(req)) {
+    if (res) issueTrustedDeviceCookie(req, res);
+    return true;
+  }
+  return false;
+}
+
+app.get("/trust-device", (req, res) => {
+  const code = String(req.query.code || "").trim();
+  const invites = Array.isArray(db.config?.deviceInviteCodes) ? db.config.deviceInviteCodes : [];
+  const now = Date.now();
+  const idx = invites.findIndex((x) => x && x.code === code && (!x.expiresAt || now <= x.expiresAt));
+  if (idx < 0) {
+    return res.status(403).send("<h2>❌ Invalid or Expired Device Invite Link</h2><p>Ask Owner to generate a fresh invite link in Security Settings.</p>");
+  }
+  const label = invites[idx].label || "";
+  invites.splice(idx, 1);
+  db.config.deviceInviteCodes = invites.filter((x) => x && (!x.expiresAt || now <= x.expiresAt));
+  issueTrustedDeviceCookie(req, res, label);
+  addAuditLog({ action: "TRUSTED_DEVICE_ADDED", status: "INFO", details: `New trusted device approved (${label || "Device"})`, req });
+  res.redirect(302, "/");
+});
+
+// Restrict Admin Portal ("/" & "/index.html") to Trusted Devices (or whitelisted IPs in HYBRID mode); redirect everyone else to /order
 app.use((req, res, next) => {
   if ((req.method === "GET" || req.method === "HEAD") && (req.path === "/" || req.path === "/index.html")) {
-    if (!isAllowedAdminIp(req)) {
+    if (!isAllowedAdminAccess(req, res)) {
       return res.redirect(302, "/order");
     }
   }
@@ -566,9 +669,8 @@ function extractOwnerToken(req) {
 }
 
 app.get("/api/auth/status", (req, res) => {
-  res.setHeader("Set-Cookie", "gc_owner_token=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax");
-  if (!isAllowedAdminIp(req)) {
-    return res.status(403).json({ ok: false, code: "IP_NOT_ALLOWED", authenticated: false });
+  if (!isAllowedAdminAccess(req, res)) {
+    return res.status(403).json({ ok: false, code: "DEVICE_NOT_TRUSTED", authenticated: false });
   }
   const token = extractOwnerToken(req);
   const sess = getValidSession(token);
@@ -581,9 +683,9 @@ app.get("/api/auth/status", (req, res) => {
 });
 
 app.post("/api/auth/login", (req, res) => {
-  if (!isAllowedAdminIp(req)) {
-    addAuditLog({ action: "BLOCKED_IP_LOGIN", status: "ALERT", details: "Admin login blocked (IP not in whitelist)", req });
-    return res.status(403).json({ ok: false, code: "IP_NOT_ALLOWED", error: "Access restricted to authorized IPs." });
+  if (!isAllowedAdminAccess(req, res)) {
+    addAuditLog({ action: "BLOCKED_UNTRUSTED_DEVICE", status: "ALERT", details: "Admin login blocked (untrusted device)", req });
+    return res.status(403).json({ ok: false, code: "DEVICE_NOT_TRUSTED", error: "Access restricted to trusted devices." });
   }
   const { pin } = req.body || {};
   const enteredPin = String(pin || "").trim();
@@ -851,6 +953,68 @@ app.post("/api/auth/staff-pin", requireAdmin, (req, res) => {
     staffLoginEnabled: isStaffLoginEnabled(),
     revokedCount
   });
+});
+
+app.get("/api/security/trusted-devices", requireAdmin, (req, res) => {
+  const cur = getMatchedTrustedDevice(req);
+  res.json({
+    ok: true,
+    mode: db.config?.trustedDeviceMode || "HYBRID",
+    currentDeviceId: cur ? cur.id : null,
+    devices: getTrustedDevicesList().map((d) => ({
+      id: d.id,
+      label: d.label,
+      ip: d.ip,
+      userAgent: d.userAgent,
+      createdAt: d.createdAt,
+      lastSeenAt: d.lastSeenAt
+    }))
+  });
+});
+
+app.post("/api/security/trusted-devices", requireAdmin, (req, res) => {
+  const { action, id, label, mode } = req.body || {};
+  if (!db.config) db.config = {};
+  const list = getTrustedDevicesList();
+  const cur = getMatchedTrustedDevice(req);
+
+  if (action === "SET_MODE" && ["STRICT", "HYBRID", "OFF"].includes(mode)) {
+    if (mode === "STRICT" && !cur) {
+      issueTrustedDeviceCookie(req, res, "Owner Device");
+    }
+    db.config.trustedDeviceMode = mode;
+    saveKvKey("config", db.config);
+    return res.json({ ok: true, mode });
+  }
+  if (action === "CREATE_INVITE") {
+    const code = crypto.randomBytes(12).toString("hex");
+    if (!Array.isArray(db.config.deviceInviteCodes)) db.config.deviceInviteCodes = [];
+    db.config.deviceInviteCodes.push({
+      code,
+      label: String(label || "").trim().slice(0, 40),
+      expiresAt: Date.now() + 10 * 60 * 1000
+    });
+    saveKvKey("config", db.config);
+    const base = (global.LIVE_PUBLIC_BASE_URL || process.env.PUBLIC_INVOICE_BASE_URL || "https://gaavcurry.aurafam.in").replace(/\/$/, "");
+    return res.json({ ok: true, inviteUrl: `${base}/trust-device?code=${code}` });
+  }
+  if (action === "RENAME" && id && label) {
+    const d = list.find((x) => x.id === id);
+    if (d) {
+      d.label = String(label).trim().slice(0, 40);
+      saveKvKey("config", db.config);
+    }
+    return res.json({ ok: true });
+  }
+  if (action === "REVOKE" && id) {
+    if (cur && cur.id === id) {
+      return res.status(400).json({ ok: false, error: "Cannot revoke your own current device." });
+    }
+    db.config.trustedDevices = list.filter((x) => x.id !== id);
+    saveKvKey("config", db.config);
+    return res.json({ ok: true });
+  }
+  return res.status(400).json({ ok: false, error: "Invalid action." });
 });
 
 app.get("/api/security/allowed-ips", requireAdmin, (req, res) => {

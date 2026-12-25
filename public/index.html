@@ -3142,6 +3142,26 @@
           </form>
         </div>
 
+        <!-- Trusted Devices Lock Card (Per-Device Cookie Security) -->
+        <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:14px; margin-bottom:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+            <div>
+              <h4 style="font-size:0.88rem; margin:0; color:#1e3a8a;">💻 Trusted Devices (Works Even If WiFi IP Changes)</h4>
+              <span style="font-size:0.74rem; color:#475569;">Only approved browsers / .exe apps can open Admin; others redirect to /order</span>
+            </div>
+            <select id="trustedDeviceModeSelect" onchange="setTrustedDeviceMode(this.value)" style="padding:5px 8px; border-radius:8px; border:1px solid #93c5fd; font-size:0.76rem; font-weight:800; color:#1e3a8a;">
+              <option value="STRICT">🔒 Strict (Approved Devices Only)</option>
+              <option value="HYBRID">🔄 Hybrid (Devices + Allowed WiFi IPs)</option>
+              <option value="OFF">🔓 Off</option>
+            </select>
+          </div>
+          <div style="display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+            <input type="text" id="newDeviceInviteLabel" placeholder="New device name (e.g. Kitchen PC, Poonam Phone)..." style="flex:1; min-width:180px; padding:7px 10px; border:1px solid #93c5fd; border-radius:8px; font-size:0.8rem;" />
+            <button type="button" onclick="createDeviceInviteLink()" class="btn-action-primary" style="padding:7px 14px; font-size:0.8rem; background:#1d4ed8;">🔗 Copy 10m Approve Link</button>
+          </div>
+          <div id="trustedDevicesList" style="display:flex; flex-direction:column; gap:6px; max-height:170px; overflow-y:auto;"></div>
+        </div>
+
         <!-- Allowed Admin IPs Whitelist Card -->
         <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:10px; padding:14px; margin-bottom:16px;">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
@@ -3284,6 +3304,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=20261224rt8"></script>
+  <script src="/app.js?v=20261225td1"></script>
 </body>
 </html>
