@@ -896,6 +896,16 @@
         <button type="button" onclick="retryDineInLocationCheck()" style="width:100%; background:#065f46; color:#fff; border:none; border-radius:11px; padding:11px; font-size:0.88rem; font-weight:800; cursor:pointer;">
           📍 Allow / Retry Location
         </button>
+        <button type="button" onclick="toggleDineInSettingsHelp()" style="width:100%; background:#fffbeb; color:#92400e; border:1px solid #fcd34d; border-radius:10px; padding:9px; font-size:0.8rem; font-weight:800; cursor:pointer;">
+          ⚙️ Location Settings Guide (iPhone / Android)
+        </button>
+        <div id="dineInSettingsHelpBox" style="display:none; text-align:left; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px; font-size:0.75rem; color:#334155; line-height:1.5;">
+          <div style="font-weight:800; color:#0f172a; margin-bottom:4px;">📱 On iPhone (Safari):</div>
+          1. Tap <strong>aA</strong> or <strong>🔒</strong> in Safari address bar → <strong>Website Settings</strong> → <strong>Location</strong> → <strong>Allow</strong>.<br/>
+          2. Or open iPhone <strong>Settings</strong> → <strong>Privacy &amp; Security</strong> → <strong>Location Services</strong> → <strong>Safari Websites</strong> → <strong>While Using the App</strong>.<br/>
+          <div style="font-weight:800; color:#0f172a; margin:6px 0 3px;">🤖 On Android (Chrome):</div>
+          Tap <strong>🔒</strong> in address bar → <strong>Permissions</strong> → <strong>Location</strong> → <strong>Allow</strong>, then tap <strong>Retry</strong>.
+        </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
           <button type="button" onclick="switchAwayFromDineIn('DELIVERY')" style="background:#eff6ff; color:#1d4ed8; border:1px solid #93c5fd; border-radius:10px; padding:10px 8px; font-size:0.82rem; font-weight:800; cursor:pointer;">
             🛵 Delivery
@@ -3157,12 +3167,23 @@
       }
     };
 
-    window.showDineInLocationModal = function (title, body) {
+    window.toggleDineInSettingsHelp = function (forceOpen) {
+      const box = document.getElementById("dineInSettingsHelpBox");
+      if (!box) return;
+      if (typeof forceOpen === "boolean") {
+        box.style.display = forceOpen ? "block" : "none";
+      } else {
+        box.style.display = box.style.display === "none" ? "block" : "none";
+      }
+    };
+
+    window.showDineInLocationModal = function (title, body, showHelp = false) {
       const m = document.getElementById("dineInLocationModal");
       const t = document.getElementById("dineInLocTitle");
       const b = document.getElementById("dineInLocBody");
       if (t && title) t.textContent = title;
       if (b && body) b.textContent = body;
+      toggleDineInSettingsHelp(Boolean(showHelp));
       if (m) m.style.display = "flex";
     };
 
@@ -3224,10 +3245,10 @@
         let msg = "Dine-In orders can only be placed inside the restaurant. Tap 'Allow / Retry Location' to grant GPS permission, or choose Delivery or Takeaway.";
         if (err && err.code === 1) {
           msg = isIos
-            ? "On iPhone Safari: tap 'aA' / 🔒 in address bar → Website Settings → Location → Allow (or iPhone Settings → Privacy → Location Services → Safari Websites → While Using), then tap Retry."
-            : "Location access was blocked. Tap the 🔒 icon in your browser address bar → Permissions → Allow Location, then tap Retry — or choose Delivery / Takeaway.";
+            ? "Location permission is blocked in iPhone Safari. Follow the steps below to allow Location, then tap Retry."
+            : "Location access was blocked. Follow the steps below to allow Location, then tap Retry.";
         }
-        showDineInLocationModal("Turn ON Location for Dine-In", msg);
+        showDineInLocationModal("Turn ON Location for Dine-In", msg, Boolean(err && err.code === 1));
         return false;
       }
     };
@@ -3276,9 +3297,8 @@
           if (err && err.code === 1) {
             showDineInLocationModal(
               "Location Permission Blocked",
-              isIos
-                ? "On iPhone Safari: tap 'aA' / 🔒 in address bar → Website Settings → Location → Allow (or iPhone Settings → Privacy → Location Services → Safari Websites → While Using), then tap Retry."
-                : "Browser blocked location access. Tap the 🔒 / ⓘ icon in the address bar → Permissions → Allow Location, then tap Retry — or choose Delivery / Takeaway."
+              "Location permission is blocked in your browser. Follow the steps below to allow Location, then tap Retry — or choose Delivery / Takeaway.",
+              true
             );
           } else if (err && err.code === 2) {
             showDineInLocationModal(
