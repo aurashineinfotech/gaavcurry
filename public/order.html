@@ -3182,7 +3182,6 @@
     window.verifyDineInLocationEarly = async function () {
       if (!webState.isDineIn) return true;
       try {
-        // 1. Check if already on Restaurant WiFi
         const wifiRes = await fetch("/api/public/dinein-check");
         const wifiData = await wifiRes.json();
         if (wifiData.ok && wifiData.allowed) {
@@ -3204,7 +3203,7 @@
           navigator.geolocation.getCurrentPosition(
             (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
             (e) => reject(e),
-            { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 }
+            { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
           );
         });
         webState.dineInVerifiedCoords = pos;
@@ -3219,17 +3218,53 @@
           chkData.error || "Dine-In orders can only be placed inside the restaurant (within 300m). Please choose Delivery or Takeaway."
         );
         return false;
-      } catch (_) {
-        showDineInLocationModal(
-          "Turn ON Location for Dine-In",
-          "Dine-In orders can only be placed inside the restaurant. Please turn ON Location (GPS), or choose Delivery or Takeaway."
-        );
+      } catch (err) {
+        let msg = "Dine-In orders can only be placed inside the restaurant. Tap 'Allow / Retry Location' to grant GPS permission, or choose Delivery or Takeaway.";
+        if (err && err.code === 1) {
+          msg = "Location access was blocked. Tap the 🔒 icon in your browser address bar → Permissions → Allow Location, then tap Retry — or choose Delivery / Takeaway.";
+        }
+        showDineInLocationModal("Turn ON Location for Dine-In", msg);
         return false;
       }
     };
 
     window.retryDineInLocationCheck = function () {
-      verifyDineInLocationEarly();
+      if (!navigator.geolocation) {
+        verifyDineInLocationEarly();
+        return;
+      }
+      // Call getCurrentPosition synchronously inside user click so iOS Safari & Chrome always show native Allow prompt
+      navigator.geolocation.getCurrentPosition(
+        async (p) => {
+          const pos = { lat: p.coords.latitude, lng: p.coords.longitude };
+          webState.dineInVerifiedCoords = pos;
+          try {
+            const chkRes = await fetch(`/api/public/dinein-check?lat=${encodeURIComponent(pos.lat)}&lng=${encodeURIComponent(pos.lng)}`);
+            const chkData = await chkRes.json();
+            if (chkData.ok && chkData.allowed) {
+              closeDineInLocationModal();
+              return;
+            }
+            showDineInLocationModal(
+              "Outside Restaurant Area",
+              chkData.error || "Dine-In orders can only be placed inside the restaurant (within 300m). Please choose Delivery or Takeaway."
+            );
+          } catch (_) {
+            verifyDineInLocationEarly();
+          }
+        },
+        (err) => {
+          if (err && err.code === 1) {
+            showDineInLocationModal(
+              "Location Permission Blocked",
+              "Tap the 🔒 / ⓘ icon in your browser address bar → Location → Allow, then tap Retry — or choose Delivery / Takeaway."
+            );
+          } else {
+            verifyDineInLocationEarly();
+          }
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+      );
     };
 
     window.submitDirectWebOrder = async function (e) {
