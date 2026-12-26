@@ -884,6 +884,30 @@
     </div>
   </div>
 
+  <!-- Dine-In Location Verification Website Modal -->
+  <div id="dineInLocationModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.74); z-index:999; align-items:center; justify-content:center; padding:16px;" onclick="if(event.target===this)closeDineInLocationModal()">
+    <div style="width:100%; max-width:370px; background:#fff; border-radius:20px; padding:22px 20px; text-align:center; box-shadow:0 24px 48px rgba(0,0,0,0.34); border:1.5px solid #fde68a;">
+      <div style="font-size:2.3rem; line-height:1; margin-bottom:10px;">📍</div>
+      <div id="dineInLocTitle" style="font-size:1.06rem; font-weight:800; color:#0f172a; margin-bottom:6px;">Dine-In Location Required</div>
+      <div id="dineInLocBody" style="font-size:0.85rem; color:#475569; font-weight:600; line-height:1.48; margin-bottom:16px;">
+        Dine-In orders can only be placed inside the restaurant (within 300m). Please turn ON Location (GPS), or choose Delivery or Takeaway.
+      </div>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <button type="button" onclick="retryDineInLocationCheck()" style="width:100%; background:#065f46; color:#fff; border:none; border-radius:11px; padding:11px; font-size:0.88rem; font-weight:800; cursor:pointer;">
+          📍 Allow / Retry Location
+        </button>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <button type="button" onclick="switchAwayFromDineIn('DELIVERY')" style="background:#eff6ff; color:#1d4ed8; border:1px solid #93c5fd; border-radius:10px; padding:10px 8px; font-size:0.82rem; font-weight:800; cursor:pointer;">
+            🛵 Delivery
+          </button>
+          <button type="button" onclick="switchAwayFromDineIn('TAKEAWAY')" style="background:#f8fafc; color:#0f172a; border:1px solid #cbd5e1; border-radius:10px; padding:10px 8px; font-size:0.82rem; font-weight:800; cursor:pointer;">
+            🛍️ Takeaway
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Store Closed / Schedule Order Popup Modal -->
   <div id="storeClosedPopupModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.72); z-index:998; align-items:center; justify-content:center; padding:16px;" onclick="if(event.target===this)closeStoreClosedPopup()">
     <div style="width:100%; max-width:360px; background:#fff; border-radius:20px; padding:22px 20px; text-align:center; box-shadow:0 24px 48px rgba(0,0,0,0.34); border:1.5px solid #fecaca;">
@@ -1837,6 +1861,7 @@
         if (modeWrap) modeWrap.style.display = "none";
         onDineInTableChange(qTable || "Table 1");
         setOrderMode("DINE_IN");
+        verifyDineInLocationEarly();
       } else {
         setOrderMode("DELIVERY");
         const modeModal = document.getElementById("orderModeModal");
@@ -3132,6 +3157,81 @@
       }
     };
 
+    window.showDineInLocationModal = function (title, body) {
+      const m = document.getElementById("dineInLocationModal");
+      const t = document.getElementById("dineInLocTitle");
+      const b = document.getElementById("dineInLocBody");
+      if (t && title) t.textContent = title;
+      if (b && body) b.textContent = body;
+      if (m) m.style.display = "flex";
+    };
+
+    window.closeDineInLocationModal = function () {
+      const m = document.getElementById("dineInLocationModal");
+      if (m) m.style.display = "none";
+    };
+
+    window.switchAwayFromDineIn = function (targetMode) {
+      closeDineInLocationModal();
+      const modeWrap = document.getElementById("orderModeBarWrap");
+      if (modeWrap) modeWrap.style.display = "block";
+      setOrderMode(targetMode);
+      persistDraftOrderState();
+    };
+
+    window.verifyDineInLocationEarly = async function () {
+      if (!webState.isDineIn) return true;
+      try {
+        // 1. Check if already on Restaurant WiFi
+        const wifiRes = await fetch("/api/public/dinein-check");
+        const wifiData = await wifiRes.json();
+        if (wifiData.ok && wifiData.allowed) {
+          closeDineInLocationModal();
+          return true;
+        }
+      } catch (_) {}
+
+      if (!navigator.geolocation) {
+        showDineInLocationModal(
+          "Location Required for Dine-In",
+          "Dine-In orders can only be placed inside the restaurant (within 300m). Please turn ON Location (GPS), or choose Delivery or Takeaway."
+        );
+        return false;
+      }
+
+      try {
+        const pos = await new Promise((resolve, reject) => {
+          navigator.geolocation.getCurrentPosition(
+            (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
+            (e) => reject(e),
+            { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 }
+          );
+        });
+        webState.dineInVerifiedCoords = pos;
+        const chkRes = await fetch(`/api/public/dinein-check?lat=${encodeURIComponent(pos.lat)}&lng=${encodeURIComponent(pos.lng)}`);
+        const chkData = await chkRes.json();
+        if (chkData.ok && chkData.allowed) {
+          closeDineInLocationModal();
+          return true;
+        }
+        showDineInLocationModal(
+          "Outside Restaurant Area",
+          chkData.error || "Dine-In orders can only be placed inside the restaurant (within 300m). Please choose Delivery or Takeaway."
+        );
+        return false;
+      } catch (_) {
+        showDineInLocationModal(
+          "Turn ON Location for Dine-In",
+          "Dine-In orders can only be placed inside the restaurant. Please turn ON Location (GPS), or choose Delivery or Takeaway."
+        );
+        return false;
+      }
+    };
+
+    window.retryDineInLocationCheck = function () {
+      verifyDineInLocationEarly();
+    };
+
     window.submitDirectWebOrder = async function (e) {
       if (e && typeof e.preventDefault === "function") e.preventDefault();
       const alreadyPaidClaim = Boolean(webState._alreadyPaidClaim);
@@ -3317,6 +3417,16 @@
           if (data.blockedByPendingVerify && data.payUrl) {
             alert("⚠️ " + (data.error || "Payment verification pending for your previous order. Redirecting to it..."));
             window.location.href = data.payUrl;
+            return;
+          }
+          if (data.code === "DINEIN_GPS_REQUIRED" || data.code === "DINEIN_OUTSIDE_GEOFENCE") {
+            closeCartSheet();
+            showDineInLocationModal(
+              data.code === "DINEIN_OUTSIDE_GEOFENCE" ? "Outside Restaurant Area" : "Turn ON Location for Dine-In",
+              data.error
+            );
+            btn.disabled = false;
+            updateDineInSubmitLabel();
             return;
           }
           alert("⚠️ " + (data.error || "Could not place order. Please check your details."));

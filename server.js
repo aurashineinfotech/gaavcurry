@@ -1586,6 +1586,52 @@ app.post("/api/public/calculate-bill", async (req, res) => {
   res.json({ ok: true, pricing });
 });
 
+function checkDineInLocationAllowed(req, lat, lng) {
+  const clientIpNorm = normalizeClientIp(getClientInfo(req).ip);
+  const kitchenWifiList = Array.isArray(db.config?.kitchenWifiIps)
+    ? db.config.kitchenWifiIps
+    : ["114.79.136.*", "114.79.178.*"];
+  const onRestaurantWifi = kitchenWifiList.some((entry) => ipMatchesAllowEntry(clientIpNorm, normalizeClientIp(entry)));
+  if (onRestaurantWifi) {
+    return { allowed: true, reason: "RESTAURANT_WIFI", distMeters: 0 };
+  }
+  const nLat = Number(lat);
+  const nLng = Number(lng);
+  const hasCoords =
+    lat !== undefined && lng !== undefined && lat !== "" && lng !== "" &&
+    Number.isFinite(nLat) && Number.isFinite(nLng);
+  if (!hasCoords) {
+    return {
+      allowed: false,
+      code: "DINEIN_GPS_REQUIRED",
+      error: "Dine-In orders can only be placed inside the restaurant. Please turn ON Location (GPS), or choose Delivery or Takeaway."
+    };
+  }
+  const kLat = Number(db.config?.deliveryApi?.pickupLat || process.env.BORZO_PICKUP_LAT || 19.1149);
+  const kLng = Number(db.config?.deliveryApi?.pickupLng || process.env.BORZO_PICKUP_LNG || 72.8935);
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const dLat = toRad(nLat - kLat);
+  const dLng = toRad(nLng - kLng);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(kLat)) * Math.cos(toRad(nLat)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  const distMeters = 6371000 * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+  if (distMeters > 300) {
+    return {
+      allowed: false,
+      code: "DINEIN_OUTSIDE_GEOFENCE",
+      distMeters: Math.round(distMeters),
+      error: "Dine-In orders can only be placed inside the restaurant (within 300m). Please choose Delivery or Takeaway."
+    };
+  }
+  return { allowed: true, reason: "GPS_VERIFIED", distMeters: Math.round(distMeters) };
+}
+
+app.get("/api/public/dinein-check", (req, res) => {
+  const result = checkDineInLocationAllowed(req, req.query.lat, req.query.lng);
+  res.json({ ok: true, ...result });
+});
+
 app.post("/api/public/web-order", async (req, res) => {
   const info = getClientInfo(req);
   if (!checkRateLimit("pub_web_order", info.ip, 10, 10 * 60 * 1000).allowed) {
@@ -1647,42 +1693,13 @@ app.post("/api/public/web-order", async (req, res) => {
     });
   }
   if (isDineIn) {
-    const clientIpNorm = normalizeClientIp(getClientInfo(req).ip);
-    const kitchenWifiList = Array.isArray(db.config?.kitchenWifiIps)
-      ? db.config.kitchenWifiIps
-      : ["114.79.136.*", "114.79.178.*"];
-    const onRestaurantWifi = kitchenWifiList.some((entry) => ipMatchesAllowEntry(clientIpNorm, normalizeClientIp(entry)));
-
-    const nLat = Number(lat);
-    const nLng = Number(lng);
-    const hasCoords =
-      lat !== undefined && lng !== undefined && lat !== "" && lng !== "" &&
-      Number.isFinite(nLat) && Number.isFinite(nLng);
-
-    if (!onRestaurantWifi) {
-      if (!hasCoords) {
-        return res.status(400).json({
-          ok: false,
-          code: "DINEIN_GPS_REQUIRED",
-          error: "Dine-In orders can only be placed inside the restaurant. Please turn ON Location (GPS), or choose Delivery or Takeaway."
-        });
-      }
-      const kLat = Number(db.config?.deliveryApi?.pickupLat || process.env.BORZO_PICKUP_LAT || 19.1149);
-      const kLng = Number(db.config?.deliveryApi?.pickupLng || process.env.BORZO_PICKUP_LNG || 72.8935);
-      const toRad = (deg) => (deg * Math.PI) / 180;
-      const dLat = toRad(nLat - kLat);
-      const dLng = toRad(nLng - kLng);
-      const a =
-        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-        Math.cos(toRad(kLat)) * Math.cos(toRad(nLat)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
-      const distMeters = 6371000 * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
-      if (distMeters > 300) {
-        return res.status(403).json({
-          ok: false,
-          code: "DINEIN_OUTSIDE_GEOFENCE",
-          error: `Dine-In orders can only be placed inside the restaurant (within 300m). Please choose Delivery or Takeaway.`
-        });
-      }
+    const locRes = checkDineInLocationAllowed(req, lat, lng);
+    if (!locRes.allowed) {
+      return res.status(locRes.code === "DINEIN_OUTSIDE_GEOFENCE" ? 403 : 400).json({
+        ok: false,
+        code: locRes.code,
+        error: locRes.error
+      });
     }
   }
   if (!isPickupOrDineIn && operatingStatus.isDeliveryPaused && operatingStatus.isSchedulePaused) {
