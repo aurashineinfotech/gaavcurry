@@ -1588,9 +1588,9 @@ app.post("/api/public/calculate-bill", async (req, res) => {
 
 function checkDineInLocationAllowed(req, lat, lng) {
   const clientIpNorm = normalizeClientIp(getClientInfo(req).ip);
-  const kitchenWifiList = Array.isArray(db.config?.kitchenWifiIps)
-    ? db.config.kitchenWifiIps
-    : ["114.79.136.*", "114.79.178.*"];
+  const defaultWifi = ["103.212.143.*", "114.79.136.*", "114.79.178.*"];
+  const configuredWifi = Array.isArray(db.config?.kitchenWifiIps) ? db.config.kitchenWifiIps : [];
+  const kitchenWifiList = Array.from(new Set([...defaultWifi, ...configuredWifi]));
   const onRestaurantWifi = kitchenWifiList.some((entry) => ipMatchesAllowEntry(clientIpNorm, normalizeClientIp(entry)));
   if (onRestaurantWifi) {
     return { allowed: true, reason: "RESTAURANT_WIFI", distMeters: 0 };
@@ -1626,6 +1626,49 @@ function checkDineInLocationAllowed(req, lat, lng) {
   }
   return { allowed: true, reason: "GPS_VERIFIED", distMeters: Math.round(distMeters) };
 }
+
+const _dineInAlertCooldowns = new Map();
+app.post("/api/public/dinein-alert", (req, res) => {
+  const rawType = String(req.body?.type || "CALL_WAITER").trim().toUpperCase();
+  const isBill = rawType === "REQUEST_BILL";
+  const tableNo = String(req.body?.tableNo || "Table 1").trim().slice(0, 32) || "Table 1";
+  const orderId = String(req.body?.orderId || "").trim().slice(0, 32);
+  const customerName = String(req.body?.customerName || "").trim().slice(0, 60);
+  const phone = String(req.body?.phone || "").trim().slice(0, 20);
+
+  const key = `${tableNo.toLowerCase()}::${isBill ? "BILL" : "WAITER"}`;
+  const lastAt = _dineInAlertCooldowns.get(key) || 0;
+  const elapsedSec = Math.floor((Date.now() - lastAt) / 1000);
+  if (elapsedSec < 25) {
+    return res.json({
+      ok: true,
+      throttled: true,
+      waitSeconds: 25 - elapsedSec,
+      message: isBill
+        ? `Bill request already sent for ${tableNo}. Staff is on the way!`
+        : `Waiter already notified for ${tableNo}. Coming right away!`
+    });
+  }
+  _dineInAlertCooldowns.set(key, Date.now());
+
+  const who = [customerName, phone].filter(Boolean).join(" • ");
+  const ordTag = orderId ? ` (Order #${orderId})` : "";
+  addOwnerNotification({
+    type: isBill ? "DINEIN_BILL_REQUEST" : "DINEIN_WAITER_CALL",
+    title: isBill ? `🧾 ${tableNo} Requested Bill` : `🙋 ${tableNo} Calling Waiter`,
+    message: `${isBill ? "Customer wants to settle the bill" : "Customer needs assistance"} at ${tableNo}${ordTag}${who ? ` — ${who}` : ""}.`,
+    tableNo,
+    orderId: orderId || undefined
+  });
+  if (typeof global.__broadcastLivePulse === "function") global.__broadcastLivePulse();
+
+  return res.json({
+    ok: true,
+    message: isBill
+      ? `✅ Bill request sent for ${tableNo}!`
+      : `✅ Waiter notified for ${tableNo}!`
+  });
+});
 
 app.get("/api/public/dinein-check", (req, res) => {
   const result = checkDineInLocationAllowed(req, req.query.lat, req.query.lng);
@@ -2494,21 +2537,30 @@ app.post("/api/public/order/:orderId/cancel", (req, res) => {
 });
 
 function getAddItemsWindowStatus(order) {
-  if (!order) return { canAddItems: false, remainingSeconds: 0, expiresAtIso: null };
+  if (!order) return { canAddItems: false, remainingSeconds: 0, expiresAtIso: null, unlimited: false };
+  const isDineIn = String(order.orderType || "").toUpperCase() === "DINE_IN";
   const paySt = String(order.payment?.status || "").toUpperCase();
   const isPaidOrCounter = paySt === "PAID" || paySt === "PAY_AT_COUNTER";
+  if (isDineIn) {
+    const isActiveDineIn = !["Delivered", "Cancelled"].includes(order.status);
+    if (!isActiveDineIn) {
+      return { canAddItems: false, remainingSeconds: 0, expiresAtIso: null, unlimited: false };
+    }
+    return { canAddItems: true, remainingSeconds: 3600, expiresAtIso: null, unlimited: true };
+  }
   const isPrepStage = ["Order Received", "Preparing", "Scheduled"].includes(order.status);
   if (!isPaidOrCounter || !isPrepStage) {
-    return { canAddItems: false, remainingSeconds: 0, expiresAtIso: null };
+    return { canAddItems: false, remainingSeconds: 0, expiresAtIso: null, unlimited: false };
   }
   const refTimeMs = new Date(order.payment?.paidAt || order.createdAt || 0).getTime();
-  if (!refTimeMs || isNaN(refTimeMs)) return { canAddItems: false, remainingSeconds: 0, expiresAtIso: null };
+  if (!refTimeMs || isNaN(refTimeMs)) return { canAddItems: false, remainingSeconds: 0, expiresAtIso: null, unlimited: false };
   const expiresMs = refTimeMs + 5 * 60 * 1000;
   const remainingMs = Math.max(0, expiresMs - Date.now());
   return {
     canAddItems: remainingMs > 0,
     remainingSeconds: Math.ceil(remainingMs / 1000),
-    expiresAtIso: new Date(expiresMs).toISOString()
+    expiresAtIso: new Date(expiresMs).toISOString(),
+    unlimited: false
   };
 }
 

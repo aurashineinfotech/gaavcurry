@@ -1446,6 +1446,29 @@ function showAppUpdateBanner() {
   document.body.appendChild(bar);
 }
 
+function showDineInServicePopup(notif) {
+  if (!notif) return;
+  let stack = document.getElementById("gcDineInAlertStack");
+  if (!stack) {
+    stack = document.createElement("div");
+    stack.id = "gcDineInAlertStack";
+    stack.style.cssText = "position:fixed; top:16px; right:16px; z-index:99998; display:flex; flex-direction:column; gap:10px; max-width:340px; width:calc(100% - 32px);";
+    document.body.appendChild(stack);
+  }
+  const card = document.createElement("div");
+  const isBill = notif.type === "DINEIN_BILL_REQUEST";
+  card.style.cssText = `background:${isBill ? "#ecfdf5" : "#fffbeb"}; border:2px solid ${isBill ? "#10b981" : "#f59e0b"}; color:#0f172a; border-radius:14px; padding:12px 14px; box-shadow:0 12px 30px rgba(0,0,0,0.22); display:flex; flex-direction:column; gap:8px;`;
+  card.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+      <div style="font-size:0.92rem; font-weight:900; color:${isBill ? "#065f46" : "#92400e"};">${escapeHtml(notif.title || "Table Alert")}</div>
+      <button type="button" onclick="this.closest('div').parentElement.remove()" style="background:transparent; border:none; font-size:1rem; font-weight:800; cursor:pointer; color:#64748b;">✕</button>
+    </div>
+    <div style="font-size:0.8rem; font-weight:700; color:#334155;">${escapeHtml(notif.message || "")}</div>
+    <button type="button" onclick="this.parentElement.remove()" style="align-self:flex-end; background:${isBill ? "#065f46" : "#d97706"}; color:#fff; border:none; border-radius:8px; padding:6px 12px; font-size:0.78rem; font-weight:800; cursor:pointer;">✅ Got It</button>
+  `;
+  stack.prepend(card);
+}
+
 async function fetchBootstrap(silent = false) {
   try {
     const res = await fetch("/api/bootstrap");
@@ -1483,11 +1506,17 @@ async function fetchBootstrap(silent = false) {
       urgentReRingNotifs.forEach((n) => {
         _acknowledgedOrderIds.delete(n.orderId);
       });
+      const newDineInAlerts = state.ownerNotifications.filter(
+        (n) => n.id && !_seenNotifIds.has(n.id) && ["DINEIN_WAITER_CALL", "DINEIN_BILL_REQUEST"].includes(n.type)
+      );
       const newGeneralNotifs = state.ownerNotifications.filter(
-        (n) => n.id && !_seenNotifIds.has(n.id) && !["NEW_ORDER", "PAYMENT_CONFIRMED", "PAYMENT_VERIFY_REQUEST", "PREORDER_WAKEUP"].includes(n.type)
+        (n) => n.id && !_seenNotifIds.has(n.id) && !["NEW_ORDER", "PAYMENT_CONFIRMED", "PAYMENT_VERIFY_REQUEST", "PREORDER_WAKEUP", "DINEIN_WAITER_CALL", "DINEIN_BILL_REQUEST"].includes(n.type)
       );
       state.ownerNotifications.forEach((n) => { if (n.id) _seenNotifIds.add(n.id); });
-      if (newGeneralNotifs.length > 0 && getUnacknowledgedRingingOrders().length === 0) {
+      if (newDineInAlerts.length > 0) {
+        playNotificationChime();
+        newDineInAlerts.forEach((n) => showDineInServicePopup(n));
+      } else if (newGeneralNotifs.length > 0 && getUnacknowledgedRingingOrders().length === 0) {
         playNotificationChime();
       }
     }

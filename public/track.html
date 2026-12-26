@@ -345,17 +345,34 @@
         }
 
         let addItemsHtml = "";
-        if (o.addItemsWindow && o.addItemsWindow.canAddItems && o.addItemsWindow.expiresAtIso) {
+        if (o.addItemsWindow && o.addItemsWindow.canAddItems && (o.addItemsWindow.unlimited || o.addItemsWindow.expiresAtIso)) {
           const addUrl = `/order?addToOrder=${encodeURIComponent(o.orderId)}${o.payKey ? `&k=${encodeURIComponent(o.payKey)}` : ""}`;
+          const subTxt = o.addItemsWindow.unlimited
+            ? `Running Table Bill (${esc(o.tableNo || "Dine-In")}) • Direct KOT to Kitchen`
+            : `⏱️ Time left: <span id="addItemsCountdown" style="font-variant-numeric:tabular-nums;">05:00</span> • ₹0 Extra Delivery`;
           addItemsHtml = `
             <div class="card" id="addItemsWindowCard" style="background:#f0fdf4; border-color:#86efac;">
               <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
                 <div>
-                  <div style="font-size:0.86rem; font-weight:800; color:#065f46;">➕ Forgot an Item? Add Now!</div>
-                  <div style="font-size:0.74rem; color:#047857; font-weight:700;">⏱️ Time left: <span id="addItemsCountdown" style="font-variant-numeric:tabular-nums;">05:00</span> • ₹0 Extra Delivery</div>
+                  <div style="font-size:0.86rem; font-weight:800; color:#065f46;">➕ ${o.addItemsWindow.unlimited ? "Add More Items to Table" : "Forgot an Item? Add Now!"}</div>
+                  <div style="font-size:0.74rem; color:#047857; font-weight:700;">${subTxt}</div>
                 </div>
                 <a href="${esc(addUrl)}" style="background:#065f46; color:#fff; text-decoration:none; padding:8px 12px; border-radius:9px; font-size:0.78rem; font-weight:800; white-space:nowrap;">➕ Add Items</a>
               </div>
+            </div>
+          `;
+        }
+        if (isDineInTrack && !isTerminal) {
+          const safeTbl = esc(o.tableNo || "Table 1");
+          const safeName = esc(o.customerName || "");
+          addItemsHtml += `
+            <div class="card" style="background:#fffbeb; border-color:#fcd34d;">
+              <div style="font-size:0.82rem; font-weight:800; color:#92400e; margin-bottom:8px;">🔔 Table Service (${safeTbl})</div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                <button type="button" id="btnTrackCallWaiter" onclick="sendDineInAlert('CALL_WAITER', '${safeTbl}', '${esc(o.orderId)}', '${safeName}')" style="background:#fff; color:#92400e; border:1.5px solid #f59e0b; border-radius:10px; padding:10px 8px; font-size:0.82rem; font-weight:800; cursor:pointer;">🙋 Call Waiter</button>
+                <button type="button" id="btnTrackRequestBill" onclick="sendDineInAlert('REQUEST_BILL', '${safeTbl}', '${esc(o.orderId)}', '${safeName}')" style="background:#065f46; color:#fff; border:none; border-radius:10px; padding:10px 8px; font-size:0.82rem; font-weight:800; cursor:pointer;">🧾 Request Bill</button>
+              </div>
+              <div id="dineInServiceStatus" style="display:none; margin-top:8px; font-size:0.76rem; font-weight:700; color:#065f46;"></div>
             </div>
           `;
         }
@@ -504,6 +521,31 @@
     setInterval(() => {
       if (!document.hidden) loadTracker();
     }, 15000);
+
+    window.sendDineInAlert = async function (type, tableNo, orderId, customerName) {
+      const statusEl = document.getElementById("dineInServiceStatus");
+      const btn = document.getElementById(type === "REQUEST_BILL" ? "btnTrackRequestBill" : "btnTrackCallWaiter");
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch("/api/public/dinein-alert", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ type, tableNo, orderId, customerName })
+        });
+        const data = await res.json();
+        if (statusEl) {
+          statusEl.style.display = "block";
+          statusEl.textContent = data.message || "✅ Staff notified!";
+        }
+      } catch (_) {
+        if (statusEl) {
+          statusEl.style.display = "block";
+          statusEl.textContent = "⚠️ Network error. Please try again.";
+        }
+      } finally {
+        setTimeout(() => { if (btn) btn.disabled = false; }, 10000);
+      }
+    };
 
     (function setupKeyboardAutoDismiss() {
       const isEditable = (el) => Boolean(el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable));
