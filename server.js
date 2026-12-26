@@ -2433,7 +2433,7 @@ app.post("/api/public/order/:orderId/claim-paid", async (req, res) => {
       error: "This order was cancelled (payment window expired). Please place a fresh order."
     });
   }
-  if (order.payment?.status === "PAY_AT_COUNTER") {
+  if (order.payment?.status === "PAY_AT_COUNTER" && String(order.orderType || "").toUpperCase() !== "DINE_IN") {
     return res.status(400).json({
       ok: false,
       error: "Counter pay orders are verified directly at the counter."
@@ -2490,15 +2490,23 @@ app.post("/api/public/order/:orderId/claim-paid", async (req, res) => {
     });
   }
 
-  order.status = "Payment Verification Pending";
+  const isDineInClaim = String(order.orderType || "").toUpperCase() === "DINE_IN";
+  if (isDineInClaim) {
+    order.billRequested = true;
+    order.billRequestedAt = order.billRequestedAt || new Date().toISOString();
+    order.dineInPayChoice = "UPI";
+  } else {
+    order.status = "Payment Verification Pending";
+  }
   order.payment = {
     ...(order.payment || {}),
-    method: order.payment?.method || "UPI",
+    method: "UPI",
     status: "AWAITING_OWNER_VERIFY",
     submittedAt: new Date().toISOString(),
     rejectedAt: null
   };
   upsertSingleOrder(order);
+  if (typeof global.__broadcastLivePulse === "function") global.__broadcastLivePulse();
 
   addOwnerNotification({
     type: "PAYMENT_VERIFY_REQUEST",
@@ -2666,6 +2674,9 @@ app.post("/api/public/order/:orderId/add-items", async (req, res) => {
     order.subtotal = (order.subtotal || 0) + (deltaPricing.subtotal || 0);
     order.gstAmount = (order.gstAmount || 0) + deltaGst;
     order.total = Math.round(((order.total || 0) + deltaTotal) * 100) / 100;
+    if (String(order.orderType || "").toUpperCase() === "DINE_IN") {
+      order.dineInPayChoice = null;
+    }
     try { deductInventoryForOrder({ ...order, items: deltaPricing.items }); } catch (_) {}
     upsertSingleOrder(order);
     addOwnerNotification({

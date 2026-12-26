@@ -425,7 +425,9 @@ function parseSlotStartTimeIST(deliverySlot, refDate = new Date()) {
 function scheduleOrderAfterPayment(order, now = new Date()) {
   if (!order) return order;
   if (order.orderType === "DINE_IN" || order.orderType === "TAKEAWAY") {
-    order.status = "Preparing";
+    if (!["Delivered", "Completed"].includes(order.status)) {
+      order.status = "Preparing";
+    }
     order.borzoScheduledAt = null;
     order.prepStartAt = now.toISOString();
     order.prepAlertSent = true;

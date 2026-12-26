@@ -813,7 +813,9 @@ async function rejectOrderUpiPayment(orderId) {
   }
 
   const wasPaid = order.payment?.status === "PAID";
-  order.status = "Payment Pending";
+  if (String(order.orderType || "").toUpperCase() !== "DINE_IN") {
+    order.status = "Payment Pending";
+  }
   if (!order.payment) order.payment = {};
   order.payment.status = "PENDING_UPI_QR";
   order.payment.rejectedAt = new Date().toISOString();
