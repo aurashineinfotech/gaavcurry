@@ -3229,10 +3229,21 @@
     };
 
     window.retryDineInLocationCheck = function () {
+      const btn = document.querySelector("#dineInLocationModal button");
       if (!navigator.geolocation) {
         verifyDineInLocationEarly();
         return;
       }
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "📍 Checking your location...";
+      }
+      const resetBtn = () => {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "📍 Allow / Retry Location";
+        }
+      };
       // Call getCurrentPosition synchronously inside user click so iOS Safari & Chrome always show native Allow prompt
       navigator.geolocation.getCurrentPosition(
         async (p) => {
@@ -3241,6 +3252,7 @@
           try {
             const chkRes = await fetch(`/api/public/dinein-check?lat=${encodeURIComponent(pos.lat)}&lng=${encodeURIComponent(pos.lng)}`);
             const chkData = await chkRes.json();
+            resetBtn();
             if (chkData.ok && chkData.allowed) {
               closeDineInLocationModal();
               return;
@@ -3250,17 +3262,27 @@
               chkData.error || "Dine-In orders can only be placed inside the restaurant (within 300m). Please choose Delivery or Takeaway."
             );
           } catch (_) {
+            resetBtn();
             verifyDineInLocationEarly();
           }
         },
         (err) => {
+          resetBtn();
           if (err && err.code === 1) {
             showDineInLocationModal(
               "Location Permission Blocked",
-              "Tap the 🔒 / ⓘ icon in your browser address bar → Location → Allow, then tap Retry — or choose Delivery / Takeaway."
+              "Browser blocked location access. Tap the 🔒 / ⓘ icon in the address bar → Permissions → Allow Location, then tap Retry — or choose Delivery / Takeaway."
+            );
+          } else if (err && err.code === 2) {
+            showDineInLocationModal(
+              "Device GPS is OFF",
+              "Your phone/PC Location (GPS) is turned OFF. Turn ON Location in device settings and tap Retry — or choose Delivery / Takeaway."
             );
           } else {
-            verifyDineInLocationEarly();
+            showDineInLocationModal(
+              "Weak GPS Signal",
+              "Could not get GPS indoors. Tap Retry, connect to Restaurant WiFi, or choose Delivery / Takeaway."
+            );
           }
         },
         { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
