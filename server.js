@@ -2547,6 +2547,7 @@ app.post("/api/public/order/:orderId/cancel", (req, res) => {
     return res.status(403).json({ ok: false, error: "Invalid payment link key." });
   }
   if (
+    String(order.orderType || "").toUpperCase() === "DINE_IN" ||
     order.payment?.status === "PAID" ||
     (order.payment?.status === "PAY_AT_COUNTER" && order.status !== "Order Received") ||
     ["Delivered", "Completed", "Out for Delivery", "Partner Picked Up"].includes(order.status)
@@ -2584,7 +2585,7 @@ function getAddItemsWindowStatus(order) {
   const paySt = String(order.payment?.status || "").toUpperCase();
   const isPaidOrCounter = paySt === "PAID" || paySt === "PAY_AT_COUNTER";
   if (isDineIn) {
-    const isActiveDineIn = !["Delivered", "Cancelled"].includes(order.status);
+    const isActiveDineIn = !["Delivered", "Cancelled"].includes(order.status) && paySt !== "PAID";
     if (!isActiveDineIn) {
       return { canAddItems: false, remainingSeconds: 0, expiresAtIso: null, unlimited: false };
     }
