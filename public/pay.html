@@ -258,6 +258,7 @@
         <div style="display:flex; flex-direction:column; gap:8px;">
           <a id="manualUpiAppLink" href="#" style="display:block; padding:11px 10px; border-radius:10px; background:#eff6ff; border:1px solid #93c5fd; color:#1e40af; text-decoration:none; font-weight:800; font-size:clamp(0.76rem, 3.4vw, 0.86rem); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">📱 Open UPI App (GPay / PhonePe / Paytm)</a>
           <button type="button" id="btnClaimPaid" class="btn-confirm-paid" style="background:#065f46;" onclick="claimManualPaid()">✅ I Have Paid</button>
+          <button type="button" id="btnDineInCounterPay" class="hidden" onclick="payDineInAtCounter()" style="width:100%; padding:12px; border-radius:10px; border:1.5px solid #f59e0b; background:#fffbeb; color:#92400e; font-size:0.9rem; font-weight:800; cursor:pointer;">💵 Pay Cash / Card at Counter</button>
         </div>
       </div>
 
@@ -328,6 +329,10 @@
     let cashfreeEnv = "production";
     let cashfreeInstance = null;
     let cashfreeActiveMode = false;
+    let isDineInOrder = false;
+    let isDineInBillRequested = false;
+    let currentDineInPayChoice = null;
+    let currentOrderTotal = 0;
     let pollTimer = null;
     let countdownTimer = null;
     let payDeadlineMs = 0;
@@ -395,14 +400,20 @@
 
         currentTrackUrl = data.trackUrl || "";
         currentUpiId = data.upiId || "";
+        isDineInOrder = String(data.orderType || "").toUpperCase() === "DINE_IN";
+        isDineInBillRequested = Boolean(data.billRequested);
+        currentDineInPayChoice = data.dineInPayChoice || null;
+        currentOrderTotal = Number(data.total || 0);
         if (!isSilentPoll) {
           loadingEl.classList.add("hidden");
           mainEl.classList.remove("hidden");
-          document.getElementById("payOrderBadge").textContent = `ORDER #${data.orderId}`;
+          document.getElementById("payOrderBadge").textContent = isDineInOrder
+            ? `🍽️ ${data.tableNo || "Dine-In"} • #${data.orderId}`
+            : `ORDER #${data.orderId}`;
           document.getElementById("payAmountText").textContent = `₹${data.total}`;
           if (data.botWhatsappNumber) botWaNumber = String(data.botWhatsappNumber).replace(/\D/g, "");
 
-          if (data.cashfree && data.cashfree.enabled) {
+          if (data.cashfree && data.cashfree.enabled && !isDineInOrder) {
             cashfreeEnv = data.cashfree.env || "production";
             cashfreeActiveMode = true;
             initCashfreeSdkOnce(cashfreeEnv);
@@ -417,12 +428,25 @@
             if (appLink && data.upiUri) appLink.href = data.upiUri;
           }
 
-          document.getElementById("orderSummaryMeta").innerHTML =
-            `<strong>Items:</strong> ${escapeHtml(data.itemsSummary)}<br/>` +
-            `<strong>Slot:</strong> ${escapeHtml(data.deliverySlot)}`;
+          if (isDineInOrder && Array.isArray(data.items) && data.items.length > 0) {
+            const rowsHtml = data.items.map((it) =>
+              `<div style="display:flex; justify-content:space-between; gap:8px; padding:4px 0; border-bottom:1px dashed #e2e8f0;"><span>${escapeHtml(it.qty)}× ${escapeHtml(it.name)}</span><strong>₹${escapeHtml(it.lineTotal ?? (it.qty * it.price))}</strong></div>`
+            ).join("");
+            const gstHtml = Number(data.gstAmount || 0) > 0
+              ? `<div style="display:flex; justify-content:space-between; padding-top:4px; color:#475569;"><span>GST</span><span>₹${escapeHtml(data.gstAmount)}</span></div>`
+              : "";
+            document.getElementById("orderSummaryMeta").innerHTML =
+              `<div style="font-weight:800; color:#065f46; margin-bottom:6px;">🧾 Itemized Table Bill</div>` +
+              rowsHtml + gstHtml +
+              `<div style="display:flex; justify-content:space-between; padding-top:6px; font-size:0.9rem; font-weight:900; color:#0f172a;"><span>Total Bill</span><span>₹${escapeHtml(data.total)}</span></div>`;
+          } else {
+            document.getElementById("orderSummaryMeta").innerHTML =
+              `<strong>Items:</strong> ${escapeHtml(data.itemsSummary)}<br/>` +
+              `<strong>Slot:</strong> ${escapeHtml(data.deliverySlot)}`;
+          }
         }
 
-        if (data.rejectedAt || data.createdAt) {
+        if (!isDineInOrder && (data.rejectedAt || data.createdAt)) {
           startPayCountdown(data.rejectedAt || data.createdAt);
         }
         renderPaymentState(data.paymentStatus, data.orderStatus, data.rejectedAt || null);
@@ -489,8 +513,28 @@
       if (backBtn && orderId) {
         backBtn.href = `/order?editOrder=${encodeURIComponent(orderId)}${keyParam ? `&k=${encodeURIComponent(keyParam)}` : ""}`;
       }
+      const countdownBanner = document.getElementById("payCountdownBanner");
+      const counterBtn = document.getElementById("btnDineInCounterPay");
+      if (isDineInOrder) {
+        if (countdownBanner) countdownBanner.style.display = "none";
+        if (backWrap) backWrap.style.display = "none";
+        if (counterBtn) counterBtn.classList.remove("hidden");
+      }
 
       const cancelWrap = document.getElementById("cancelUnpaidWrap");
+      if (isDineInOrder && !isDineInBillRequested && paymentStatus !== "PAID") {
+        _lockPayBack = false;
+        if (cancelWrap) cancelWrap.style.display = "none";
+        cfWrap.classList.add("hidden");
+        if (manualWrap) manualWrap.classList.add("hidden");
+        banner.className = "status-box status-wait";
+        banner.innerHTML =
+          `🍽️ <strong>Dine-In Table Order Active</strong><br/>` +
+          `Enjoy your meal! Tap <strong>🧾 Request Bill</strong> on your table tracker when you're ready to pay.<br/>` +
+          (currentTrackUrl ? `<a href="${escapeHtml(currentTrackUrl)}" class="btn-track-live">← Back to Table Tracker</a>` : "");
+        startAutoPolling();
+        return;
+      }
       if (orderStatus === "Cancelled" || paymentStatus === "EXPIRED") {
         _lockPayBack = false;
         if (backWrap) backWrap.style.display = "none";
@@ -547,8 +591,8 @@
         startAutoPolling();
       } else {
         _lockPayBack = false;
-        if (backWrap) backWrap.style.display = "block";
-        if (cancelWrap) cancelWrap.style.display = "block";
+        if (backWrap) backWrap.style.display = isDineInOrder ? "none" : "block";
+        if (cancelWrap) cancelWrap.style.display = isDineInOrder ? "none" : "block";
         if (!cashfreeActiveMode && manualWrap) {
           manualWrap.classList.remove("hidden");
           const claimBtn = document.getElementById("btnClaimPaid");
@@ -565,9 +609,40 @@
             const modal = document.getElementById("paymentRejectedModal");
             if (modal) modal.style.display = "flex";
           }
-          banner.className = "status-box hidden";
+          if (isDineInOrder && currentDineInPayChoice === "COUNTER") {
+            banner.className = "status-box status-paid";
+            banner.innerHTML =
+              `💵 <strong>Pay at Counter Selected</strong><br/>` +
+              `Please pay <strong>₹${escapeHtml(currentOrderTotal)}</strong> (Cash / Card) at the Counter — or scan UPI above.<br/>` +
+              (currentTrackUrl ? `<a href="${escapeHtml(currentTrackUrl)}" class="btn-track-live">← Back to Table Tracker</a>` : "");
+          } else {
+            banner.className = "status-box hidden";
+          }
         }
         startAutoPolling();
+      }
+    }
+
+    async function payDineInAtCounter() {
+      const btn = document.getElementById("btnDineInCounterPay");
+      if (btn) { btn.disabled = true; btn.textContent = "⏳ Notifying Counter..."; }
+      try {
+        const res = await fetch(`/api/public/order/${encodeURIComponent(orderId)}/dinein-counter-pay${querySuffix}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ k: keyParam })
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          currentDineInPayChoice = "COUNTER";
+          renderPaymentState("PAY_AT_COUNTER", "Preparing", null);
+        } else {
+          alert("⚠️ " + (data.error || "Could not notify counter."));
+        }
+      } catch (_) {
+        alert("⚠️ Network error. Please try again.");
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "💵 Pay Cash / Card at Counter"; }
       }
     }
 

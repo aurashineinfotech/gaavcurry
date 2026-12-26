@@ -1627,7 +1627,7 @@ function checkDineInLocationAllowed(req, lat, lng) {
   return { allowed: true, reason: "GPS_VERIFIED", distMeters: Math.round(distMeters) };
 }
 
-const _dineInAlertCooldowns = new Map();
+  const _dineInAlertCooldowns = new Map();
 app.post("/api/public/dinein-alert", (req, res) => {
   const rawType = String(req.body?.type || "CALL_WAITER").trim().toUpperCase();
   const isBill = rawType === "REQUEST_BILL";
@@ -1635,6 +1635,20 @@ app.post("/api/public/dinein-alert", (req, res) => {
   const orderId = String(req.body?.orderId || "").trim().slice(0, 32);
   const customerName = String(req.body?.customerName || "").trim().slice(0, 60);
   const phone = String(req.body?.phone || "").trim().slice(0, 20);
+
+  let targetOrder = null;
+  let payUrl = "";
+  if (orderId) {
+    targetOrder = (db.orders || []).find((o) => o.orderId === orderId);
+    if (targetOrder && isBill && String(targetOrder.orderType || "").toUpperCase() === "DINE_IN") {
+      if (!targetOrder.billRequested) {
+        targetOrder.billRequested = true;
+        targetOrder.billRequestedAt = new Date().toISOString();
+        upsertSingleOrder(targetOrder);
+      }
+      payUrl = getDirectUpiPayUrl(targetOrder.orderId);
+    }
+  }
 
   const key = `${tableNo.toLowerCase()}::${isBill ? "BILL" : "WAITER"}`;
   const lastAt = _dineInAlertCooldowns.get(key) || 0;
@@ -1644,8 +1658,9 @@ app.post("/api/public/dinein-alert", (req, res) => {
       ok: true,
       throttled: true,
       waitSeconds: 25 - elapsedSec,
+      payUrl: payUrl || undefined,
       message: isBill
-        ? `Bill request already sent for ${tableNo}. Staff is on the way!`
+        ? `Bill ready for ${tableNo}!`
         : `Waiter already notified for ${tableNo}. Coming right away!`
     });
   }
@@ -1656,7 +1671,7 @@ app.post("/api/public/dinein-alert", (req, res) => {
   addOwnerNotification({
     type: isBill ? "DINEIN_BILL_REQUEST" : "DINEIN_WAITER_CALL",
     title: isBill ? `🧾 ${tableNo} Requested Bill` : `🙋 ${tableNo} Calling Waiter`,
-    message: `${isBill ? "Customer wants to settle the bill" : "Customer needs assistance"} at ${tableNo}${ordTag}${who ? ` — ${who}` : ""}.`,
+    message: `${isBill ? "Customer requested the bill" : "Customer needs assistance"} at ${tableNo}${ordTag}${who ? ` — ${who}` : ""}.`,
     tableNo,
     orderId: orderId || undefined
   });
@@ -1664,10 +1679,35 @@ app.post("/api/public/dinein-alert", (req, res) => {
 
   return res.json({
     ok: true,
+    payUrl: payUrl || undefined,
     message: isBill
-      ? `✅ Bill request sent for ${tableNo}!`
+      ? `✅ Bill ready for ${tableNo}!`
       : `✅ Waiter notified for ${tableNo}!`
   });
+});
+
+app.post("/api/public/order/:orderId/dinein-counter-pay", (req, res) => {
+  const { orderId } = req.params;
+  const order = (db.orders || []).find((o) => o.orderId === orderId);
+  if (!order) return res.status(404).json({ ok: false, error: "Order not found." });
+  const keyParam = req.query.k || req.body?.k;
+  if (!verifyInvoiceAccessKey(order.orderId, keyParam, db, saveDb) && !getValidSession(extractOwnerToken(req))) {
+    return res.status(403).json({ ok: false, error: "Invalid order key." });
+  }
+  order.billRequested = true;
+  order.billRequestedAt = order.billRequestedAt || new Date().toISOString();
+  order.dineInPayChoice = "COUNTER";
+  upsertSingleOrder(order);
+  const tbl = order.tableNo || "Dine-In";
+  addOwnerNotification({
+    type: "DINEIN_BILL_REQUEST",
+    title: `💵 ${tbl} Paying at Counter (₹${order.total})`,
+    message: `Customer at ${tbl} (Order #${order.orderId}) chose Cash/Card at Counter.`,
+    tableNo: tbl,
+    orderId: order.orderId
+  });
+  if (typeof global.__broadcastLivePulse === "function") global.__broadcastLivePulse();
+  res.json({ ok: true, trackUrl: getOrderTrackUrl(order.orderId) });
 });
 
 app.get("/api/public/dinein-check", (req, res) => {
@@ -1902,9 +1942,10 @@ app.post("/api/public/web-order", async (req, res) => {
   const reqPayMode = String(paymentMode || "").toUpperCase();
   const cfAllowed = !isDineIn && ownerPayCfg !== "MANUAL" && isCashfreeConfigured();
   const isCounterPay =
-    isPickupOrDineIn &&
-    (isDineIn || ownerPayCfg !== "CASHFREE") &&
-    (reqPayMode === "PAY_AT_COUNTER" || (ownerPayCfg === "MANUAL" && reqPayMode !== "MANUAL_UPI"));
+    isDineIn ||
+    (isPickupOrDineIn &&
+      ownerPayCfg !== "CASHFREE" &&
+      (reqPayMode === "PAY_AT_COUNTER" || (ownerPayCfg === "MANUAL" && reqPayMode !== "MANUAL_UPI")));
   const useCashfree =
     !isDineIn &&
     !isCounterPay &&
@@ -2014,6 +2055,7 @@ app.post("/api/public/web-order", async (req, res) => {
       : "Direct Web Menu (0% Commission)",
     orderType: isDineIn ? "DINE_IN" : isTakeaway ? "TAKEAWAY" : (isPreOrder ? "PRE_ORDER" : "LIVE"),
     tableNo: isDineIn ? cleanTableLabel : null,
+    billRequested: false,
     deliverySlot: isDineIn
       ? `Dine-In • ${cleanTableLabel}`
       : isTakeaway
@@ -2692,11 +2734,24 @@ app.get("/api/pay/:orderId", async (req, res) => {
     : (order.items || []).map((i) => `${i.qty}x ${i.name}`).join(", ");
   const cfCreds = getCashfreeCredentials();
 
+  const isDineInOrder = String(order.orderType || "").toUpperCase() === "DINE_IN";
   res.json({
     ok: true,
     orderId: order.orderId,
+    orderType: order.orderType || "LIVE",
+    tableNo: order.tableNo || null,
+    billRequested: Boolean(order.billRequested),
+    dineInPayChoice: order.dineInPayChoice || null,
     isAddon: Boolean(isAddonView),
+    subtotal: order.subtotal || 0,
+    gstAmount: order.gstAmount || 0,
     total: targetTotal,
+    items: (isAddonView ? order.pendingAddon.items : order.items || []).map((i) => ({
+      name: i.name,
+      qty: i.qty,
+      price: i.price,
+      lineTotal: i.lineTotal
+    })),
     upiId,
     payeeName,
     upiUri,
@@ -2710,7 +2765,7 @@ app.get("/api/pay/:orderId", async (req, res) => {
     proofUrl: order.payment?.proofUrl || "",
     trackUrl: getOrderTrackUrl(order.orderId),
     cashfree: {
-      enabled: cfCreds.enabled && String(order.payment?.provider || "").toLowerCase().includes("cashfree"),
+      enabled: !isDineInOrder && cfCreds.enabled && String(order.payment?.provider || "").toLowerCase().includes("cashfree"),
       env: cfCreds.env
     },
     botWhatsappNumber: db.config?.botWhatsappNumber || ""
@@ -2835,6 +2890,8 @@ app.get("/api/track/:orderId", (req, res) => {
       createdAt: order.createdAt,
       status: order.status,
       orderType: order.orderType || "LIVE",
+      tableNo: order.tableNo || null,
+      billRequested: Boolean(order.billRequested),
       deliverySlot: order.deliverySlot || "Now",
       otp: order.partner?.borzoOtp || "",
       total: order.total,

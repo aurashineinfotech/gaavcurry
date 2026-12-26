@@ -365,13 +365,15 @@
         if (isDineInTrack && !isTerminal) {
           const safeTbl = esc(o.tableNo || "Table 1");
           const safeName = esc(o.customerName || "");
+          const billLink = `/pay/${encodeURIComponent(o.orderId)}${o.payKey ? `?k=${encodeURIComponent(o.payKey)}` : ""}`;
           addItemsHtml += `
             <div class="card" style="background:#fffbeb; border-color:#fcd34d;">
               <div style="font-size:0.82rem; font-weight:800; color:#92400e; margin-bottom:8px;">🔔 Table Service (${safeTbl})</div>
               <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
                 <button type="button" id="btnTrackCallWaiter" onclick="sendDineInAlert('CALL_WAITER', '${safeTbl}', '${esc(o.orderId)}', '${safeName}')" style="background:#fff; color:#92400e; border:1.5px solid #f59e0b; border-radius:10px; padding:10px 8px; font-size:0.82rem; font-weight:800; cursor:pointer;">🙋 Call Waiter</button>
-                <button type="button" id="btnTrackRequestBill" onclick="sendDineInAlert('REQUEST_BILL', '${safeTbl}', '${esc(o.orderId)}', '${safeName}')" style="background:#065f46; color:#fff; border:none; border-radius:10px; padding:10px 8px; font-size:0.82rem; font-weight:800; cursor:pointer;">🧾 Request Bill</button>
+                <button type="button" id="btnTrackRequestBill" onclick="sendDineInAlert('REQUEST_BILL', '${safeTbl}', '${esc(o.orderId)}', '${safeName}')" style="background:#065f46; color:#fff; border:none; border-radius:10px; padding:10px 8px; font-size:0.82rem; font-weight:800; cursor:pointer;">🧾 ${o.billRequested ? "View & Pay Bill" : "Request Bill"}</button>
               </div>
+              ${o.billRequested && o.paymentStatus !== "PAID" ? `<a href="${esc(billLink)}" style="display:block; margin-top:8px; text-align:center; background:#ecfdf5; color:#065f46; border:1.5px solid #10b981; border-radius:9px; padding:9px; font-size:0.82rem; font-weight:800; text-decoration:none;">🧾 Bill Ready (₹${esc(o.total)}) — Tap to Pay (UPI / Counter) →</a>` : ""}
               <div id="dineInServiceStatus" style="display:none; margin-top:8px; font-size:0.76rem; font-weight:700; color:#065f46;"></div>
             </div>
           `;
@@ -533,6 +535,10 @@
           body: JSON.stringify({ type, tableNo, orderId, customerName })
         });
         const data = await res.json();
+        if (type === "REQUEST_BILL" && data.ok && data.payUrl) {
+          window.location.href = data.payUrl;
+          return;
+        }
         if (statusEl) {
           statusEl.style.display = "block";
           statusEl.textContent = data.message || "✅ Staff notified!";

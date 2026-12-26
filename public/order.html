@@ -1014,14 +1014,10 @@
       const isDineInNoCashfree = Boolean(webState.isDineIn);
 
       if (isDineInNoCashfree) {
-        if (diPay) diPay.style.display = "block";
+        if (diPay) diPay.style.display = "none";
         if (onlineCard) onlineCard.style.display = "none";
-        if (manualUpiCard) manualUpiCard.style.display = "flex";
-        if (counterCard) counterCard.style.display = "flex";
         if (onlineRadio) onlineRadio.checked = false;
-        if (!manualUpiRadio?.checked && !counterRadio?.checked && counterRadio) {
-          counterRadio.checked = true;
-        }
+        if (counterRadio) counterRadio.checked = true;
       } else if (cfg === "CASHFREE") {
         if (diPay) diPay.style.display = "none";
         if (onlineRadio) onlineRadio.checked = true;
@@ -1050,7 +1046,7 @@
     window.getSelectedCheckoutPayMode = function () {
       const checked = document.querySelector('input[name="dineInPayMode"]:checked')?.value;
       if (webState.isDineIn) {
-        return checked === "MANUAL_UPI" ? "MANUAL_UPI" : "PAY_AT_COUNTER";
+        return "PAY_AT_COUNTER";
       }
       const cfg = String(webState.checkoutPaymentMode || "BOTH").toUpperCase();
       if (cfg === "CASHFREE") return "CASHFREE";
@@ -1085,9 +1081,9 @@
       if (!btn) return;
       if (webState.isDineIn) {
         btn.disabled = false;
-        btn.textContent = mode === "PAY_AT_COUNTER"
-          ? `✅ Place Dine-In Order (${webState.tableNo}) — Pay at Counter`
-          : "PAY NOW";
+        btn.textContent = webState.addToOrderId
+          ? `➕ Add Items to ${webState.tableNo}`
+          : `✅ Place Order (${webState.tableNo})`;
       } else if (webState.isTakeaway) {
         btn.textContent = mode === "PAY_AT_COUNTER"
           ? "✅ Place Takeaway Order — Pay at Counter"
@@ -3444,7 +3440,11 @@
             renderMenu();
             updateCartBar();
             closeCartSheet();
-            const lbl = webState.isDineIn ? `Dine-In (${data.tableNo || webState.tableNo})` : (webState.isTakeaway ? "Takeaway" : "Order");
+            if (webState.isDineIn) {
+              if (data.trackUrl) window.location.href = data.trackUrl;
+              return;
+            }
+            const lbl = webState.isTakeaway ? "Takeaway" : "Order";
             const upiId = data.merchantUpiId || webState.merchantUpiId || "paytmqr6vnxny@ptys";
             alert(`✅ ${lbl} Order #${data.orderId} Placed!\nTotal: ₹${data.total}\n\n💵 Manual Payment:\n• UPI ID: ${upiId}\n• Ya Counter par Cash pay karein.\nKitchen has received your order!`);
             if (data.trackUrl) window.location.href = data.trackUrl;
