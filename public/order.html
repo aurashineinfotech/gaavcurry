@@ -685,25 +685,9 @@
         <!-- Dine-In / Takeaway Banner -->
         <div id="dineInCheckoutBanner" style="display:none; background:#fffbeb; border:1.5px solid #fcd34d; color:#92400e; border-radius:10px; padding:10px 12px; margin-bottom:10px; font-size:0.82rem; font-weight:800;">
           <div id="dineInCheckoutText">🍽️ Dine-In Order — <span id="dineInCheckoutTableLabel">Table 1</span> &bull; ₹0 Delivery &amp; Packing</div>
-          <div id="dineInTableInputWrap" style="margin-top:8px; display:flex; align-items:center; gap:8px;">
-            <label style="font-size:0.74rem; margin:0; white-space:nowrap;">Table No:</label>
-            <select id="dineInTableInput" onchange="onDineInTableChange(this.value)" style="padding:5px 9px; border:1px solid #f59e0b; border-radius:7px; font-size:0.78rem; max-width:150px; background:#fff; font-weight:700;">
-              <option value="Table 1">Table 1</option>
-              <option value="Table 2">Table 2</option>
-              <option value="Table 3">Table 3</option>
-              <option value="Table 4">Table 4</option>
-              <option value="Table 5">Table 5</option>
-              <option value="Table 6">Table 6</option>
-              <option value="Table 7">Table 7</option>
-              <option value="Table 8">Table 8</option>
-              <option value="Table 9">Table 9</option>
-              <option value="Table 10">Table 10</option>
-              <option value="Table 11">Table 11</option>
-              <option value="Table 12">Table 12</option>
-              <option value="Table 13">Table 13</option>
-              <option value="Table 14">Table 14</option>
-              <option value="Table 15">Table 15</option>
-            </select>
+          <div id="dineInTableInputWrap" style="margin-top:6px; display:flex; align-items:center; gap:8px;">
+            <span style="font-size:0.74rem; font-weight:700;">🔒 Table Locked from QR:</span>
+            <span id="dineInTableLockedBadge" style="padding:4px 10px; border:1px solid #f59e0b; border-radius:7px; font-size:0.78rem; background:#fff; font-weight:800; color:#92400e;">Table 1</span>
           </div>
         </div>
 
@@ -885,7 +869,7 @@
   </div>
 
   <!-- Dine-In Location Verification Website Modal -->
-  <div id="dineInLocationModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.74); z-index:999; align-items:center; justify-content:center; padding:16px;" onclick="if(event.target===this)closeDineInLocationModal()">
+  <div id="dineInLocationModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.74); z-index:999; align-items:center; justify-content:center; padding:16px;">
     <div style="width:100%; max-width:370px; background:#fff; border-radius:20px; padding:22px 20px; text-align:center; box-shadow:0 24px 48px rgba(0,0,0,0.34); border:1.5px solid #fde68a;">
       <div style="font-size:2.3rem; line-height:1; margin-bottom:10px;">📍</div>
       <div id="dineInLocTitle" style="font-size:1.06rem; font-weight:800; color:#0f172a; margin-bottom:6px;">Dine-In Location Required</div>
@@ -1036,8 +1020,18 @@
       const counterRadio = counterCard?.querySelector('input[type="radio"]');
 
       const allowCounter = Boolean(webState.isPickupOrDineIn);
+      const isDineInNoCashfree = Boolean(webState.isDineIn);
 
-      if (cfg === "CASHFREE") {
+      if (isDineInNoCashfree) {
+        if (diPay) diPay.style.display = "block";
+        if (onlineCard) onlineCard.style.display = "none";
+        if (manualUpiCard) manualUpiCard.style.display = "flex";
+        if (counterCard) counterCard.style.display = "flex";
+        if (onlineRadio) onlineRadio.checked = false;
+        if (!manualUpiRadio?.checked && !counterRadio?.checked && counterRadio) {
+          counterRadio.checked = true;
+        }
+      } else if (cfg === "CASHFREE") {
         if (diPay) diPay.style.display = "none";
         if (onlineRadio) onlineRadio.checked = true;
       } else if (cfg === "MANUAL") {
@@ -1063,9 +1057,12 @@
     };
 
     window.getSelectedCheckoutPayMode = function () {
+      const checked = document.querySelector('input[name="dineInPayMode"]:checked')?.value;
+      if (webState.isDineIn) {
+        return checked === "MANUAL_UPI" ? "MANUAL_UPI" : "PAY_AT_COUNTER";
+      }
       const cfg = String(webState.checkoutPaymentMode || "BOTH").toUpperCase();
       if (cfg === "CASHFREE") return "CASHFREE";
-      const checked = document.querySelector('input[name="dineInPayMode"]:checked')?.value;
       if (cfg === "MANUAL") {
         if (!webState.isPickupOrDineIn) return "MANUAL_UPI";
         return checked === "MANUAL_UPI" ? "MANUAL_UPI" : "PAY_AT_COUNTER";
@@ -1112,17 +1109,8 @@
     window.onDineInTableChange = function (val) {
       const clean = String(val || "").trim();
       webState.tableNo = clean ? (/^\d+$/.test(clean) ? `Table ${clean}` : clean) : "Table 1";
-      const sel = document.getElementById("dineInTableInput");
-      if (sel) {
-        const exists = Array.from(sel.options).some((o) => o.value === webState.tableNo);
-        if (!exists) {
-          const opt = document.createElement("option");
-          opt.value = webState.tableNo;
-          opt.textContent = webState.tableNo;
-          sel.appendChild(opt);
-        }
-        sel.value = webState.tableNo;
-      }
+      const badge = document.getElementById("dineInTableLockedBadge");
+      if (badge) badge.textContent = webState.tableNo;
       const diLbl = document.getElementById("dineInCheckoutTableLabel");
       if (diLbl) diLbl.textContent = webState.tableNo;
       const heroBadge = document.getElementById("dineInHeroBadge");
@@ -3177,6 +3165,15 @@
       }
     };
 
+    let _dineInModalLocked = false;
+    window.addEventListener("popstate", function () {
+      const m = document.getElementById("dineInLocationModal");
+      if (_dineInModalLocked && webState.isDineIn && m && m.style.display !== "none") {
+        try { history.pushState({ dineInLock: true }, "", window.location.href); } catch (_) {}
+        m.style.display = "flex";
+      }
+    });
+
     window.showDineInLocationModal = function (title, body, showHelp = false) {
       const m = document.getElementById("dineInLocationModal");
       const t = document.getElementById("dineInLocTitle");
@@ -3185,9 +3182,14 @@
       if (b && body) b.textContent = body;
       toggleDineInSettingsHelp(Boolean(showHelp));
       if (m) m.style.display = "flex";
+      if (!_dineInModalLocked) {
+        _dineInModalLocked = true;
+        try { history.pushState({ dineInLock: true }, "", window.location.href); } catch (_) {}
+      }
     };
 
     window.closeDineInLocationModal = function () {
+      _dineInModalLocked = false;
       const m = document.getElementById("dineInLocationModal");
       if (m) m.style.display = "none";
     };

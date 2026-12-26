@@ -1857,12 +1857,13 @@ app.post("/api/public/web-order", async (req, res) => {
   const isPreOrder = !isPickupOrDineIn && (!operatingStatus.isOpenForLive || !isLiveSlotLabel(deliverySlot));
   const ownerPayCfg = String(db.config?.checkoutPaymentMode || "BOTH").toUpperCase();
   const reqPayMode = String(paymentMode || "").toUpperCase();
-  const cfAllowed = ownerPayCfg !== "MANUAL" && isCashfreeConfigured();
+  const cfAllowed = !isDineIn && ownerPayCfg !== "MANUAL" && isCashfreeConfigured();
   const isCounterPay =
     isPickupOrDineIn &&
-    ownerPayCfg !== "CASHFREE" &&
+    (isDineIn || ownerPayCfg !== "CASHFREE") &&
     (reqPayMode === "PAY_AT_COUNTER" || (ownerPayCfg === "MANUAL" && reqPayMode !== "MANUAL_UPI"));
   const useCashfree =
+    !isDineIn &&
     !isCounterPay &&
     cfAllowed &&
     (reqPayMode === "CASHFREE" || reqPayMode === "UPI_NOW" || ownerPayCfg === "CASHFREE" || !reqPayMode);
