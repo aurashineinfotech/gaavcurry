@@ -6155,7 +6155,9 @@ function renderKdsBoard() {
           ${o.status === "Order Received"
             ? `<button class="btn-tbl-action" style="flex:1; background:#0284c7; color:#fff; font-weight:800; padding:8px;" onclick="quickUpdateStatus('${o.orderId}', 'Preparing')">👨‍🍳 Start Cooking</button>`
             : o.status === "Preparing"
-            ? `<button class="btn-tbl-action" style="flex:1; background:#059669; color:#fff; font-weight:800; padding:8px;" onclick="quickUpdateStatus('${o.orderId}', 'Partner Picked Up')">🛵 Handed to Rider</button>`
+            ? (o.orderType === "DINE_IN"
+              ? `<button class="btn-tbl-action" style="flex:1; background:#059669; color:#fff; font-weight:800; padding:8px;" onclick="quickUpdateStatus('${o.orderId}', 'Delivered')">✅ Served</button>`
+              : `<button class="btn-tbl-action" style="flex:1; background:#059669; color:#fff; font-weight:800; padding:8px;" onclick="quickUpdateStatus('${o.orderId}', 'Partner Picked Up')">${o.orderType === "TAKEAWAY" ? "🛍️ Ready for Pickup" : "🛵 Handed to Rider"}</button>`)
             : `<button class="btn-tbl-action" style="flex:1; background:#065f46; color:#fff; font-weight:800; padding:8px;" onclick="quickUpdateStatus('${o.orderId}', 'Delivered')">✅ Mark Delivered</button>`
           }
           <button class="btn-tbl-action kot" style="padding:8px 10px;" onclick="openKotModal('${o.orderId}')">🖨️ KOT</button>

@@ -346,7 +346,8 @@
 
         let addItemsHtml = "";
         if (o.addItemsWindow && o.addItemsWindow.canAddItems && (o.addItemsWindow.unlimited || o.addItemsWindow.expiresAtIso)) {
-          const addUrl = `/order?addToOrder=${encodeURIComponent(o.orderId)}${o.payKey ? `&k=${encodeURIComponent(o.payKey)}` : ""}`;
+          const dineQs = isDineInTrack ? `&mode=dinein&table=${encodeURIComponent(o.tableNo || "Table 1")}` : "";
+          const addUrl = `/order?addToOrder=${encodeURIComponent(o.orderId)}${o.payKey ? `&k=${encodeURIComponent(o.payKey)}` : ""}${dineQs}`;
           const subTxt = o.addItemsWindow.unlimited
             ? `Running Table Bill (${esc(o.tableNo || "Dine-In")}) • Direct KOT to Kitchen`
             : `⏱️ Time left: <span id="addItemsCountdown" style="font-variant-numeric:tabular-nums;">05:00</span> • ₹0 Extra Delivery`;

@@ -1859,9 +1859,17 @@
         if (modeModal) modeModal.style.display = "none";
       }
 
-      if (webState.isPickupOrDineIn) {
+      if (webState.isPickupOrDineIn || webState.addToOrderId) {
         document.getElementById("addressEditorBox").style.display = "none";
         document.getElementById("savedAddressSummaryBox").style.display = "none";
+        if (webState.addToOrderId) {
+          const slotGrpEl = document.getElementById("deliverySlotGroup");
+          const diPayEl = document.getElementById("dineInPaymentBox");
+          const topBarEl = document.getElementById("topDeliverToBar");
+          if (slotGrpEl) slotGrpEl.style.display = "none";
+          if (diPayEl) diPayEl.style.display = "none";
+          if (topBarEl) topBarEl.style.display = "none";
+        }
       } else if (webState.savedAddresses.length > 0) {
         const chosen = webState.savedAddresses.find((a) => a.id === webState.selectedAddressId) || webState.savedAddresses[0];
         selectSavedAddress(chosen.id);
@@ -3388,7 +3396,9 @@
               window.location.href = addData.payUrl;
               return;
             }
-            alert(`✅ Items added to Order #${addData.orderId || webState.addToOrderId}!`);
+            if (!webState.isDineIn) {
+              alert(`✅ Items added to Order #${addData.orderId || webState.addToOrderId}!`);
+            }
             if (addData.trackUrl) window.location.href = addData.trackUrl;
             return;
           }
