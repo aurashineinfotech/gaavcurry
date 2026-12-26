@@ -3335,16 +3335,20 @@
       btn.disabled = true;
       let dineInCoords = null;
       if (!webState.addToOrderId && webState.isDineIn) {
-        if (navigator.geolocation) {
+        if (webState.dineInVerifiedCoords && Number.isFinite(webState.dineInVerifiedCoords.lat)) {
+          dineInCoords = webState.dineInVerifiedCoords;
+        } else if (navigator.geolocation) {
           btn.textContent = "📍 Verifying Location...";
+          const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent);
           try {
             dineInCoords = await new Promise((resolve, reject) => {
               navigator.geolocation.getCurrentPosition(
                 (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
                 (err) => reject(err),
-                { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 }
+                { enableHighAccuracy: !isIos, timeout: 12000, maximumAge: 60000 }
               );
             });
+            webState.dineInVerifiedCoords = dineInCoords;
           } catch (_) {
             // Let server verify whether guest is on Restaurant WiFi; otherwise server returns English GPS prompt
             dineInCoords = null;
