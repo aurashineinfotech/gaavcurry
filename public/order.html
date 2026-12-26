@@ -3199,11 +3199,12 @@
       }
 
       try {
+        const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent);
         const pos = await new Promise((resolve, reject) => {
           navigator.geolocation.getCurrentPosition(
             (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
             (e) => reject(e),
-            { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
+            { enableHighAccuracy: !isIos, timeout: 12000, maximumAge: 60000 }
           );
         });
         webState.dineInVerifiedCoords = pos;
@@ -3219,9 +3220,12 @@
         );
         return false;
       } catch (err) {
+        const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent);
         let msg = "Dine-In orders can only be placed inside the restaurant. Tap 'Allow / Retry Location' to grant GPS permission, or choose Delivery or Takeaway.";
         if (err && err.code === 1) {
-          msg = "Location access was blocked. Tap the 🔒 icon in your browser address bar → Permissions → Allow Location, then tap Retry — or choose Delivery / Takeaway.";
+          msg = isIos
+            ? "On iPhone Safari: tap 'aA' / 🔒 in address bar → Website Settings → Location → Allow (or iPhone Settings → Privacy → Location Services → Safari Websites → While Using), then tap Retry."
+            : "Location access was blocked. Tap the 🔒 icon in your browser address bar → Permissions → Allow Location, then tap Retry — or choose Delivery / Takeaway.";
         }
         showDineInLocationModal("Turn ON Location for Dine-In", msg);
         return false;
@@ -3244,6 +3248,7 @@
           btn.textContent = "📍 Allow / Retry Location";
         }
       };
+      const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent);
       // Call getCurrentPosition synchronously inside user click so iOS Safari & Chrome always show native Allow prompt
       navigator.geolocation.getCurrentPosition(
         async (p) => {
@@ -3271,12 +3276,14 @@
           if (err && err.code === 1) {
             showDineInLocationModal(
               "Location Permission Blocked",
-              "Browser blocked location access. Tap the 🔒 / ⓘ icon in the address bar → Permissions → Allow Location, then tap Retry — or choose Delivery / Takeaway."
+              isIos
+                ? "On iPhone Safari: tap 'aA' / 🔒 in address bar → Website Settings → Location → Allow (or iPhone Settings → Privacy → Location Services → Safari Websites → While Using), then tap Retry."
+                : "Browser blocked location access. Tap the 🔒 / ⓘ icon in the address bar → Permissions → Allow Location, then tap Retry — or choose Delivery / Takeaway."
             );
           } else if (err && err.code === 2) {
             showDineInLocationModal(
               "Device GPS is OFF",
-              "Your phone/PC Location (GPS) is turned OFF. Turn ON Location in device settings and tap Retry — or choose Delivery / Takeaway."
+              "Your phone Location (GPS) is turned OFF. Turn ON Location Services in phone settings and tap Retry — or choose Delivery / Takeaway."
             );
           } else {
             showDineInLocationModal(
@@ -3285,7 +3292,7 @@
             );
           }
         },
-        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+        { enableHighAccuracy: !isIos, timeout: 15000, maximumAge: 60000 }
       );
     };
 
