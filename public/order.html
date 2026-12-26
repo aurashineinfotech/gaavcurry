@@ -3149,6 +3149,24 @@
       }
       const btn = document.getElementById("btnSubmitWebOrder");
       btn.disabled = true;
+      let dineInCoords = null;
+      if (!webState.addToOrderId && webState.isDineIn) {
+        if (navigator.geolocation) {
+          btn.textContent = "📍 Verifying Location...";
+          try {
+            dineInCoords = await new Promise((resolve, reject) => {
+              navigator.geolocation.getCurrentPosition(
+                (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+                (err) => reject(err),
+                { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 }
+              );
+            });
+          } catch (_) {
+            // Let server verify whether guest is on Restaurant WiFi; otherwise server returns English GPS prompt
+            dineInCoords = null;
+          }
+        }
+      }
       btn.textContent = webState.addToOrderId ? "⏳ Adding Items..." : "⏳ Creating Order...";
 
       try {
@@ -3189,8 +3207,8 @@
             name: document.getElementById("custName").value.trim(),
             phone: document.getElementById("custPhone").value.trim(),
             address: webState.isDineIn ? `Dine-In • ${webState.tableNo}` : webState.isTakeaway ? "Takeaway • Chandivali Kitchen" : document.getElementById("custAddress").value.trim(),
-            lat: document.getElementById("custLat").value ? Number(document.getElementById("custLat").value) : undefined,
-            lng: document.getElementById("custLng").value ? Number(document.getElementById("custLng").value) : undefined,
+            lat: dineInCoords ? dineInCoords.lat : (document.getElementById("custLat").value ? Number(document.getElementById("custLat").value) : undefined),
+            lng: dineInCoords ? dineInCoords.lng : (document.getElementById("custLng").value ? Number(document.getElementById("custLng").value) : undefined),
             deliverySlot: document.getElementById("deliverySlotSelect").value,
             couponCode: document.getElementById("couponSelect").value,
             thaliSharing: document.getElementById("thaliSharingSelect")?.value || null,
