@@ -2061,8 +2061,8 @@ app.post("/api/public/web-order", async (req, res) => {
       : isTakeaway
       ? "Takeaway • Ready in 20–25 mins"
       : (deliverySlot || "Deliver Now"),
-    status: isCounterPay ? "Preparing" : isManualClaimPaid ? "Payment Verification Pending" : "Payment Pending",
-    ownerDecision: "Accepted",
+    status: isDineIn ? "Order Received" : isCounterPay ? "Preparing" : isManualClaimPaid ? "Payment Verification Pending" : "Payment Pending",
+    ownerDecision: isDineIn ? "Pending" : "Accepted",
     items: finalItems,
     thaliSharing: pricing.thaliSharing,
     thaliBread: breadChoice === "BHAKARI" || breadChoice === "CHAPATI" ? breadChoice : null,

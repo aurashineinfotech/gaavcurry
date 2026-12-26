@@ -610,9 +610,9 @@
             if (modal) modal.style.display = "flex";
           }
           if (isDineInOrder && currentDineInPayChoice === "COUNTER") {
-            banner.className = "status-box status-paid";
+            banner.className = "status-box status-wait";
             banner.innerHTML =
-              `💵 <strong>Pay at Counter Selected</strong><br/>` +
+              `⏳ <strong>Counter Payment Pending</strong><br/>` +
               `Please pay <strong>₹${escapeHtml(currentOrderTotal)}</strong> (Cash / Card) at the Counter — or scan UPI above.<br/>` +
               (currentTrackUrl ? `<a href="${escapeHtml(currentTrackUrl)}" class="btn-track-live">← Back to Table Tracker</a>` : "");
           } else {

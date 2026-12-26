@@ -2572,8 +2572,19 @@ function renderOrdersTable() {
         ? `<span style="font-size:0.7rem; color:#6d28d9; font-weight:700; display:block; margin-top:2px;">⏰ Prep at ${formatTime(order.prepStartAt)}</span>`
         : "";
 
+    const dineInStageTag = order.orderType === "DINE_IN"
+      ? (() => {
+          const pst = String(order.payment?.status || "").toUpperCase();
+          if (pst === "PAID") return `<span style="display:inline-block; margin-top:3px; padding:2px 7px; border-radius:999px; font-size:0.66rem; font-weight:800; background:#dcfce7; color:#166534; border:1px solid #86efac;">✅ Settled</span>`;
+          if (order.dineInPayChoice === "COUNTER") return `<span style="display:inline-block; margin-top:3px; padding:2px 7px; border-radius:999px; font-size:0.66rem; font-weight:800; background:#fef3c7; color:#92400e; border:1px solid #fcd34d;">💵 Counter Pay Pending</span>`;
+          if (pst === "AWAITING_OWNER_VERIFY") return `<span style="display:inline-block; margin-top:3px; padding:2px 7px; border-radius:999px; font-size:0.66rem; font-weight:800; background:#fef3c7; color:#92400e; border:1px solid #fcd34d;">📲 UPI Verify Pending</span>`;
+          if (order.billRequested) return `<span style="display:inline-block; margin-top:3px; padding:2px 7px; border-radius:999px; font-size:0.66rem; font-weight:800; background:#dbeafe; color:#1e40af; border:1px solid #93c5fd;">🧾 Bill Requested</span>`;
+          return `<span style="display:inline-block; margin-top:3px; padding:2px 7px; border-radius:999px; font-size:0.66rem; font-weight:800; background:#f1f5f9; color:#334155; border:1px solid #cbd5e1;">🍽️ Dining</span>`;
+        })()
+      : "";
+
     const orderTypeTag = order.orderType === "DINE_IN"
-      ? `<span style="display:inline-block; margin-top:3px; padding:2px 7px; border-radius:999px; font-size:0.68rem; font-weight:800; background:#fef3c7; color:#92400e; border:1px solid #fcd34d;">🍽️ DINE-IN${order.tableNo ? " • " + escapeHtml(order.tableNo) : ""}</span>`
+      ? `<span style="display:inline-block; margin-top:3px; padding:2px 7px; border-radius:999px; font-size:0.68rem; font-weight:800; background:#fef3c7; color:#92400e; border:1px solid #fcd34d;">🍽️ DINE-IN${order.tableNo ? " • " + escapeHtml(order.tableNo) : ""}</span> ${dineInStageTag}`
       : order.orderType === "TAKEAWAY"
         ? `<span style="display:inline-block; margin-top:3px; padding:2px 7px; border-radius:999px; font-size:0.68rem; font-weight:800; background:#dbeafe; color:#1e40af; border:1px solid #93c5fd;">🛍️ TAKEAWAY</span>`
         : `<span style="display:inline-block; margin-top:3px; padding:2px 7px; border-radius:999px; font-size:0.68rem; font-weight:800; background:#dcfce7; color:#166534; border:1px solid #86efac;">🛵 DELIVERY</span>`;
