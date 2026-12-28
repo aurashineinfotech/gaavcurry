@@ -2454,18 +2454,18 @@
         if (extras.length > 0) {
           extrasSec.style.display = "block";
           extrasList.innerHTML = extras.map((ex) => `
-            <div id="addonExtraLbl_${esc(ex.id)}" onclick="toggleAddonExtra('${esc(ex.id)}')" style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:9px 11px; border:1.5px solid #cbd5e1; background:#fff; border-radius:12px; cursor:pointer;">
-              <span style="display:flex; align-items:center; gap:8px; font-size:0.84rem; font-weight:700; color:#0f172a; min-width:0; flex:1;">
-                <input type="checkbox" id="addonExtraCb_${esc(ex.id)}" onclick="event.stopPropagation(); toggleAddonExtra('${esc(ex.id)}')" style="width:17px !important; height:17px; margin:0; padding:0; accent-color:#16a34a; flex-shrink:0;" />
+            <div id="addonExtraLbl_${esc(ex.id)}" onclick="toggleAddonExtra('${esc(ex.id)}')" style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding:7px 9px; border:1px solid #cbd5e1; background:#fff; border-radius:10px; cursor:pointer;">
+              <span style="display:flex; align-items:center; gap:6px; font-size:0.78rem; font-weight:700; color:#0f172a; min-width:0; flex:1;">
+                <input type="checkbox" id="addonExtraCb_${esc(ex.id)}" onclick="event.stopPropagation(); toggleAddonExtra('${esc(ex.id)}')" style="width:15px !important; height:15px; margin:0; padding:0; accent-color:#16a34a; flex-shrink:0;" />
                 <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${ex.isVeg ? "🟢" : "🔴"} ${esc(ex.name)}</span>
               </span>
-              <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
-                <div style="display:inline-flex; align-items:center; gap:4px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:2px 4px;" onclick="event.stopPropagation()">
-                  <button type="button" onclick="stepAddonExtraQty('${esc(ex.id)}', -1, event)" style="width:24px; height:24px; border:none; background:#e2e8f0; color:#0f172a; border-radius:6px; font-weight:900; cursor:pointer; font-size:0.9rem; line-height:1;">−</button>
-                  <span id="addonExtraQty_${esc(ex.id)}" style="min-width:18px; text-align:center; font-size:0.8rem; font-weight:800; color:#0f172a; font-variant-numeric:tabular-nums;">0</span>
-                  <button type="button" onclick="stepAddonExtraQty('${esc(ex.id)}', 1, event)" style="width:24px; height:24px; border:none; background:#065f46; color:#fff; border-radius:6px; font-weight:900; cursor:pointer; font-size:0.9rem; line-height:1;">+</button>
+              <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+                <div style="display:inline-flex; align-items:center; gap:2px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:7px; padding:1px 3px;" onclick="event.stopPropagation()">
+                  <button type="button" onclick="stepAddonExtraQty('${esc(ex.id)}', -1, event)" style="width:20px; height:20px; border:none; background:#e2e8f0; color:#0f172a; border-radius:5px; font-weight:900; cursor:pointer; font-size:0.8rem; line-height:1; padding:0;">−</button>
+                  <span id="addonExtraQty_${esc(ex.id)}" style="min-width:14px; text-align:center; font-size:0.74rem; font-weight:800; color:#0f172a; font-variant-numeric:tabular-nums;">0</span>
+                  <button type="button" onclick="stepAddonExtraQty('${esc(ex.id)}', 1, event)" style="width:20px; height:20px; border:none; background:#065f46; color:#fff; border-radius:5px; font-weight:900; cursor:pointer; font-size:0.8rem; line-height:1; padding:0;">+</button>
                 </div>
-                <span style="font-size:0.8rem; font-weight:800; color:#065f46; min-width:42px; text-align:right; font-variant-numeric:tabular-nums;">+₹${ex.price}</span>
+                <span style="font-size:0.74rem; font-weight:800; color:#065f46; min-width:34px; text-align:right; font-variant-numeric:tabular-nums;">+₹${ex.price}</span>
               </div>
             </div>
           `).join("");
