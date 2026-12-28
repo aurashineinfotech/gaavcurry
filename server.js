@@ -4323,7 +4323,9 @@ app.put("/api/orders/:orderId", (req, res) => {
     const wasPaid = order.payment.status === "PAID";
     order.payment.status = paymentStatus;
     if (paymentStatus === "PENDING_UPI_QR") {
-      order.status = "Payment Pending";
+      if (String(order.orderType || "").toUpperCase() !== "DINE_IN") {
+        order.status = "Payment Pending";
+      }
       order.payment.rejectedAt = new Date().toISOString();
       delete order.payment.paidAt;
       order.borzoScheduledAt = null;
