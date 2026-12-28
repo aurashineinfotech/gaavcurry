@@ -2677,6 +2677,7 @@ app.post("/api/public/order/:orderId/add-items", async (req, res) => {
     }
     try { deductInventoryForOrder({ ...order, items: deltaPricing.items }); } catch (_) {}
     upsertSingleOrder(order);
+    if (typeof global.__broadcastLivePulse === "function") global.__broadcastLivePulse();
     addOwnerNotification({
       type: "ORDER_ITEMS_ADDED",
       orderId: order.orderId,
@@ -2836,6 +2837,7 @@ app.post("/api/pay/:orderId/cashfree-session", async (req, res) => {
   if (!order.payment) order.payment = { method: "UPI" };
   order.payment.cashfreeOrderId = cfRes.cfOrderId;
   saveDb(db);
+  if (typeof global.__broadcastLivePulse === "function") global.__broadcastLivePulse();
 
   res.json({
     ok: true,
@@ -4062,6 +4064,7 @@ app.post("/api/orders", async (req, res) => {
   }
 
   saveDb(db);
+  if (typeof global.__broadcastLivePulse === "function") global.__broadcastLivePulse();
 
   res.json({
     ok: true,
@@ -5341,6 +5344,7 @@ app.post("/api/menu", requireAdmin, (req, res) => {
     } catch (_) {}
   }
   saveDb(db);
+  if (typeof global.__broadcastLivePulse === "function") global.__broadcastLivePulse();
 
   res.json({
     ok: true,

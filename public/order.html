@@ -2556,7 +2556,7 @@
 
     window.onAddDishClick = function (id) {
       const d = webState.menu.find((m) => m.id === id);
-      if (d && (webState.cart[id] || 0) === 0) {
+      if (d && (webState.cart[id] || 0) === 0 && (hasThaliBreadOption(d) || hasOptionalAddons(d))) {
         openThaliAddonModal(id);
         return;
       }

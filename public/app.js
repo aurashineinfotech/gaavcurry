@@ -3822,6 +3822,7 @@ window.handleCreateDishSubmit = async function (e) {
   const quantity = document.getElementById("newDishQuantity") ? document.getElementById("newDishQuantity").value.trim() : "1 Portion";
   const isVeg = document.getElementById("newDishVeg").value === "true";
   const badge = document.getElementById("newDishBadge").value.trim();
+  const isAddon = Boolean(document.getElementById("newDishIsAddon")?.checked);
   const description = document.getElementById("newDishDesc").value.trim();
   let imageUrl = document.getElementById("newDishImageUrl")?.value.trim() || "";
 
@@ -3833,7 +3834,7 @@ window.handleCreateDishSubmit = async function (e) {
     const res = await fetch("/api/menu", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, marathi, category, cuisine, subCategory, price, quantity, isVeg, badge, description, imageUrl, recipeItems })
+      body: JSON.stringify({ name, marathi, category, cuisine, subCategory, price, quantity, isVeg, badge, isAddon, description, imageUrl, recipeItems })
     });
     const data = await res.json();
     if (res.ok && data.ok) {
