@@ -210,17 +210,21 @@
       return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     }
 
-    function computeStageIndex(ord) {
+    function computeStageIndex(ord, isDineInTrack) {
       if (ord.status === "Delivered") return 4;
       if (ord.status === "Partner Picked Up" || ord.status === "Out for Delivery" || ord.status === "Ready") return 3;
-      if (ord.paymentStatus === "PAID" && (ord.status === "Preparing" || ord.status === "Scheduled" || ord.status === "Order Received")) return 2;
+      if (isDineInTrack) {
+        if (ord.status === "Preparing") return 2;
+        return 1;
+      }
+      if ((ord.paymentStatus === "PAID" || ord.paymentStatus === "PAY_AT_COUNTER") && (ord.status === "Preparing" || ord.status === "Scheduled" || ord.status === "Order Received")) return 2;
       if (ord.paymentStatus === "AWAITING_OWNER_VERIFY") return 1;
       return 0;
     }
 
     function getHeroHeadline(ord, isTakeawayTrack, isDineInTrack) {
       if (ord.status === "Cancelled" || ord.status === "Rejected") return "❌ Order Cancelled";
-      if (ord.status === "Delivered") return isTakeawayTrack ? "🎉 Order Picked Up! Thank you!" : "🎉 Order Delivered! Jevanacha Anand Ghya!";
+      if (ord.status === "Delivered") return isTakeawayTrack ? "🎉 Order Picked Up! Thank you!" : isDineInTrack ? "🍽️ Served & Completed! Thank you!" : "🎉 Order Delivered! Jevanacha Anand Ghya!";
       if (ord.status === "Out for Delivery" || ord.status === "Partner Picked Up" || ord.status === "Ready") {
         if (isTakeawayTrack) return "🛍️ Order Ready for Pickup!";
         if (isDineInTrack) return "🍽️ Ready to Serve at Your Table!";
@@ -229,6 +233,7 @@
       if (ord.status === "Scheduled") return `📅 Scheduled for ${ord.deliverySlot}`;
       if (ord.status === "Preparing") return "👨‍🍳 Freshly Cooking in Chandivali Kitchen!";
       if (ord.paymentStatus === "AWAITING_OWNER_VERIFY") return "⏳ Verifying Your UPI Transfer...";
+      if (isDineInTrack || ord.status === "Order Received") return isDineInTrack ? "🍽️ Order Sent to Kitchen! Confirming Table..." : "📥 Order Received at Kitchen!";
       return "💳 Awaiting Payment to Start Cooking";
     }
 
@@ -245,26 +250,28 @@
 
         const o = data.order;
         const botWa = String(data.botWhatsappNumber || "").replace(/\D/g, "");
-        const stageIdx = computeStageIndex(o);
+        const isDineInTrack = o.orderType === "DINE_IN" || /dine-in/i.test(o.deliverySlot || "") || /dine-in/i.test(o.areaName || "");
+        const isTakeawayTrack = o.orderType === "TAKEAWAY" || /takeaway/i.test(o.deliverySlot || "") || /takeaway/i.test(o.areaName || "");
+        const stageIdx = computeStageIndex(o, isDineInTrack);
         const isTerminal = ["Delivered", "Cancelled", "Rejected"].includes(o.status);
 
-        const isDineInTrack = /dine-in/i.test(o.deliverySlot || "") || /dine-in/i.test(o.areaName || "");
-        const isTakeawayTrack = /takeaway/i.test(o.deliverySlot || "") || /takeaway/i.test(o.areaName || "");
         const payStepDesc =
           o.paymentStatus === "PAID"
             ? "Verified ✅"
-            : o.paymentStatus === "PAY_AT_COUNTER"
-              ? "Pay via Counter 💵"
-              : o.paymentStatus === "AWAITING_OWNER_VERIFY"
-                ? "Verifying payment"
-                : "Complete online payment";
+            : isDineInTrack
+              ? (o.billRequested ? "Bill Ready — Pay UPI / Counter 🧾" : "Order First • Pay After Meal 🍽️")
+              : o.paymentStatus === "PAY_AT_COUNTER"
+                ? "Pay via Counter 💵"
+                : o.paymentStatus === "AWAITING_OWNER_VERIFY"
+                  ? "Verifying payment"
+                  : "Complete online payment";
         const steps = isDineInTrack
           ? [
               { title: "Order Placed", desc: `${o.items.length} item(s) • ${o.deliverySlot}` },
-              { title: "Payment", desc: payStepDesc },
+              { title: "Table Confirmed", desc: "Kitchen received your table order" },
               { title: "Cooking Fresh in Kitchen", desc: "Hot Gavran spices & fresh bhakri on tawa" },
               { title: "Ready to Serve", desc: "Being brought hot to your table" },
-              { title: "Served at Table", desc: "Enjoy your fresh meal! 🍛" }
+              { title: "Served & Bill", desc: payStepDesc }
             ]
           : isTakeawayTrack
             ? [
@@ -312,7 +319,7 @@
         }
 
         let payCtaHtml = "";
-        if (o.paymentStatus !== "PAID" && o.paymentStatus !== "AWAITING_OWNER_VERIFY" && !isTerminal) {
+        if (!isDineInTrack && o.paymentStatus !== "PAID" && o.paymentStatus !== "AWAITING_OWNER_VERIFY" && !isTerminal) {
           payCtaHtml = `
             <div class="card" style="background:#fffbeb; border-color:#fde68a;">
               <div style="font-size:0.88rem; font-weight:800; color:#92400e;">⏳ Complete ₹${o.total} Payment to Start Cooking</div>
