@@ -876,7 +876,8 @@
         <h2 class="view-title">🍲 Menu, Inventory &amp; Daily Fish Pricing (CRUD)</h2>
         <span class="view-subtitle">Add new dishes, edit prices, manage stock, and organize Maharashtrian / Punjabi / Chinese menus</span>
       </div>
-      <div style="display:flex; gap:10px;">
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button type="button" id="btnToggleDishAddonsMaster" class="btn-secondary admin-only-el" onclick="toggleDishAddonsMaster()" style="background:#ecfdf5; color:#065f46; border-color:#86efac;">✨ Add-Ons: ON</button>
         <button class="btn-action-primary admin-only-el" onclick="openCreateDishModal()">+ Add New Dish</button>
         <button class="btn-secondary" onclick="exportMenuExcel()">📥 Export Excel</button>
       </div>
@@ -2668,6 +2669,13 @@
               <option value="false">🔴 Out of Stock (Sold Out)</option>
             </select>
           </div>
+        </div>
+        <div class="form-group" style="background:#fffbeb; border:1px solid #fcd34d; border-radius:8px; padding:9px 11px;">
+          <label style="display:flex; align-items:center; gap:8px; margin:0; cursor:pointer; color:#92400e; font-weight:800;">
+            <input type="checkbox" id="editDishIsAddon" style="width:16px; height:16px; accent-color:#d97706;" />
+            <span>✨ Show as Add-On / Extra Side in Dish Customisation</span>
+          </label>
+          <div style="font-size:0.72rem; color:#78350f; margin-top:3px;">Check this for Extra Bhakri, Chapati, Solkadhi, Chaas, Papad, Thecha, etc.</div>
         </div>
         <div class="form-group" style="background:#f8fafc; border:1px dashed #cbd5e1; border-radius:8px; padding:10px;">
           <label style="color:#065f46;">📷 Dish Photo for /order Web Menu (Upload Phone/PC Photo OR Paste Image URL)</label>

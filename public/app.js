@@ -3506,6 +3506,14 @@ function renderMenuControl() {
   if (sOut) sOut.textContent = outStockCnt;
 
   const seasGrid = document.getElementById("seasonalDishesGrid");
+  const addonMasterBtn = document.getElementById("btnToggleDishAddonsMaster");
+  if (addonMasterBtn) {
+    const on = state.config?.enableDishAddons !== false;
+    addonMasterBtn.textContent = on ? "✨ Add-Ons: ON" : "✨ Add-Ons: OFF";
+    addonMasterBtn.style.background = on ? "#ecfdf5" : "#fef2f2";
+    addonMasterBtn.style.color = on ? "#065f46" : "#991b1b";
+    addonMasterBtn.style.borderColor = on ? "#86efac" : "#fecaca";
+  }
   if (seasGrid) {
     seasGrid.innerHTML = seasonalList.length === 0
       ? `<div style="color:#92400e; font-size:0.82rem;">No seasonal dishes found.</div>`
@@ -3605,6 +3613,12 @@ function renderMenuControl() {
           <input type="checkbox" ${dish.inStock ? "checked" : ""} onchange="toggleDishStock('${dish.id}', this.checked)" />
           <span style="font-size:0.8rem; font-weight:700; color:${dish.inStock ? '#065f46' : '#991b1b'};">
             ${dish.inStock ? "🟢 In Stock" : "🔴 Sold Out"}
+          </span>
+        </label>
+        <label class="admin-only-el" style="display:flex; align-items:center; gap:5px; cursor:pointer; margin-top:5px;" title="Show under Add Extra / Sides in customer popup">
+          <input type="checkbox" ${dish.isAddon ? "checked" : ""} onchange="toggleDishAddon('${dish.id}', this.checked)" style="accent-color:#d97706;" />
+          <span style="font-size:0.72rem; font-weight:700; color:${dish.isAddon ? '#b45309' : '#64748b'};">
+            ✨ Add-On
           </span>
         </label>
       </td>
@@ -3715,6 +3729,8 @@ window.openEditDishModal = function (dishId) {
   document.getElementById("editDishDescription").value = dish.description || "";
   document.getElementById("editDishVeg").value = dish.isVeg ? "true" : "false";
   document.getElementById("editDishBadge").value = dish.badge || "";
+  const isAddonEl = document.getElementById("editDishIsAddon");
+  if (isAddonEl) isAddonEl.checked = Boolean(dish.isAddon);
   const imgUrlEl = document.getElementById("editDishImageUrl");
   if (imgUrlEl) imgUrlEl.value = dish.imageUrl || "";
   const fileEl = document.getElementById("editDishPhotoFile");
@@ -3764,6 +3780,7 @@ window.handleEditDishSubmit = async function (e) {
   const description = document.getElementById("editDishDescription").value.trim();
   const isVeg = document.getElementById("editDishVeg").value === "true";
   const badge = document.getElementById("editDishBadge").value.trim();
+  const isAddon = Boolean(document.getElementById("editDishIsAddon")?.checked);
   const origDish = state.menu.find((m) => m.id === dishId);
   const origPrice = Number(origDish?.price || 0);
   const rawInStock = document.getElementById("editDishInStock").value === "true";
@@ -3778,7 +3795,7 @@ window.handleEditDishSubmit = async function (e) {
     const res = await fetch(`/api/menu/${dishId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, marathi, category, cuisine, subCategory, price, quantity, description, isVeg, badge, inStock, imageUrl, recipeItems })
+      body: JSON.stringify({ name, marathi, category, cuisine, subCategory, price, quantity, description, isVeg, badge, inStock, isAddon, imageUrl, recipeItems })
     });
     const data = await res.json();
     if (res.ok && data.ok) {
@@ -3867,6 +3884,39 @@ window.toggleDishStock = async function (dishId, inStock) {
     }
   } catch (err) {
     alert("Error updating dish stock: " + err.message);
+  }
+};
+
+window.toggleDishAddon = async function (dishId, isAddon) {
+  try {
+    const res = await fetch(`/api/menu/${dishId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isAddon })
+    });
+    if (res.ok) {
+      await fetchBootstrap(true);
+      renderMenuControl();
+    }
+  } catch (err) {
+    alert("Error updating dish add-on setting: " + err.message);
+  }
+};
+
+window.toggleDishAddonsMaster = async function () {
+  const next = state.config?.enableDishAddons === false;
+  try {
+    const res = await fetch("/api/menu/addons-config", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enableDishAddons: next })
+    });
+    if (res.ok) {
+      await fetchBootstrap(true);
+      renderMenuControl();
+    }
+  } catch (err) {
+    alert("Error updating Add-Ons setting: " + err.message);
   }
 };
 

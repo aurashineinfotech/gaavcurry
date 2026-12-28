@@ -1828,6 +1828,7 @@
       webState.freeDeliveryEnabled = data.freeDeliveryEnabled !== false;
       webState.freeDelivMin = data.freeDeliveryThreshold ?? 499;
       webState.freeDeliveryMaxKm = data.freeDeliveryMaxKm ?? 6;
+      webState.enableDishAddons = data.enableDishAddons !== false;
 
       renderOperatingStatusPill(data.operatingStatus, webState.isDineIn || qMode === "dinein" || Boolean(qTable));
       maybeShowStoreClosedPopup(data.operatingStatus, webState.isDineIn || qMode === "dinein" || Boolean(qTable));
@@ -2322,18 +2323,25 @@
     function hasOptionalAddons(d) {
       if (!d) return false;
       if (d.isThali) return true;
+      if (webState.enableDishAddons === false) return false;
       const cat = String(d.category || "").toLowerCase();
       return /main|biryani|starter|chinese/.test(cat);
     }
 
     function getAvailablePaidAddons(mainDishId) {
-      return (webState.menu || [])
+      if (webState.enableDishAddons === false) return [];
+      const menu = webState.menu || [];
+      const hasOwnerPickedAddons = menu.some((m) => m && m.isAddon === true);
+      return menu
         .filter((m) => {
           if (!m || m.id === mainDishId || !m.inStock || Number(m.price) <= 0) return false;
           if (webState.vegOnly && !m.isVeg) return false;
-          return /chapati|bhakri|bhakari|solkadhi|papad|thecha|gulab|chaas|butter milk|raita|puri/i.test(m.name || "");
+          if (hasOwnerPickedAddons) return m.isAddon === true;
+          const nm = String(m.name || "");
+          if (m.isThali || /thali|kolhapuri|bhaji/i.test(nm)) return false;
+          return /\b(chapati|bhakri|bhakari|solkadhi|papad|thecha|gulab|chaas|butter milk|raita|puri)\b/i.test(nm);
         })
-        .slice(0, 8);
+        .slice(0, 12);
     }
 
     let _addonDishId = null;

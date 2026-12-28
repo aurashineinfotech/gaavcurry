@@ -1345,6 +1345,7 @@ app.get("/api/public/menu", (req, res) => {
       branch: "Thakur Complex"
     },
     cashfreeEnabled: isCashfreeConfigured(),
+    enableDishAddons: db.config?.enableDishAddons !== false,
     savedCustomer,
     customerOrders
   });
@@ -2355,6 +2356,7 @@ app.post("/api/admin/payment-mode", requireAdmin, (req, res) => {
   }
   db.config.checkoutPaymentMode = raw;
   saveDb(db);
+  if (typeof global.__broadcastLivePulse === "function") global.__broadcastLivePulse();
   res.json({ ok: true, checkoutPaymentMode: raw });
 });
 
@@ -2962,6 +2964,7 @@ app.post("/api/track/:orderId/feedback", (req, res) => {
     message: `${order.customer?.name || "Customer"}: "${order.feedback.comment}"`
   });
   saveDb(db);
+  if (typeof global.__broadcastLivePulse === "function") global.__broadcastLivePulse();
   res.json({ ok: true, feedback: order.feedback });
 });
 
@@ -3579,6 +3582,7 @@ app.patch("/api/config", requireAdmin, (req, res) => {
 
   syncPaymentConfigToEnv();
   saveDb(db);
+  if (typeof global.__broadcastLivePulse === "function") global.__broadcastLivePulse();
   res.json({
     ok: true,
     config: db.config,
@@ -4234,6 +4238,7 @@ app.post("/api/orders/:orderId/feedback", (req, res) => {
   });
 
   saveDb(db);
+  if (typeof global.__broadcastLivePulse === "function") global.__broadcastLivePulse();
   res.json({
     ok: true,
     order,
@@ -4343,6 +4348,7 @@ app.put("/api/orders/:orderId", (req, res) => {
   });
 
   saveDb(db);
+  if (typeof global.__broadcastLivePulse === "function") global.__broadcastLivePulse();
   res.json({ ok: true, order, kpis: computeKpis() });
 });
 
@@ -4787,6 +4793,7 @@ app.post("/api/expenses", requireAdmin, (req, res) => {
   };
   db.expenses.unshift(exp);
   saveDb(db);
+  if (typeof global.__broadcastLivePulse === "function") global.__broadcastLivePulse();
   res.json({ ok: true, expense: exp });
 });
 
@@ -5044,6 +5051,7 @@ app.get("/api/chats/:phone", (req, res) => {
 
   thread.unread = false;
   saveDb(db);
+  if (typeof global.__broadcastLivePulse === "function") global.__broadcastLivePulse();
   res.json({
     ok: true,
     thread: {
@@ -5172,6 +5180,7 @@ app.delete("/api/chats/:phone", requireAdmin, (req, res) => {
 app.post("/api/notifications/clear", (req, res) => {
   db.ownerNotifications = [];
   saveDb(db);
+  if (typeof global.__broadcastLivePulse === "function") global.__broadcastLivePulse();
   res.json({ ok: true });
 });
 
@@ -5232,6 +5241,7 @@ app.patch("/api/menu/:itemId", (req, res) => {
     "thaliType",
     "isAPS",
     "isSeasonal",
+    "isAddon",
     "imagePlaceholder",
     "imageUrl"
   ];
@@ -5265,6 +5275,7 @@ app.patch("/api/menu/:itemId", (req, res) => {
   }
 
   saveDb(db);
+  if (typeof global.__broadcastLivePulse === "function") global.__broadcastLivePulse();
   res.json({
     ok: true,
     item,
@@ -5288,6 +5299,7 @@ app.post("/api/menu", requireAdmin, (req, res) => {
     isThali = false,
     isAPS = false,
     isSeasonal = false,
+    isAddon = false,
     imagePlaceholder = "🍲",
     imageUrl = ""
   } = req.body;
@@ -5314,6 +5326,7 @@ app.post("/api/menu", requireAdmin, (req, res) => {
     thaliType: isVeg ? "veg" : "nonveg",
     isAPS: !!isAPS,
     isSeasonal: !!isSeasonal,
+    isAddon: !!isAddon,
     imagePlaceholder,
     imageUrl: String(imageUrl || "").trim()
   };
@@ -5339,6 +5352,14 @@ app.post("/api/menu", requireAdmin, (req, res) => {
 });
 
 // ================= MENU DISH PHOTO UPLOAD (PHONE / PC -> HOSTINGER DISK — ADMIN ONLY) =================
+app.post("/api/menu/addons-config", requireAdmin, (req, res) => {
+  if (!db.config) db.config = {};
+  db.config.enableDishAddons = req.body?.enableDishAddons !== false;
+  saveKvKey("config", db.config);
+  if (typeof global.__broadcastLivePulse === "function") global.__broadcastLivePulse();
+  res.json({ ok: true, enableDishAddons: db.config.enableDishAddons });
+});
+
 app.post("/api/menu/upload-photo", requireAdmin, upload.single("photo"), (req, res) => {
   if (!req.file || !req.file.buffer) {
     return res.status(400).json({ ok: false, error: "Please choose an image file to upload." });
@@ -5385,6 +5406,7 @@ app.delete("/api/menu/:itemId", requireAdmin, (req, res) => {
 
   addAuditLog({ action: "MENU_DISH_DELETED", status: "INFO", details: `Deleted dish ${itemId}`, req });
   saveDb(db);
+  if (typeof global.__broadcastLivePulse === "function") global.__broadcastLivePulse();
   res.json({ ok: true, deletedId: itemId, menu: db.menu, kpis: computeKpis() });
 });
 
@@ -5447,6 +5469,7 @@ app.delete("/api/orders/:orderId", async (req, res) => {
   }
 
   saveDb(db);
+  if (typeof global.__broadcastLivePulse === "function") global.__broadcastLivePulse();
   res.json({ ok: true, orderId, status: "Cancelled", kpis: computeKpis() });
 });
 
@@ -5560,6 +5583,7 @@ app.post("/api/customers", (req, res) => {
   }
 
   saveDb(db);
+  if (typeof global.__broadcastLivePulse === "function") global.__broadcastLivePulse();
   res.json({ ok: true, customer: profile, customers: getCustomersDirectoryForRole(req.authRole) });
 });
 
@@ -5582,6 +5606,7 @@ app.put("/api/customers/:phone", (req, res) => {
   }
 
   saveDb(db);
+  if (typeof global.__broadcastLivePulse === "function") global.__broadcastLivePulse();
   res.json({ ok: true, customer: cust, customers: getCustomersDirectoryForRole(req.authRole) });
 });
 
@@ -5624,6 +5649,7 @@ app.post("/api/delivery-areas", requireAdmin, (req, res) => {
   if (!db.config.deliveryAreas) db.config.deliveryAreas = [];
   db.config.deliveryAreas.push(newArea);
   saveDb(db);
+  if (typeof global.__broadcastLivePulse === "function") global.__broadcastLivePulse();
   res.json({ ok: true, area: newArea, areas: db.config.deliveryAreas });
 });
 
@@ -5639,6 +5665,7 @@ app.put("/api/delivery-areas/:id", requireAdmin, (req, res) => {
   if (slab) area.slab = slab;
 
   saveDb(db);
+  if (typeof global.__broadcastLivePulse === "function") global.__broadcastLivePulse();
   res.json({ ok: true, area, areas: db.config.deliveryAreas });
 });
 
@@ -5646,6 +5673,7 @@ app.delete("/api/delivery-areas/:id", requireAdmin, (req, res) => {
   const { id } = req.params;
   db.config.deliveryAreas = (db.config.deliveryAreas || []).filter((a) => a.id !== id);
   saveDb(db);
+  if (typeof global.__broadcastLivePulse === "function") global.__broadcastLivePulse();
   res.json({ ok: true, areas: db.config.deliveryAreas });
 });
 
@@ -5759,6 +5787,7 @@ app.post("/api/coupons", requireAdmin, (req, res) => {
     }
   }
   saveDb(db);
+  if (typeof global.__broadcastLivePulse === "function") global.__broadcastLivePulse();
   res.json({ ok: true, coupon: couponObj, coupons: db.config.coupons });
 });
 
@@ -5783,6 +5812,7 @@ app.patch("/api/coupons/:code", requireAdmin, (req, res) => {
   }
 
   saveDb(db);
+  if (typeof global.__broadcastLivePulse === "function") global.__broadcastLivePulse();
   res.json({ ok: true, coupon: db.config.coupons[idx], coupons: db.config.coupons });
 });
 
@@ -5790,6 +5820,7 @@ app.delete("/api/coupons/:code", requireAdmin, (req, res) => {
   const { code } = req.params;
   db.config.coupons = (db.config.coupons || []).filter((c) => c.code !== code.toUpperCase());
   saveDb(db);
+  if (typeof global.__broadcastLivePulse === "function") global.__broadcastLivePulse();
   res.json({ ok: true, coupons: db.config.coupons });
 });
 
@@ -5941,6 +5972,7 @@ app.post("/api/marketing/broadcast-template", requireAdmin, async (req, res) => 
   });
 
   saveDb(db);
+  if (typeof global.__broadcastLivePulse === "function") global.__broadcastLivePulse();
   res.json({
     ok: true,
     templateName: cleanTpl,
@@ -5961,6 +5993,7 @@ app.post("/api/automations", requireAdmin, (req, res) => {
   }
   Object.assign(db.config.automations, req.body);
   saveDb(db);
+  if (typeof global.__broadcastLivePulse === "function") global.__broadcastLivePulse();
   res.json({
     ok: true,
     automations: {
@@ -6441,6 +6474,7 @@ app.post("/api/webhooks/cashfree", async (req, res) => {
     response: { ok: true, orderId: order.orderId }
   });
   saveDb(db);
+  if (typeof global.__broadcastLivePulse === "function") global.__broadcastLivePulse();
   res.json({ ok: true, orderId: order.orderId });
 });
 
@@ -6622,6 +6656,7 @@ app.post("/api/orders/:orderId/cancel-delivery", async (req, res) => {
   });
 
   saveDb(db);
+  if (typeof global.__broadcastLivePulse === "function") global.__broadcastLivePulse();
   res.json({ ok: true, result, orderId });
 });
 
