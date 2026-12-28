@@ -2460,12 +2460,12 @@
                 <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${ex.isVeg ? "🟢" : "🔴"} ${esc(ex.name)}</span>
               </span>
               <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
-                <span style="font-size:0.8rem; font-weight:800; color:#065f46;">+₹${ex.price}</span>
                 <div style="display:inline-flex; align-items:center; gap:4px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:2px 4px;" onclick="event.stopPropagation()">
                   <button type="button" onclick="stepAddonExtraQty('${esc(ex.id)}', -1, event)" style="width:24px; height:24px; border:none; background:#e2e8f0; color:#0f172a; border-radius:6px; font-weight:900; cursor:pointer; font-size:0.9rem; line-height:1;">−</button>
                   <span id="addonExtraQty_${esc(ex.id)}" style="min-width:18px; text-align:center; font-size:0.8rem; font-weight:800; color:#0f172a; font-variant-numeric:tabular-nums;">0</span>
                   <button type="button" onclick="stepAddonExtraQty('${esc(ex.id)}', 1, event)" style="width:24px; height:24px; border:none; background:#065f46; color:#fff; border-radius:6px; font-weight:900; cursor:pointer; font-size:0.9rem; line-height:1;">+</button>
                 </div>
+                <span style="font-size:0.8rem; font-weight:800; color:#065f46; min-width:42px; text-align:right; font-variant-numeric:tabular-nums;">+₹${ex.price}</span>
               </div>
             </div>
           `).join("");
