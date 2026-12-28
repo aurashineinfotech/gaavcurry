@@ -2346,20 +2346,37 @@
 
     let _addonDishId = null;
     let _addonSelectedBread = "CHAPATI";
-    let _addonSelectedExtras = new Set();
+    let _addonExtraQtyMap = new Map();
 
-    window.toggleAddonExtra = function (extraId) {
-      if (_addonSelectedExtras.has(extraId)) _addonSelectedExtras.delete(extraId);
-      else _addonSelectedExtras.add(extraId);
+    function syncAddonExtraRowUI(extraId) {
+      const qty = _addonExtraQtyMap.get(extraId) || 0;
+      const active = qty > 0;
       const lbl = document.getElementById(`addonExtraLbl_${extraId}`);
       const cb = document.getElementById(`addonExtraCb_${extraId}`);
-      const active = _addonSelectedExtras.has(extraId);
+      const qtyEl = document.getElementById(`addonExtraQty_${extraId}`);
       if (cb) cb.checked = active;
+      if (qtyEl) qtyEl.textContent = String(qty);
       if (lbl) {
         lbl.style.borderColor = active ? "#16a34a" : "#cbd5e1";
         lbl.style.background = active ? "#f0fdf4" : "#fff";
       }
       updateAddonTotalCta();
+    }
+
+    window.toggleAddonExtra = function (extraId) {
+      const cur = _addonExtraQtyMap.get(extraId) || 0;
+      if (cur > 0) _addonExtraQtyMap.delete(extraId);
+      else _addonExtraQtyMap.set(extraId, 1);
+      syncAddonExtraRowUI(extraId);
+    };
+
+    window.stepAddonExtraQty = function (extraId, delta, ev) {
+      if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+      const cur = _addonExtraQtyMap.get(extraId) || 0;
+      const next = Math.max(0, Math.min(20, cur + delta));
+      if (next <= 0) _addonExtraQtyMap.delete(extraId);
+      else _addonExtraQtyMap.set(extraId, next);
+      syncAddonExtraRowUI(extraId);
     };
 
     window.updateAddonTotalCta = function () {
@@ -2371,13 +2388,17 @@
       if (d.isThali && shareCb && shareCb.checked) {
         total += !d.isVeg ? (webState.nonVegShareExtra || 150) : (webState.vegShareExtra || 100);
       }
-      for (const eid of _addonSelectedExtras) {
+      let extraCnt = 0;
+      for (const [eid, qty] of _addonExtraQtyMap.entries()) {
+        if (qty <= 0) continue;
         const em = webState.menu.find((m) => m.id === eid);
-        if (em) total += Number(em.price || 0);
+        if (em) {
+          total += Number(em.price || 0) * qty;
+          extraCnt += qty;
+        }
       }
       const btn = document.getElementById("btnConfirmAddon");
       if (btn) {
-        const extraCnt = _addonSelectedExtras.size;
         if (curQty === 0) {
           btn.textContent = extraCnt > 0
             ? `Add ${1 + extraCnt} Items to Cart — ₹${total}`
@@ -2395,7 +2416,7 @@
       if (!d) return;
       _addonDishId = id;
       _addonSelectedBread = webState.thaliBreadMap[id] || "CHAPATI";
-      _addonSelectedExtras = new Set();
+      _addonExtraQtyMap = new Map();
 
       document.getElementById("addonDishTitle").textContent = `${d.name} • ₹${d.price}`;
       document.getElementById("addonDishSub").textContent = hasThaliBreadOption(d)
@@ -2433,13 +2454,20 @@
         if (extras.length > 0) {
           extrasSec.style.display = "block";
           extrasList.innerHTML = extras.map((ex) => `
-            <label id="addonExtraLbl_${esc(ex.id)}" style="display:flex; justify-content:space-between; align-items:center; padding:10px 12px; border:1.5px solid #cbd5e1; background:#fff; border-radius:12px; cursor:pointer;">
-              <span style="display:flex; align-items:center; gap:8px; font-size:0.84rem; font-weight:700; color:#0f172a;">
-                <input type="checkbox" id="addonExtraCb_${esc(ex.id)}" onchange="toggleAddonExtra('${esc(ex.id)}')" style="width:17px !important; height:17px; margin:0; padding:0; accent-color:#16a34a;" />
-                <span>${ex.isVeg ? "🟢" : "🔴"} ${esc(ex.name)}</span>
+            <div id="addonExtraLbl_${esc(ex.id)}" onclick="toggleAddonExtra('${esc(ex.id)}')" style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:9px 11px; border:1.5px solid #cbd5e1; background:#fff; border-radius:12px; cursor:pointer;">
+              <span style="display:flex; align-items:center; gap:8px; font-size:0.84rem; font-weight:700; color:#0f172a; min-width:0; flex:1;">
+                <input type="checkbox" id="addonExtraCb_${esc(ex.id)}" onclick="event.stopPropagation(); toggleAddonExtra('${esc(ex.id)}')" style="width:17px !important; height:17px; margin:0; padding:0; accent-color:#16a34a; flex-shrink:0;" />
+                <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${ex.isVeg ? "🟢" : "🔴"} ${esc(ex.name)}</span>
               </span>
-              <span style="font-size:0.82rem; font-weight:800; color:#065f46;">+₹${ex.price}</span>
-            </label>
+              <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+                <span style="font-size:0.8rem; font-weight:800; color:#065f46;">+₹${ex.price}</span>
+                <div style="display:inline-flex; align-items:center; gap:4px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:2px 4px;" onclick="event.stopPropagation()">
+                  <button type="button" onclick="stepAddonExtraQty('${esc(ex.id)}', -1, event)" style="width:24px; height:24px; border:none; background:#e2e8f0; color:#0f172a; border-radius:6px; font-weight:900; cursor:pointer; font-size:0.9rem; line-height:1;">−</button>
+                  <span id="addonExtraQty_${esc(ex.id)}" style="min-width:18px; text-align:center; font-size:0.8rem; font-weight:800; color:#0f172a; font-variant-numeric:tabular-nums;">0</span>
+                  <button type="button" onclick="stepAddonExtraQty('${esc(ex.id)}', 1, event)" style="width:24px; height:24px; border:none; background:#065f46; color:#fff; border-radius:6px; font-weight:900; cursor:pointer; font-size:0.9rem; line-height:1;">+</button>
+                </div>
+              </div>
+            </div>
           `).join("");
         } else {
           extrasSec.style.display = "none";
@@ -2456,7 +2484,7 @@
       const modal = document.getElementById("thaliAddonModal");
       if (modal) modal.style.display = "none";
       _addonDishId = null;
-      _addonSelectedExtras = new Set();
+      _addonExtraQtyMap = new Map();
     };
 
     window.selectAddonBread = function (choice) {
@@ -2511,8 +2539,10 @@
       if (curQty === 0) {
         webState.cart[id] = 1;
       }
-      for (const extraId of _addonSelectedExtras) {
-        webState.cart[extraId] = (webState.cart[extraId] || 0) + 1;
+      for (const [extraId, extraQty] of _addonExtraQtyMap.entries()) {
+        if (extraQty > 0) {
+          webState.cart[extraId] = (webState.cart[extraId] || 0) + extraQty;
+        }
       }
       closeThaliAddonModal();
       renderMenu();
