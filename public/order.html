@@ -1011,13 +1011,19 @@
       const counterRadio = counterCard?.querySelector('input[type="radio"]');
 
       const allowCounter = false;
-      const isDineInNoCashfree = Boolean(webState.isDineIn);
+      const isNoCashfreeMode = Boolean(webState.isDineIn || webState.isTakeaway);
 
-      if (isDineInNoCashfree) {
+      if (webState.isDineIn) {
         if (diPay) diPay.style.display = "none";
         if (onlineCard) onlineCard.style.display = "none";
         if (onlineRadio) onlineRadio.checked = false;
         if (counterRadio) counterRadio.checked = true;
+      } else if (isNoCashfreeMode) {
+        if (diPay) diPay.style.display = "none";
+        if (onlineCard) onlineCard.style.display = "none";
+        if (counterCard) counterCard.style.display = "none";
+        if (onlineRadio) onlineRadio.checked = false;
+        if (manualUpiRadio) manualUpiRadio.checked = true;
       } else if (cfg === "CASHFREE") {
         if (diPay) diPay.style.display = "none";
         if (onlineRadio) onlineRadio.checked = true;
@@ -1047,6 +1053,9 @@
       const checked = document.querySelector('input[name="dineInPayMode"]:checked')?.value;
       if (webState.isDineIn) {
         return "PAY_AT_COUNTER";
+      }
+      if (webState.isTakeaway) {
+        return "MANUAL_UPI";
       }
       const cfg = String(webState.checkoutPaymentMode || "BOTH").toUpperCase();
       if (cfg === "CASHFREE") return "CASHFREE";

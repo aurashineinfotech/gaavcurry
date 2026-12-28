@@ -1940,10 +1940,10 @@ app.post("/api/public/web-order", async (req, res) => {
   const isPreOrder = !isPickupOrDineIn && (!operatingStatus.isOpenForLive || !isLiveSlotLabel(deliverySlot));
   const ownerPayCfg = String(db.config?.checkoutPaymentMode || "BOTH").toUpperCase();
   const reqPayMode = String(paymentMode || "").toUpperCase();
-  const cfAllowed = !isDineIn && ownerPayCfg !== "MANUAL" && isCashfreeConfigured();
+  const cfAllowed = !isPickupOrDineIn && ownerPayCfg !== "MANUAL" && isCashfreeConfigured();
   const isCounterPay = isDineIn;
   const useCashfree =
-    !isDineIn &&
+    !isPickupOrDineIn &&
     !isCounterPay &&
     cfAllowed &&
     (reqPayMode === "CASHFREE" || reqPayMode === "UPI_NOW" || ownerPayCfg === "CASHFREE" || !reqPayMode);
@@ -2773,7 +2773,7 @@ app.get("/api/pay/:orderId", async (req, res) => {
     proofUrl: order.payment?.proofUrl || "",
     trackUrl: getOrderTrackUrl(order.orderId),
     cashfree: {
-      enabled: !isDineInOrder && cfCreds.enabled && String(order.payment?.provider || "").toLowerCase().includes("cashfree"),
+      enabled: !isDineInOrder && String(order.orderType || "").toUpperCase() !== "TAKEAWAY" && cfCreds.enabled && String(order.payment?.provider || "").toLowerCase().includes("cashfree"),
       env: cfCreds.env
     },
     botWhatsappNumber: db.config?.botWhatsappNumber || ""
