@@ -1239,9 +1239,15 @@
       const itemsHtml = (o.items || []).slice(0, 5).map((i) => `${esc(i.name)} × ${i.qty}`).join(", ");
       const typeLabel = o.orderType === "DINE_IN" ? `🍽️ Dine-In${o.tableNo ? " (" + o.tableNo + ")" : ""}` : o.orderType === "TAKEAWAY" ? "🛍️ Takeaway" : "🛵 Delivery";
       const badgeColor = o.status === "Delivered" ? "#16a34a" : (o.status === "Cancelled" || o.status === "Rejected") ? "#dc2626" : "#1d4ed8";
-      const canCancelPending = o.paymentStatus !== "PAID" && !["Delivered", "Cancelled", "Rejected", "Out for Delivery", "Partner Picked Up"].includes(o.status);
+      const isDineInOrd = o.orderType === "DINE_IN";
+      const canCancelPending = !isDineInOrd && o.paymentStatus !== "PAID" && !["Delivered", "Cancelled", "Rejected", "Out for Delivery", "Partner Picked Up"].includes(o.status);
       const canAddItems = Boolean(o.addItemsWindow && o.addItemsWindow.canAddItems);
-      const addItemsUrl = `/order?addToOrder=${encodeURIComponent(o.orderId)}${o.payKey ? `&k=${encodeURIComponent(o.payKey)}` : ""}`;
+      const dineQs = isDineInOrd ? `&mode=dinein&table=${encodeURIComponent(o.tableNo || "Table 1")}` : "";
+      const addItemsUrl = `/order?addToOrder=${encodeURIComponent(o.orderId)}${o.payKey ? `&k=${encodeURIComponent(o.payKey)}` : ""}${dineQs}`;
+      const showPayNow = Boolean(o.payUrl) && (!isDineInOrd || o.billRequested);
+      const addItemsLbl = o.addItemsWindow?.unlimited
+        ? "➕ Add Items"
+        : `➕ Add Items (${Math.max(1, Math.ceil((o.addItemsWindow?.expiresAtIso ? (new Date(o.addItemsWindow.expiresAtIso).getTime() - Date.now()) : 60000) / 60000))}m)`;
       return `
         <div style="border:1px solid #e2e8f0; border-radius:12px; padding:12px; margin-bottom:10px; background:#f8fafc;">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
@@ -1251,8 +1257,8 @@
           <div style="font-size:0.74rem; color:#475569; margin-bottom:4px;">${typeLabel} &bull; ${esc(dt)}</div>
           <div style="font-size:0.78rem; color:#1e293b; margin-bottom:8px;">${itemsHtml}</div>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            ${o.payUrl ? `<a href="${esc(o.payUrl)}" style="background:#065f46; color:#fff; text-decoration:none; padding:5px 10px; border-radius:7px; font-size:0.74rem; font-weight:800;">💳 Pay Now</a>` : ""}
-            ${canAddItems ? `<a href="${esc(addItemsUrl)}" style="background:#ecfdf5; color:#065f46; border:1px solid #86efac; text-decoration:none; padding:5px 10px; border-radius:7px; font-size:0.74rem; font-weight:800;">➕ Add Items (${Math.max(1, Math.ceil((o.addItemsWindow.expiresAtIso ? (new Date(o.addItemsWindow.expiresAtIso).getTime() - Date.now()) : 60000) / 60000))}m)</a>` : ""}
+            ${showPayNow ? `<a href="${esc(o.payUrl)}" style="background:#065f46; color:#fff; text-decoration:none; padding:5px 10px; border-radius:7px; font-size:0.74rem; font-weight:800;">${isDineInOrd ? "🧾 Pay Bill" : "💳 Pay Now"}</a>` : ""}
+            ${canAddItems ? `<a href="${esc(addItemsUrl)}" style="background:#ecfdf5; color:#065f46; border:1px solid #86efac; text-decoration:none; padding:5px 10px; border-radius:7px; font-size:0.74rem; font-weight:800;">${addItemsLbl}</a>` : ""}
             ${canCancelPending ? `<button type="button" onclick="cancelPendingCustomerOrder('${esc(o.orderId)}', '${esc(o.payKey || "")}')" style="background:#fef2f2; color:#dc2626; border:1px solid #fecaca; padding:5px 10px; border-radius:7px; font-size:0.74rem; font-weight:800; cursor:pointer;">❌ Cancel / Delete</button>` : ""}
             ${o.trackUrl ? `<a href="${esc(o.trackUrl)}" style="background:#eff6ff; color:#1d4ed8; border:1px solid #93c5fd; text-decoration:none; padding:5px 10px; border-radius:7px; font-size:0.74rem; font-weight:800;">📍 Track Order</a>` : ""}
             ${o.invoiceUrl ? `<a href="${esc(o.invoiceUrl)}" style="background:#fff; color:#334155; border:1px solid #cbd5e1; text-decoration:none; padding:5px 10px; border-radius:7px; font-size:0.74rem; font-weight:800;">🧾 Invoice</a>` : ""}

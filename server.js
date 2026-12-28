@@ -1272,15 +1272,20 @@ app.get("/api/public/menu", (req, res) => {
           })),
           paymentStatus: o.payment?.status || "PENDING",
           paymentMethod: o.payment?.method || "UPI",
+          billRequested: Boolean(o.billRequested),
           isUpcoming: !["Delivered", "Cancelled", "Rejected"].includes(o.status),
           addItemsWindow: getAddItemsWindowStatus(o),
           payKey: computeInvoiceAccessKey(o.orderId, db, saveDb),
           trackUrl: getOrderTrackUrl(o.orderId),
           invoiceUrl: getInvoiceUrl(o.orderId),
           payUrl:
-            o.payment?.status === "PAID" || o.payment?.status === "PAY_AT_COUNTER" || ["Cancelled", "Rejected"].includes(o.status)
+            o.payment?.status === "PAID" || ["Cancelled", "Rejected"].includes(o.status)
               ? null
-              : getDirectUpiPayUrl(o.orderId)
+              : o.orderType === "DINE_IN"
+                ? (o.billRequested ? getDirectUpiPayUrl(o.orderId) : null)
+                : o.payment?.status === "PAY_AT_COUNTER"
+                  ? null
+                  : getDirectUpiPayUrl(o.orderId)
         }));
     }
   }
