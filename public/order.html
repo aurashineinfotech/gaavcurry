@@ -1010,7 +1010,7 @@
       const manualUpiRadio = manualUpiCard?.querySelector('input[type="radio"]');
       const counterRadio = counterCard?.querySelector('input[type="radio"]');
 
-      const allowCounter = Boolean(webState.isPickupOrDineIn);
+      const allowCounter = false;
       const isDineInNoCashfree = Boolean(webState.isDineIn);
 
       if (isDineInNoCashfree) {
@@ -1050,11 +1050,8 @@
       }
       const cfg = String(webState.checkoutPaymentMode || "BOTH").toUpperCase();
       if (cfg === "CASHFREE") return "CASHFREE";
-      if (cfg === "MANUAL") {
-        if (!webState.isPickupOrDineIn) return "MANUAL_UPI";
-        return checked === "MANUAL_UPI" ? "MANUAL_UPI" : "PAY_AT_COUNTER";
-      }
-      if (!webState.isPickupOrDineIn && checked === "PAY_AT_COUNTER") return "CASHFREE";
+      if (cfg === "MANUAL") return "MANUAL_UPI";
+      if (checked === "PAY_AT_COUNTER") return "CASHFREE";
       return checked || "CASHFREE";
     };
 
@@ -1084,10 +1081,6 @@
         btn.textContent = webState.addToOrderId
           ? `➕ Add Items to ${webState.tableNo}`
           : `✅ Place Order (${webState.tableNo})`;
-      } else if (webState.isTakeaway) {
-        btn.textContent = mode === "PAY_AT_COUNTER"
-          ? "✅ Place Takeaway Order — Pay at Counter"
-          : "PAY NOW";
       } else {
         btn.textContent = "PAY NOW";
       }

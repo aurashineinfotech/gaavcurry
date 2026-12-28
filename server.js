@@ -1941,11 +1941,7 @@ app.post("/api/public/web-order", async (req, res) => {
   const ownerPayCfg = String(db.config?.checkoutPaymentMode || "BOTH").toUpperCase();
   const reqPayMode = String(paymentMode || "").toUpperCase();
   const cfAllowed = !isDineIn && ownerPayCfg !== "MANUAL" && isCashfreeConfigured();
-  const isCounterPay =
-    isDineIn ||
-    (isPickupOrDineIn &&
-      ownerPayCfg !== "CASHFREE" &&
-      (reqPayMode === "PAY_AT_COUNTER" || (ownerPayCfg === "MANUAL" && reqPayMode !== "MANUAL_UPI")));
+  const isCounterPay = isDineIn;
   const useCashfree =
     !isDineIn &&
     !isCounterPay &&
