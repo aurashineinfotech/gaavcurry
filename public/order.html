@@ -1569,7 +1569,7 @@
           const res = await fetch("/api/public/saved-addresses", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ phone, name, ...entry })
+            body: JSON.stringify({ phone, name, k: webState.customerKey || "", ...entry })
           });
           const data = await res.json();
           if (res.ok && data.ok && Array.isArray(data.savedAddresses)) {
@@ -1593,7 +1593,7 @@
       }
       const phone = document.getElementById("custPhone").value.trim();
       if (phone && phone.replace(/\D/g, "").length >= 10) {
-        fetch(`/api/public/saved-addresses/${encodeURIComponent(addrId)}?phone=${encodeURIComponent(phone)}`, {
+        fetch(`/api/public/saved-addresses/${encodeURIComponent(addrId)}?phone=${encodeURIComponent(phone)}&k=${encodeURIComponent(webState.customerKey || "")}`, {
           method: "DELETE"
         }).catch(() => {});
       }
@@ -1615,7 +1615,7 @@
       if (raw.length < 10) return;
       _phoneLookupTimer = setTimeout(async () => {
         try {
-          const res = await fetch(`/api/public/saved-addresses?phone=${encodeURIComponent(raw)}`);
+          const res = await fetch(`/api/public/saved-addresses?phone=${encodeURIComponent(raw)}&k=${encodeURIComponent(webState.customerKey || "")}`);
           const data = await res.json();
           if (res.ok && data.ok) {
             if (data.name && !document.getElementById("custName").value.trim()) {

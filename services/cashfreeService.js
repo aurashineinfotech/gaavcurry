@@ -94,7 +94,8 @@ async function createCashfreeOrderSession({ orderId, amount, customerName, custo
         "x-client-id": creds.appId,
         "x-client-secret": creds.secretKey
       },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(10000)
     });
     const data = await resp.json();
     if (resp.ok && data.payment_session_id) {
@@ -134,7 +135,8 @@ async function verifyCashfreeOrderPaid(cfOrderId) {
         "x-api-version": "2023-08-01",
         "x-client-id": creds.appId,
         "x-client-secret": creds.secretKey
-      }
+      },
+      signal: AbortSignal.timeout(10000)
     });
     const data = await resp.json();
     if (!resp.ok) {

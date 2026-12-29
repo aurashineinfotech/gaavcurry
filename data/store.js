@@ -1611,15 +1611,15 @@ function createSqliteBackupSnapshot(customFilename = null) {
   const datePart = istShifted.toISOString().slice(0, 10);
   const fileName = customFilename || `gaavcurry-${datePart}.sqlite`;
   const backupPath = path.join(backupsDir, fileName);
+  const tmpBackupPath = `${backupPath}.tmp`;
 
   try {
-    if (fs.existsSync(backupPath)) {
-      fs.unlinkSync(backupPath);
-    }
+    if (fs.existsSync(tmpBackupPath)) fs.unlinkSync(tmpBackupPath);
   } catch (_) {}
 
-  const escapedPath = backupPath.replace(/'/g, "''");
+  const escapedPath = tmpBackupPath.replace(/'/g, "''");
   sql.exec(`VACUUM INTO '${escapedPath}'`);
+  fs.renameSync(tmpBackupPath, backupPath);
 
   // Retain latest 7 daily backup files in backupsDir
   try {

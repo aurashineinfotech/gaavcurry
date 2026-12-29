@@ -1423,6 +1423,11 @@ app.get("/api/public/saved-addresses", (req, res) => {
   if (!cleanPhone || cleanPhone.length < 10) {
     return res.json({ ok: true, name: "", savedAddresses: [] });
   }
+  const hasCustKey = verifyCustomerAccessKey(cleanPhone, req.query.k, db, saveDb);
+  const hasOwnerSession = !!getValidSession(extractOwnerToken(req));
+  if (!hasCustKey && !hasOwnerSession) {
+    return res.json({ ok: true, name: "", savedAddresses: [] });
+  }
   const cust = (db.customers || []).find((c) => normalizePhone(c.phone) === cleanPhone);
   const isRealDeliveryAddr = (a) => Boolean(a && String(a).trim() && !/^(dine-?in|takeaway|counter takeaway|self-?pickup)\b/i.test(String(a).trim()));
   const pastOrd = (db.orders || []).find((o) => normalizePhone(o.customer?.phone) === cleanPhone && isRealDeliveryAddr(o.customer?.address));
@@ -1453,19 +1458,34 @@ app.post("/api/public/saved-addresses", (req, res) => {
   if (!checkRateLimit("pub_saved_addr_post", info.ip, 25, 60 * 1000).allowed) {
     return res.status(429).json({ ok: false, error: "Too many requests." });
   }
-  const { phone, name, label, address, areaName, distanceKm, lat, lng } = req.body || {};
+  const { phone, name, label, address, areaName, distanceKm, lat, lng, k } = req.body || {};
   if (!phone || !address) {
     return res.status(400).json({ ok: false, error: "Phone and address are required." });
+  }
+  const cleanPhone = normalizePhone(phone);
+  const hasCustKey = verifyCustomerAccessKey(cleanPhone, req.query.k || k, db, saveDb);
+  const hasOwnerSession = !!getValidSession(extractOwnerToken(req));
+  if (!hasCustKey && !hasOwnerSession) {
+    return res.status(403).json({ ok: false, error: "Valid customer access key is required." });
   }
   const savedAddresses = saveCustomerAddressEntry({ phone, name, label, address, areaName, distanceKm, lat, lng });
   res.json({ ok: true, savedAddresses });
 });
 
 app.delete("/api/public/saved-addresses/:id", (req, res) => {
+  const info = getClientInfo(req);
+  if (!checkRateLimit("pub_saved_addr_del", info.ip, 20, 60 * 1000).allowed) {
+    return res.status(429).json({ ok: false, error: "Too many requests." });
+  }
   const cleanPhone = normalizePhone(req.query.phone || req.body?.phone || "");
   const addrId = String(req.params.id || "").trim();
   if (!cleanPhone || !addrId) {
     return res.status(400).json({ ok: false, error: "Phone and address ID are required." });
+  }
+  const hasCustKey = verifyCustomerAccessKey(cleanPhone, req.query.k || req.body?.k, db, saveDb);
+  const hasOwnerSession = !!getValidSession(extractOwnerToken(req));
+  if (!hasCustKey && !hasOwnerSession) {
+    return res.status(403).json({ ok: false, error: "Valid customer access key is required." });
   }
   const cust = (db.customers || []).find((c) => normalizePhone(c.phone) === cleanPhone);
   if (cust && Array.isArray(cust.savedAddresses)) {
@@ -1950,7 +1970,8 @@ app.post("/api/public/web-order", async (req, res) => {
         o.orderId === cleanEditId &&
         o.status === "Payment Pending" &&
         o.payment?.status !== "PAID" &&
-        o.payment?.status !== "PAY_AT_COUNTER"
+        o.payment?.status !== "PAY_AT_COUNTER" &&
+        normalizePhone(o.customer?.phone) === cleanPhone
     );
     if (matchIdx >= 0) existingPendingIdx = matchIdx;
   }

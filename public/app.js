@@ -5836,6 +5836,10 @@ window.openOrderDetailModal = function (orderId) {
 
   footer.innerHTML = `
     <button class="btn-cancel" onclick="closeOrderDetailModal()">Close</button>
+    ${needsPayVerify ? `
+      <button class="btn-tbl-action" style="background:#059669; color:#fff; font-weight:800;" onclick="closeOrderDetailModal(); verifyOrderPayment('${order.orderId}', 'APPROVE')">✅ Verify Paid</button>
+      <button class="btn-tbl-action" style="background:#dc2626; color:#fff; font-weight:700;" onclick="closeOrderDetailModal(); verifyOrderPayment('${order.orderId}', 'REJECT')">❌ Not Paid</button>
+    ` : ""}
     <button class="btn-tbl-action" onclick="openOrderEditModal('${order.orderId}')">✏️ Edit Order</button>
     <button class="btn-tbl-action kot" onclick="openKotModal('${order.orderId}')">🖨️ Print KOT</button>
     <button class="btn-tbl-action" style="background:#0284c7; color:#fff;" onclick="openOrderInvoice('${order.orderId}')">🧾 Customer Invoice</button>
