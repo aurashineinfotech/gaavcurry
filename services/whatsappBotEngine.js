@@ -1080,8 +1080,17 @@ async function _handleIncomingWhatsAppMessageCore({
     return { session, reply };
   }
 
-  // All customer incoming messages receive ONLY the clean personalized View Menu link
+  // Smart anti-spam cooldown: avoid repeating View Menu on rapid follow-ups or CRM chat replies
   session.step = "IDLE";
+  const nowMs = Date.now();
+  const lastMenuMs = Number(session.lastViewMenuSentAt || 0);
+  const elapsedMs = nowMs - lastMenuMs;
+  const isExplicitMenuAsk = buttonId === "BTN_VIEW_MENU" || /^(hi|hii+|hello|hey|menu|order|start|namaste|namaskar)$/i.test(String(text || "").trim());
+  const minCooldownMs = isExplicitMenuAsk ? 2 * 60 * 1000 : 15 * 60 * 1000;
+  if (lastMenuMs && elapsedMs < minCooldownMs) {
+    return { session, reply: null, throttled: true };
+  }
+  session.lastViewMenuSentAt = nowMs;
   const viewMenuOnlyReply = buildViewMenuReply(session);
   await sendWhatsAppMessage(session.phone, viewMenuOnlyReply);
   return { session, reply: viewMenuOnlyReply };
