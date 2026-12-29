@@ -3550,7 +3550,7 @@
                     updateDineInSubmitLabel();
                     return;
                   }
-                  webState.cart = {};
+                  clearDraftOrderState();
                   renderMenu();
                   updateCartBar();
                   closeCartSheet();
