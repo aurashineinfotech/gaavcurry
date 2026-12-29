@@ -1990,7 +1990,7 @@ window.setStoreAction = async function (action, minutes = 30) {
     if (res.ok && data.ok) {
       await fetchBootstrap();
       if (action === "resume") {
-        showDashboardToast("🟢 Kitchen Resumed!", "Accepting live orders now across 40km Mumbai MMR.", "🟢", 5000);
+        showDashboardToast("🟢 Kitchen Resumed!", "Accepting live orders now within 10 km of Chandivali.", "🟢", 5000);
       } else if (action === "toggle") {
         showDashboardToast(state.config.shopOpen ? "🟢 Kitchen Live" : "🔴 Kitchen Closed", state.config.shopOpen ? "Orders open for customers." : "Store turned off for holiday/emergency.", state.config.shopOpen ? "🟢" : "🔴", 5000);
       } else {
@@ -4569,7 +4569,7 @@ window.testBorzoFareEstimate = async function (customCoords = null) {
   resultDiv.style.background = "#f0f9ff";
   resultDiv.style.borderColor = "#bae6fd";
   resultDiv.style.color = "#0369a1";
-  resultDiv.innerHTML = "⏳ Checking 40 km delivery radius & distance from Chandivali Kitchen...";
+  resultDiv.innerHTML = "⏳ Checking 10 km delivery radius & distance from Chandivali Kitchen...";
 
   try {
     const payload = {
@@ -4588,13 +4588,13 @@ window.testBorzoFareEstimate = async function (customCoords = null) {
 
     if (res.ok && data.ok) {
       const pct = Math.min(100, Math.round((data.distanceKm / data.maxRadiusKm) * 100));
-      const barColor = data.eligible ? (data.distanceKm > 32 ? "#eab308" : "#16a34a") : "#dc2626";
+      const barColor = data.eligible ? (data.distanceKm > 8 ? "#eab308" : "#16a34a") : "#dc2626";
 
       updateZonesMapVisual(
         data.latitude,
         data.longitude,
         data.eligible,
-        `<strong>${data.eligible ? "✅ Eligible" : "❌ Outside 40 km"}</strong><br/>${escapeHtml(data.locality)} (${data.distanceKm} km)`
+        `<strong>${data.eligible ? "✅ Eligible" : "❌ Outside 10 km"}</strong><br/>${escapeHtml(data.locality)} (${data.distanceKm} km)`
       );
 
       if (data.eligible) {
@@ -4603,7 +4603,7 @@ window.testBorzoFareEstimate = async function (customCoords = null) {
         resultDiv.style.color = "#065f46";
         resultDiv.innerHTML = `
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-            <strong style="font-size:0.9rem; color:#15803d;">✅ ELIGIBLE FOR DELIVERY (Within 40 km Radius)</strong>
+            <strong style="font-size:0.9rem; color:#15803d;">✅ ELIGIBLE FOR DELIVERY (Within 10 km Radius)</strong>
             <span style="background:#16a34a; color:#fff; font-size:0.72rem; font-weight:800; padding:2px 8px; border-radius:999px;">${data.distanceKm} km / ${data.maxRadiusKm} km</span>
           </div>
           <div style="width:100%; height:7px; background:#dcfce7; border-radius:999px; overflow:hidden; margin-bottom:8px;">
@@ -4622,7 +4622,7 @@ window.testBorzoFareEstimate = async function (customCoords = null) {
         resultDiv.style.color = "#991b1b";
         resultDiv.innerHTML = `
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-            <strong style="font-size:0.9rem; color:#b91c1c;">❌ NOT ELIGIBLE — OUTSIDE 40 KM DELIVERY RADIUS</strong>
+            <strong style="font-size:0.9rem; color:#b91c1c;">❌ NOT ELIGIBLE — OUTSIDE 10 KM DELIVERY RADIUS</strong>
             <span style="background:#dc2626; color:#fff; font-size:0.72rem; font-weight:800; padding:2px 8px; border-radius:999px;">${data.distanceKm} km (> ${data.maxRadiusKm} km)</span>
           </div>
           <div style="width:100%; height:7px; background:#fee2e2; border-radius:999px; overflow:hidden; margin-bottom:8px;">
@@ -4630,7 +4630,7 @@ window.testBorzoFareEstimate = async function (customCoords = null) {
           </div>
           <div style="font-size:0.78rem; color:#7f1d1d; line-height:1.4;">
             📍 <strong>Detected Location:</strong> ${escapeHtml(data.locality)} (<strong>${data.distanceKm} km</strong> from Chandivali Kitchen)<br/>
-            🚫 <strong>Reason:</strong> Exceeds maximum 40 km delivery boundary by <strong>${data.exceededByKm} km</strong>. Orders to this location are automatically blocked.
+            🚫 <strong>Reason:</strong> Exceeds maximum 10 km delivery boundary by <strong>${data.exceededByKm} km</strong>. Orders to this location are automatically blocked.
           </div>
         `;
       }
@@ -4773,12 +4773,12 @@ window.checkOrderModalLocationEligibility = async function (customCoords = null)
         banner.style.background = "#f0fdf4";
         banner.style.borderColor = "#4ade80";
         banner.style.color = "#166534";
-        banner.innerHTML = `✅ <strong>Eligible (Within 40 km):</strong> ${escapeHtml(data.locality)} • <strong>${data.distanceKm} km</strong> from Chandivali • Delivery Fee: <strong>${data.isFreeDelivery ? "FREE" : "₹" + data.deliveryCharge}</strong>`;
+        banner.innerHTML = `✅ <strong>Eligible (Within 10 km):</strong> ${escapeHtml(data.locality)} • <strong>${data.distanceKm} km</strong> from Chandivali • Delivery Fee: <strong>${data.isFreeDelivery ? "FREE" : "₹" + data.deliveryCharge}</strong>`;
       } else {
         banner.style.background = "#fef2f2";
         banner.style.borderColor = "#f87171";
         banner.style.color = "#991b1b";
-        banner.innerHTML = `❌ <strong>Not Eligible (Outside 40 km):</strong> ${escapeHtml(data.locality)} is <strong>${data.distanceKm} km</strong> away (Exceeds 40 km limit by ${data.exceededByKm} km). Order blocked.`;
+        banner.innerHTML = `❌ <strong>Not Eligible (Outside 10 km):</strong> ${escapeHtml(data.locality)} is <strong>${data.distanceKm} km</strong> away (Exceeds 10 km limit by ${data.exceededByKm} km). Order blocked.`;
       }
     }
 
