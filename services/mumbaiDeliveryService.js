@@ -581,7 +581,7 @@ async function resolveMumbaiLocationAsync(input, subtotal = 0, options = {}) {
       latitude: KITCHEN_COORDS.lat,
       longitude: KITCHEN_COORDS.lng,
       address: String(input || ""),
-      formattedSummary: "📍 Please share your Map Location Pin or select your location on the 40 km Map to verify eligibility."
+      formattedSummary: "📍 Please share your Map Location Pin or select your location on the 10 km Map to verify eligibility."
     };
   }
 
