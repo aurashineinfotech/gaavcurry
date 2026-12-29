@@ -1238,7 +1238,7 @@
     function renderOrderCardHtml(o) {
       const dt = o.createdAt ? new Date(o.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "";
       const itemsHtml = (o.items || []).slice(0, 5).map((i) => `${esc(i.name)} × ${i.qty}`).join(", ");
-      const typeLabel = o.orderType === "DINE_IN" ? `🍽️ Dine-In${o.tableNo ? " (" + o.tableNo + ")" : ""}` : o.orderType === "TAKEAWAY" ? "🛍️ Takeaway" : "🛵 Delivery";
+      const typeLabel = o.orderType === "DINE_IN" ? `🍽️ Dine-In${o.tableNo ? " (" + esc(o.tableNo) + ")" : ""}` : o.orderType === "TAKEAWAY" ? "🛍️ Takeaway" : "🛵 Delivery";
       const badgeColor = o.status === "Delivered" ? "#16a34a" : (o.status === "Cancelled" || o.status === "Rejected") ? "#dc2626" : "#1d4ed8";
       const isDineInOrd = o.orderType === "DINE_IN";
       const canCancelPending = !isDineInOrd && o.paymentStatus !== "PAID" && !["Delivered", "Cancelled", "Rejected", "Out for Delivery", "Partner Picked Up"].includes(o.status);
@@ -3437,8 +3437,8 @@
           if (addRes.ok && addData.ok) {
             clearDraftOrderState();
             renderMenu();
-            updateCartBar();
-            closeCartSheet();
+            updateStickyBar();
+            closeCheckoutSheet();
             if (addData.payUrl) {
               window.location.href = addData.payUrl;
               return;
@@ -3495,8 +3495,8 @@
           if (data.paymentMode === "PAY_AT_COUNTER") {
             clearDraftOrderState();
             renderMenu();
-            updateCartBar();
-            closeCartSheet();
+            updateStickyBar();
+            closeCheckoutSheet();
             if (webState.isDineIn) {
               if (data.trackUrl) window.location.href = data.trackUrl;
               return;
@@ -3552,8 +3552,8 @@
                   }
                   clearDraftOrderState();
                   renderMenu();
-                  updateCartBar();
-                  closeCartSheet();
+                  updateStickyBar();
+                  closeCheckoutSheet();
                   window.location.href = vData.trackUrl || data.trackUrl;
                   return;
                 } catch (_) {
@@ -3578,7 +3578,7 @@
             return;
           }
           if (data.code === "DINEIN_GPS_REQUIRED" || data.code === "DINEIN_OUTSIDE_GEOFENCE") {
-            closeCartSheet();
+            closeCheckoutSheet();
             showDineInLocationModal(
               data.code === "DINEIN_OUTSIDE_GEOFENCE" ? "Outside Restaurant Area" : "Turn ON Location for Dine-In",
               data.error

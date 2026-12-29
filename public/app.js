@@ -1322,12 +1322,12 @@ async function startAuthenticatedApp() {
     if (_liveSyncBusy || !sessionStorage.getItem("gc_owner_token")) return;
     _liveSyncBusy = true;
     try {
-      const prevOrderSig = (state.orders || []).map((o) => `${o.orderId}:${o.status}:${o.payment?.status || ""}:${o.partner?.bookingStatus || ""}`).join("|");
-      const prevMenuSig = (state.menu || []).map((m) => `${m.id}:${m.inStock}:${m.price}`).join("|");
+      const prevOrderSig = (state.orders || []).map((o) => `${o.orderId}:${o.status}:${o.payment?.status || ""}:${o.partner?.bookingStatus || ""}:${o.billRequested ? 1 : 0}:${o.dineInPayChoice || ""}:${o.pendingAddon?.status || ""}`).join("|");
+      const prevMenuSig = (state.menu || []).map((m) => `${m.id}:${m.inStock}:${m.price}:${m.isAddon ? 1 : 0}`).join("|");
       const prevInvSig = (state.inventoryIngredients || []).map((i) => `${i.id}:${i.currentStock}`).join("|");
       await fetchBootstrap(true);
-      const nextOrderSig = (state.orders || []).map((o) => `${o.orderId}:${o.status}:${o.payment?.status || ""}:${o.partner?.bookingStatus || ""}`).join("|");
-      const nextMenuSig = (state.menu || []).map((m) => `${m.id}:${m.inStock}:${m.price}`).join("|");
+      const nextOrderSig = (state.orders || []).map((o) => `${o.orderId}:${o.status}:${o.payment?.status || ""}:${o.partner?.bookingStatus || ""}:${o.billRequested ? 1 : 0}:${o.dineInPayChoice || ""}:${o.pendingAddon?.status || ""}`).join("|");
+      const nextMenuSig = (state.menu || []).map((m) => `${m.id}:${m.inStock}:${m.price}:${m.isAddon ? 1 : 0}`).join("|");
       const nextInvSig = (state.inventoryIngredients || []).map((i) => `${i.id}:${i.currentStock}`).join("|");
 
       const ordersChanged = prevOrderSig !== nextOrderSig;
@@ -2348,8 +2348,8 @@ async function loadAnalytics(period = "today", from = "", to = "") {
                 </div>
                 <div style="min-width:0;">
                   <div style="font-weight:700; font-size:0.85rem; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                    ${escapeHtml(ord.customerName || "Customer")}
-                    <span style="font-weight:400; font-size:0.75rem; color:#64748b; margin-left:4px;">• ${escapeHtml(ord.deliveryArea || "Powai")}</span>
+                    ${escapeHtml(ord.customer?.name || ord.customerName || "Customer")}
+                    <span style="font-weight:400; font-size:0.75rem; color:#64748b; margin-left:4px;">• ${escapeHtml(ord.customer?.areaName || ord.deliveryArea || "Powai")}</span>
                   </div>
                   <div style="font-size:0.74rem; color:#64748b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                     ${escapeHtml(itemsStr)}
@@ -2359,7 +2359,7 @@ async function loadAnalytics(period = "today", from = "", to = "") {
               <div style="display:flex; align-items:center; gap:10px; flex-shrink:0;">
                 <div style="text-align:right;">
                   <strong style="font-size:0.86rem; color:#064e3b; display:block;">₹${(ord.total || 0).toLocaleString("en-IN")}</strong>
-                  <span style="font-size:0.68rem; color:#64748b;">${ord.paymentMethod || "COD"}</span>
+                  <span style="font-size:0.68rem; color:#64748b;">${escapeHtml(ord.payment?.method || ord.paymentMethod || "UPI")}</span>
                 </div>
                 <span style="background:${statusBg}; color:${statusColor}; font-size:0.7rem; font-weight:700; padding:3px 8px; border-radius:9999px;">
                   ${(ord.orderType === "DINE_IN" || ord.orderType === "TAKEAWAY") && ord.status === "Delivered" ? "Completed" : (ord.status || "Pending")}
@@ -3880,9 +3880,12 @@ window.toggleDishStock = async function (dishId, inStock) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ inStock })
     });
-    if (res.ok) {
-      await fetchBootstrap(true);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      alert("⚠️ " + (data.error || "Could not update dish stock."));
     }
+    await fetchBootstrap(true);
+    renderMenuControl();
   } catch (err) {
     alert("Error updating dish stock: " + err.message);
   }

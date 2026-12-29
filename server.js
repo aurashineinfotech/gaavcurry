@@ -54,7 +54,8 @@ const {
   listSqliteBackups,
   getDatabaseHealth,
   setKvMeta,
-  saveKvKey
+  saveKvKey,
+  saveWhatsAppSession
 } = require("./data/store");
 
 const {
@@ -1564,10 +1565,17 @@ app.post("/api/public/calculate-bill", async (req, res) => {
     locationForCalc = await applyLiveDeliveryQuoteToLocation(resolved, { address, lat, lng, subtotal: prelim.subtotal || 0 });
   }
 
-  if (!Array.isArray(items) || items.length === 0 || items.some((it) => !Number.isFinite(Number(it?.qty)) || Number(it.qty) <= 0 || Number(it.qty) > 50)) {
+  if (!Array.isArray(items) || items.length === 0 || items.some((it) => !it || !it.id || !Number.isFinite(Number(it?.qty)) || Number(it.qty) <= 0 || Number(it.qty) > 50)) {
     return res.status(400).json({
       ok: false,
-      error: "Invalid item quantity. Quantity must be between 1 and 50."
+      error: "Invalid item or quantity. Quantity must be between 1 and 50."
+    });
+  }
+  const hasUnknownItem = items.some((it) => !(db.menu || []).some((m) => m.id === it.id));
+  if (hasUnknownItem) {
+    return res.status(400).json({
+      ok: false,
+      error: "One or more selected menu items are invalid or no longer available."
     });
   }
 
@@ -1701,9 +1709,23 @@ app.post("/api/public/order/:orderId/dinein-counter-pay", (req, res) => {
   if (!verifyInvoiceAccessKey(order.orderId, keyParam, db, saveDb) && !getValidSession(extractOwnerToken(req))) {
     return res.status(403).json({ ok: false, error: "Invalid order key." });
   }
+  if (String(order.orderType || "").toUpperCase() !== "DINE_IN") {
+    return res.status(400).json({ ok: false, error: "Counter pay selection is only for Dine-In orders." });
+  }
+  if (["Cancelled", "Rejected"].includes(order.status)) {
+    return res.status(400).json({ ok: false, error: "Cannot update payment for a cancelled order." });
+  }
+  if (order.payment?.status === "PAID") {
+    return res.json({ ok: true, alreadyPaid: true, trackUrl: getOrderTrackUrl(order.orderId) });
+  }
   order.billRequested = true;
   order.billRequestedAt = order.billRequestedAt || new Date().toISOString();
   order.dineInPayChoice = "COUNTER";
+  order.payment = {
+    ...(order.payment || {}),
+    method: "COUNTER",
+    status: "PAY_AT_COUNTER"
+  };
   upsertSingleOrder(order);
   const tbl = order.tableNo || "Dine-In";
   addOwnerNotification({
@@ -1792,10 +1814,10 @@ app.post("/api/public/web-order", async (req, res) => {
       });
     }
   }
-  if (!isPickupOrDineIn && operatingStatus.isDeliveryPaused && operatingStatus.isSchedulePaused) {
+  if (!isPickupOrDineIn && isLiveSlotLabel(deliverySlot) && operatingStatus.isDeliveryPaused) {
     return res.status(400).json({
       ok: false,
-      error: operatingStatus.bannerMessage || "⏸️ Delivery & Scheduled Pre-Orders are temporarily paused."
+      error: operatingStatus.bannerMessage || "⏸️ Live Delivery orders are temporarily paused."
     });
   }
   if (!isPickupOrDineIn && !isLiveSlotLabel(deliverySlot) && operatingStatus.isSchedulePaused) {
@@ -1870,10 +1892,17 @@ app.post("/api/public/web-order", async (req, res) => {
     resolvedLoc = await applyLiveDeliveryQuoteToLocation(resolvedLoc, { address: address.trim(), lat, lng, subtotal: prelimOrder.subtotal || 0 });
   }
 
-  if (!Array.isArray(items) || items.length === 0 || items.some((it) => !Number.isFinite(Number(it?.qty)) || Number(it.qty) <= 0 || Number(it.qty) > 50)) {
+  if (!Array.isArray(items) || items.length === 0 || items.some((it) => !it || !it.id || !Number.isFinite(Number(it?.qty)) || Number(it.qty) <= 0 || Number(it.qty) > 50)) {
     return res.status(400).json({
       ok: false,
-      error: "Invalid item quantity. Quantity must be between 1 and 50."
+      error: "Invalid item or quantity. Quantity must be between 1 and 50."
+    });
+  }
+  const hasUnknownItem = items.some((it) => !(db.menu || []).some((m) => m.id === it.id));
+  if (hasUnknownItem) {
+    return res.status(400).json({
+      ok: false,
+      error: "One or more selected menu items are invalid or no longer available."
     });
   }
 
@@ -2864,13 +2893,20 @@ app.post("/api/pay/:orderId/verify-cashfree", async (req, res) => {
     return res.status(403).json({ ok: false, error: "Valid payment link is required." });
   }
 
+  if (["Cancelled", "Rejected"].includes(order.status) || order.payment?.status === "EXPIRED") {
+    return res.status(400).json({ ok: false, error: "Cannot verify payment for a cancelled or expired order." });
+  }
   if (order.payment?.status === "PAID") {
     return res.json({ ok: true, paid: true, trackUrl: getOrderTrackUrl(order.orderId) });
   }
 
   const cfOrderId = String(req.body?.cfOrderId || order.payment?.cashfreeOrderId || "").trim();
   const check = await verifyCashfreeOrderPaid(cfOrderId);
-  if (check.ok && check.paid) {
+  const matchesOrder =
+    (check.gaavCurryOrderId && check.gaavCurryOrderId === order.orderId) ||
+    (order.payment?.cashfreeOrderId && cfOrderId === order.payment.cashfreeOrderId);
+  const amountOk = Number(check.amount || 0) >= Number(order.total || 0);
+  if (check.ok && check.paid && matchesOrder && amountOk) {
     order.payment.utr = `CF_${cfOrderId}`;
     order.payment.provider = "Cashfree PG (Auto-Verified)";
     await approveOrderUpiPayment(order.orderId, "Cashfree Instant Gateway");
@@ -3755,10 +3791,17 @@ app.get("/api/public/reverse-geocode", async (req, res) => {
 
 app.post("/api/cart/calculate", (req, res) => {
   const { items = [], areaId = "chandivali", location = null, address = "", thaliSharing = null } = req.body;
-  if (!Array.isArray(items) || items.length === 0 || items.some((it) => !Number.isFinite(Number(it?.qty)) || Number(it.qty) <= 0 || Number(it.qty) > 50)) {
+  if (!Array.isArray(items) || items.length === 0 || items.some((it) => !it || !it.id || !Number.isFinite(Number(it?.qty)) || Number(it.qty) <= 0 || Number(it.qty) > 50)) {
     return res.status(400).json({
       ok: false,
-      error: "Invalid item quantity. Quantity must be between 1 and 50."
+      error: "Invalid item or quantity. Quantity must be between 1 and 50."
+    });
+  }
+  const hasUnknownItem = items.some((it) => !(db.menu || []).some((m) => m.id === it.id));
+  if (hasUnknownItem) {
+    return res.status(400).json({
+      ok: false,
+      error: "One or more selected menu items are invalid or no longer available."
     });
   }
 
@@ -3791,6 +3834,7 @@ app.post("/api/orders", async (req, res) => {
     paymentProvider = "Direct UPI",
     paymentModeChoice = "ALREADY_PAID",
     kitchenNotes = "",
+    thaliBread = null,
     orderType = "DELIVERY",
     tableNo = ""
   } = req.body;
@@ -3829,10 +3873,17 @@ app.post("/api/orders", async (req, res) => {
     });
   }
 
-  if (!Array.isArray(items) || items.length === 0 || items.some((it) => !Number.isFinite(Number(it?.qty)) || Number(it.qty) <= 0 || Number(it.qty) > 50)) {
+  if (!Array.isArray(items) || items.length === 0 || items.some((it) => !it || !it.id || !Number.isFinite(Number(it?.qty)) || Number(it.qty) <= 0 || Number(it.qty) > 50)) {
     return res.status(400).json({
       ok: false,
-      error: "Invalid item quantity. Quantity must be between 1 and 50."
+      error: "Invalid item or quantity. Quantity must be between 1 and 50."
+    });
+  }
+  const hasUnknownItem = items.some((it) => !(db.menu || []).some((m) => m.id === it.id));
+  if (hasUnknownItem) {
+    return res.status(400).json({
+      ok: false,
+      error: "One or more selected menu items are invalid or no longer available."
     });
   }
 
@@ -3890,6 +3941,9 @@ app.post("/api/orders", async (req, res) => {
       name: /\((2 Chapatis|1 Bhakri)\)$/i.test(it.name) ? it.name : `${it.name} (${tag})`
     };
   });
+  const breadChoice = fallbackBread;
+  const breadLabel = breadChoice === "BHAKARI" ? "🌾 Thali Bread: 1 Bhakri" : breadChoice === "CHAPATI" ? "🫓 Thali Bread: 2 Chapatis" : "";
+  const mergedKitchenNotes = [breadLabel, String(kitchenNotes || "").trim()].filter(Boolean).join(" • ").slice(0, 220);
   if (pricing.sharingExtra > 0 && pricing.sharingLabel) {
     finalItems.push({
       id: "ADDON-SHARING",
@@ -6478,12 +6532,16 @@ app.post("/api/webhooks/cashfree", async (req, res) => {
     return res.status(404).json({ ok: false, error: "Matching Gaav Curry order not found." });
   }
 
-  const payStatus = String(body?.data?.payment?.payment_status || body?.payment_status || "SUCCESS").toUpperCase();
-  if (payStatus === "SUCCESS" || payStatus === "PAID") {
-    if (!order.payment) order.payment = { method: "UPI" };
-    order.payment.utr = body?.data?.payment?.bank_reference || `CF_${cfOrderId || Date.now()}`;
-    order.payment.provider = "Cashfree PG (Auto-Webhook)";
-    await approveOrderUpiPayment(order.orderId, "Cashfree Webhook");
+  const payStatus = String(body?.data?.payment?.payment_status || body?.payment_status || "").toUpperCase();
+  const paidAmt = Number(body?.data?.payment?.payment_amount ?? body?.data?.order?.order_amount ?? 0);
+  const notCancelled = !["Cancelled", "Rejected"].includes(order.status) && order.payment?.status !== "EXPIRED";
+  if ((payStatus === "SUCCESS" || payStatus === "PAID") && notCancelled && paidAmt >= Number(order.total || 0)) {
+    if (order.payment?.status !== "PAID") {
+      if (!order.payment) order.payment = { method: "UPI" };
+      order.payment.utr = body?.data?.payment?.bank_reference || `CF_${cfOrderId || Date.now()}`;
+      order.payment.provider = "Cashfree PG (Auto-Webhook)";
+      await approveOrderUpiPayment(order.orderId, "Cashfree Webhook");
+    }
   }
 
   addWebhookLog({

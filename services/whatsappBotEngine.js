@@ -23,7 +23,7 @@ const {
   bookDelivery
 } = require("./integrations");
 
-const { deductInventoryForOrder } = require("./inventoryService");
+const { deductInventoryForOrder, restoreInventoryForOrder } = require("./inventoryService");
 const { isCashfreeConfigured } = require("./cashfreeService");
 const { getLiveShiprocketDeliveryQuote } = require("./shiprocketService");
 
@@ -710,6 +710,9 @@ async function notifyCustomerMarkedUpiPaid(order, utr = "", proofUrl = "") {
 async function approveOrderUpiPayment(orderId, approvedBy = "Owner") {
   const order = (db.orders || []).find((o) => o.orderId === orderId);
   if (!order) return { ok: false, error: "Order not found." };
+  if (["Cancelled", "Rejected"].includes(order.status) || order.payment?.status === "EXPIRED") {
+    return { ok: false, error: "Cannot approve payment for a cancelled or expired order." };
+  }
   if (order.payment?.status === "PAID" && order.pendingAddon && order.pendingAddon.status !== "PAID") {
     const addon = order.pendingAddon;
     for (const ni of (addon.items || [])) {

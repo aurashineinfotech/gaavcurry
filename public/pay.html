@@ -407,43 +407,43 @@
         if (!isSilentPoll) {
           loadingEl.classList.add("hidden");
           mainEl.classList.remove("hidden");
-          document.getElementById("payOrderBadge").textContent = isDineInOrder
-            ? `🍽️ ${data.tableNo || "Dine-In"} • #${data.orderId}`
-            : `ORDER #${data.orderId}`;
-          document.getElementById("payAmountText").textContent = `₹${data.total}`;
-          if (data.botWhatsappNumber) botWaNumber = String(data.botWhatsappNumber).replace(/\D/g, "");
+        }
+        document.getElementById("payOrderBadge").textContent = isDineInOrder
+          ? `🍽️ ${data.tableNo || "Dine-In"} • #${data.orderId}`
+          : `ORDER #${data.orderId}`;
+        document.getElementById("payAmountText").textContent = `₹${data.total}`;
+        if (data.botWhatsappNumber) botWaNumber = String(data.botWhatsappNumber).replace(/\D/g, "");
 
-          if (data.cashfree && data.cashfree.enabled && !isDineInOrder) {
-            cashfreeEnv = data.cashfree.env || "production";
-            cashfreeActiveMode = true;
-            initCashfreeSdkOnce(cashfreeEnv);
-            document.getElementById("cashfreeWrap").classList.remove("hidden");
-          } else {
-            cashfreeActiveMode = false;
-            const qrBox = document.getElementById("manualQrBox");
-            if (qrBox && data.qrSvg) qrBox.innerHTML = data.qrSvg;
-            const upiEl = document.getElementById("manualPayUpiId");
-            if (upiEl) upiEl.textContent = currentUpiId;
-            const appLink = document.getElementById("manualUpiAppLink");
-            if (appLink && data.upiUri) appLink.href = data.upiUri;
-          }
+        if (data.cashfree && data.cashfree.enabled && !isDineInOrder) {
+          cashfreeEnv = data.cashfree.env || "production";
+          cashfreeActiveMode = true;
+          initCashfreeSdkOnce(cashfreeEnv);
+          document.getElementById("cashfreeWrap").classList.remove("hidden");
+        } else {
+          cashfreeActiveMode = false;
+          const qrBox = document.getElementById("manualQrBox");
+          if (qrBox && data.qrSvg) qrBox.innerHTML = data.qrSvg;
+          const upiEl = document.getElementById("manualPayUpiId");
+          if (upiEl) upiEl.textContent = currentUpiId;
+          const appLink = document.getElementById("manualUpiAppLink");
+          if (appLink && data.upiUri) appLink.href = data.upiUri;
+        }
 
-          if (isDineInOrder && Array.isArray(data.items) && data.items.length > 0) {
-            const rowsHtml = data.items.map((it) =>
-              `<div style="display:flex; justify-content:space-between; gap:8px; padding:4px 0; border-bottom:1px dashed #e2e8f0;"><span>${escapeHtml(it.qty)}× ${escapeHtml(it.name)}</span><strong>₹${escapeHtml(it.lineTotal ?? (it.qty * it.price))}</strong></div>`
-            ).join("");
-            const gstHtml = Number(data.gstAmount || 0) > 0
-              ? `<div style="display:flex; justify-content:space-between; padding-top:4px; color:#475569;"><span>GST</span><span>₹${escapeHtml(data.gstAmount)}</span></div>`
-              : "";
-            document.getElementById("orderSummaryMeta").innerHTML =
-              `<div style="font-weight:800; color:#065f46; margin-bottom:6px;">🧾 Itemized Table Bill</div>` +
-              rowsHtml + gstHtml +
-              `<div style="display:flex; justify-content:space-between; padding-top:6px; font-size:0.9rem; font-weight:900; color:#0f172a;"><span>Total Bill</span><span>₹${escapeHtml(data.total)}</span></div>`;
-          } else {
-            document.getElementById("orderSummaryMeta").innerHTML =
-              `<strong>Items:</strong> ${escapeHtml(data.itemsSummary)}<br/>` +
-              `<strong>Slot:</strong> ${escapeHtml(data.deliverySlot)}`;
-          }
+        if (isDineInOrder && Array.isArray(data.items) && data.items.length > 0) {
+          const rowsHtml = data.items.map((it) =>
+            `<div style="display:flex; justify-content:space-between; gap:8px; padding:4px 0; border-bottom:1px dashed #e2e8f0;"><span>${escapeHtml(it.qty)}× ${escapeHtml(it.name)}</span><strong>₹${escapeHtml(it.lineTotal ?? (it.qty * it.price))}</strong></div>`
+          ).join("");
+          const gstHtml = Number(data.gstAmount || 0) > 0
+            ? `<div style="display:flex; justify-content:space-between; padding-top:4px; color:#475569;"><span>GST</span><span>₹${escapeHtml(data.gstAmount)}</span></div>`
+            : "";
+          document.getElementById("orderSummaryMeta").innerHTML =
+            `<div style="font-weight:800; color:#065f46; margin-bottom:6px;">🧾 Itemized Table Bill</div>` +
+            rowsHtml + gstHtml +
+            `<div style="display:flex; justify-content:space-between; padding-top:6px; font-size:0.9rem; font-weight:900; color:#0f172a;"><span>Total Bill</span><span>₹${escapeHtml(data.total)}</span></div>`;
+        } else {
+          document.getElementById("orderSummaryMeta").innerHTML =
+            `<strong>Items:</strong> ${escapeHtml(data.itemsSummary)}<br/>` +
+            `<strong>Slot:</strong> ${escapeHtml(data.deliverySlot)}`;
         }
 
         if (!isDineInOrder && (data.rejectedAt || data.createdAt)) {

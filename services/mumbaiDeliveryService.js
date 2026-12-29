@@ -436,12 +436,13 @@ function resolveMumbaiLocation(input, subtotal = 0, options = {}) {
     }
   }
 
-  // Case 5: Known general keywords
+  // Case 5: Known general keywords (exceeds 10 km radius -> require specific area/pin)
   if (text.includes("mumbai") || text.includes("thane") || text.includes("navi mumbai")) {
     const estKm = 15.0;
+    const eligible = estKm <= maxRadiusKm;
     const del = calculateDeliveryCharge(estKm, subtotal, options);
     return {
-      eligible: true,
+      eligible,
       maxRadiusKm,
       locality: "Mumbai Region",
       distanceKm: estKm,

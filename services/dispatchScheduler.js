@@ -380,17 +380,17 @@ function parseSlotStartTimeIST(deliverySlot, refDate = new Date()) {
   let minute = 0;
   let meridiem = null;
 
-  const directMatch = raw.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i);
-  if (directMatch) {
-    hour = parseInt(directMatch[1], 10);
-    minute = directMatch[2] ? parseInt(directMatch[2], 10) : 0;
-    meridiem = directMatch[3].toLowerCase();
+  const rangeMatch = raw.match(/(\d{1,2})(?::(\d{2}))?\s*[-–to]+\s*(\d{1,2})(?::\d{2})?\s*(am|pm)/i);
+  if (rangeMatch) {
+    hour = parseInt(rangeMatch[1], 10);
+    minute = rangeMatch[2] ? parseInt(rangeMatch[2], 10) : 0;
+    meridiem = rangeMatch[4].toLowerCase();
   } else {
-    const rangeMatch = raw.match(/(\d{1,2})(?::(\d{2}))?\s*[-–to]+\s*(\d{1,2})(?::\d{2})?\s*(am|pm)/i);
-    if (rangeMatch) {
-      hour = parseInt(rangeMatch[1], 10);
-      minute = rangeMatch[2] ? parseInt(rangeMatch[2], 10) : 0;
-      meridiem = rangeMatch[4].toLowerCase();
+    const directMatch = raw.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i);
+    if (directMatch) {
+      hour = parseInt(directMatch[1], 10);
+      minute = directMatch[2] ? parseInt(directMatch[2], 10) : 0;
+      meridiem = directMatch[3].toLowerCase();
     } else {
       const bareMatch = raw.match(/(\d{1,2}):(\d{2})/);
       if (bareMatch) {
@@ -746,7 +746,7 @@ async function processScheduledOrdersTick(now = new Date()) {
 
       if (!isDeliveryOrder && !isUpiChosen) continue;
 
-      const refTs = order.payment?.rejectedAt || order.createdAt || 0;
+      const refTs = order.payment?.submittedAt || order.payment?.customerClaimedPaidAt || order.payment?.rejectedAt || order.createdAt || 0;
       const refMs = new Date(refTs).getTime();
       if (isNaN(refMs) || refMs <= 0) continue;
       const ageMins = (nowMs - refMs) / 60000;
@@ -762,6 +762,7 @@ async function processScheduledOrdersTick(now = new Date()) {
         if (order.partner && order.partner.bookingStatus !== "DINE_IN" && order.partner.bookingStatus !== "TAKEAWAY") {
           order.partner.bookingStatus = "CANCELLED";
         }
+        try { restoreInventoryForOrder(order, "Payment Expired"); } catch (_) {}
         actions.expiredUnpaidOrders.push(order.orderId);
         cancelledAnyUnpaid = true;
 
