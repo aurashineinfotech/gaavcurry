@@ -78,8 +78,8 @@ const {
 const { computeInvoiceAccessKey, computeCustomerAccessKey } = require("./securityGuard");
 
 function getPublicBaseUrl() {
-  const base = global.LIVE_PUBLIC_BASE_URL || process.env.PUBLIC_INVOICE_BASE_URL || "https://gaavcurry.aurafam.in";
-  return base.replace(/\/$/, "");
+  const raw = process.env.PUBLIC_INVOICE_BASE_URL || global.LIVE_PUBLIC_BASE_URL || "https://gaavcurry.aurafam.in";
+  return String(raw).trim().replace(/^http:\/\/(?=.*aurafam\.in)/i, "https://").replace(/\/$/, "");
 }
 
 function getInvoiceUrl(orderId) {

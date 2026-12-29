@@ -589,9 +589,10 @@ app.use(
 );
 
 app.use((req, res, next) => {
-  const host = req.headers["x-forwarded-host"] || req.headers.host || "";
+  const host = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim();
   if (host && !host.startsWith("localhost") && !host.startsWith("127.0.0.1")) {
-    const proto = req.headers["x-forwarded-proto"] || "https";
+    const rawProto = String(req.headers["x-forwarded-proto"] || "https").split(",")[0].trim().toLowerCase();
+    const proto = host.includes("aurafam.in") ? "https" : (rawProto === "http" ? "http" : "https");
     global.LIVE_PUBLIC_BASE_URL = `${proto}://${host}`;
   }
   next();
