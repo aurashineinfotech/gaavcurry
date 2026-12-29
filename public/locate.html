@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Gaav Curry • Pin Your Delivery Location (40 km Map)</title>
+  <title>Gaav Curry • Pin Your Delivery Location (10 km Map)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -298,10 +298,10 @@
         <div class="wa-logo">🍛</div>
         <div>
           <h1>Gaav Curry • Delivery Map</h1>
-          <p>Drop your pin • Eligible within 40 km of Chandivali</p>
+          <p>Drop your pin • Eligible within 10 km of Chandivali</p>
         </div>
       </div>
-      <span class="radius-pill">🛵 Max 40 km</span>
+      <span class="radius-pill">🛵 Max 10 km</span>
     </header>
 
     <!-- Active WhatsApp Cart Info Strip -->
@@ -326,12 +326,12 @@
       </div>
     </div>
 
-    <!-- Interactive Map with 40 km Circle -->
+    <!-- Interactive Map with 10 km Circle -->
     <div class="map-wrapper">
       <div id="customerMap"></div>
     </div>
     <div class="map-hint-bar">
-      <span>👆 Tap anywhere on map or drag pin (Green circle = 40 km zone)</span>
+      <span>👆 Tap anywhere on map or drag pin (Green circle = 10 km zone)</span>
       <span id="liveCoordsText" style="color:#38bdf8; font-family:monospace;">19.1176, 72.9060</span>
     </div>
 
@@ -390,7 +390,7 @@
   <div class="success-overlay" id="successOverlay">
     <div class="success-modal">
       <div style="font-size:2.6rem; margin-bottom:8px;">✅</div>
-      <h2 style="font-size:1.15rem; font-weight:800; color:#064e3b; margin-bottom:6px;">Location Verified Within 40 km!</h2>
+      <h2 style="font-size:1.15rem; font-weight:800; color:#064e3b; margin-bottom:6px;">Location Verified Within 10 km!</h2>
       <p id="successModalText" style="font-size:0.85rem; color:#475569; line-height:1.45; margin-bottom:16px;">
         We have updated your delivery location and sent your Order Summary &amp; Payment options on WhatsApp.
       </p>
@@ -496,7 +496,7 @@
             if (data.cartCount > 0) {
               badge.textContent = `🛒 ${data.cartCount} item(s) • Subtotal ₹${data.subtotal}`;
             } else {
-              badge.textContent = `🛵 40 km Delivery Check`;
+              badge.textContent = `🛵 10 km Delivery Check`;
             }
           }
           // Populate active coupons
@@ -596,7 +596,7 @@
           const target = [Number(data.latitude), Number(data.longitude)];
           pinMarker.setLatLng(target);
           pinMarker.bindPopup(
-            `<strong>${data.eligible ? "✅ Eligible" : "❌ Outside 40 km"}</strong><br/>${data.locality} (${data.distanceKm} km)`
+            `<strong>${data.eligible ? "✅ Eligible" : "❌ Outside 10 km"}</strong><br/>${data.locality} (${data.distanceKm} km)`
           ).openPopup();
           routeLine.setLatLngs([[KITCHEN_COORDS.lat, KITCHEN_COORDS.lng], target]);
           routeLine.setStyle({ color: data.eligible ? "#16a34a" : "#dc2626" });
@@ -673,7 +673,7 @@
 
           if (modalText) {
             modalText.innerHTML = `
-              📍 <strong>${data.locality} (${data.distanceKm} km)</strong> verified within 40 km!<br/>
+              📍 <strong>${data.locality} (${data.distanceKm} km)</strong> verified within 10 km!<br/>
               We have sent your updated bill &amp; payment options directly to your WhatsApp (<strong>+${data.phone}</strong>).
             `;
           }

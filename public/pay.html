@@ -575,7 +575,7 @@
       } else if (paymentStatus === "AWAITING_OWNER_VERIFY") {
         armPayBackLock();
         if (backWrap) backWrap.style.display = "none";
-        if (cancelWrap) cancelWrap.style.display = "block";
+        if (cancelWrap) cancelWrap.style.display = isDineInOrder ? "none" : "block";
         cfWrap.classList.add("hidden");
         if (manualWrap) manualWrap.classList.add("hidden");
         if (rejectAlert) rejectAlert.classList.add("hidden");
