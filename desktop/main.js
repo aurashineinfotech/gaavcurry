@@ -198,7 +198,12 @@ if (!gotSingleLock) {
   app.whenReady().then(() => {
     if (app.isPackaged) {
       try {
-        app.setLoginItemSettings({ openAtLogin: true });
+        const fs = require("fs");
+        const flagFile = path.join(app.getPath("userData"), "autostart-init.json");
+        if (!fs.existsSync(flagFile)) {
+          app.setLoginItemSettings({ openAtLogin: true });
+          fs.writeFileSync(flagFile, JSON.stringify({ initializedAt: new Date().toISOString() }));
+        }
       } catch (_) {}
     }
     createWindow();
