@@ -5895,6 +5895,13 @@ app.post("/api/marketing/broadcast-template", requireAdmin, async (req, res) => 
     bodyParams = []
   } = req.body || {};
 
+  if (db.config?.disableAllTemplates !== false) {
+    return res.status(400).json({
+      ok: false,
+      error: "All WhatsApp templates are currently paused."
+    });
+  }
+
   const cleanTpl = String(templateName || "").trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
   if (!cleanTpl) {
     return res.status(400).json({

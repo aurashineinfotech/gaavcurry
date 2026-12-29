@@ -124,6 +124,11 @@ async function sendWhatsAppMessage(toPhone, messagePayload, options = {}) {
     });
   };
 
+  if (messagePayload?.type === "template" && db.config?.disableAllTemplates !== false) {
+    console.log(`[WhatsApp] Template '${messagePayload?.template?.name || ""}' skipped (all templates paused).`);
+    return { ok: false, paused: true, error: "All WhatsApp templates are currently paused." };
+  }
+
   if (
     !options.forceSend &&
     (db.config?.whatsappBotEnabled === false || db.config?.automations?.whatsappBotEnabled === false)
