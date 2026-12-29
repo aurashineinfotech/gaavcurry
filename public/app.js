@@ -2660,7 +2660,7 @@ function renderOrdersTable() {
               ${isVerifyPending ? `<button class="btn-tbl-action" style="background:#dc2626; color:#fff; font-weight:700;" onclick="verifyOrderPayment('${order.orderId}', 'REJECT')" title="Mark Not Paid &amp; Notify Customer">❌ Not Paid</button>` : ""}
             ` : ""}
             ${isPaidUpi && order.payment?.paidAt && (Date.now() - new Date(order.payment.paidAt).getTime() <= 60000) && !["Delivered", "Out for Delivery", "Partner Picked Up", "Cancelled", "Rejected"].includes(order.status) ? `
-              <button class="btn-tbl-action" style="background:#fef2f2; color:#dc2626; border:1px solid #fecaca; font-weight:800;" onclick="undoOrderPaid('${order.orderId}')" title="Accidentally verified? Revert to Unpaid within 1 min">↩️ Undo Paid (${Math.max(1, Math.ceil((60000 - (Date.now() - new Date(order.payment.paidAt).getTime())) / 1000))}s)</button>
+              <button class="btn-tbl-action js-undo-paid-btn" data-paid-at="${escapeHtml(order.payment.paidAt)}" style="background:#fef2f2; color:#dc2626; border:1px solid #fecaca; font-weight:800;" onclick="undoOrderPaid('${order.orderId}')" title="Accidentally verified? Revert to Unpaid within 1 min">↩️ Undo Paid (${Math.max(1, Math.ceil((60000 - (Date.now() - new Date(order.payment.paidAt).getTime())) / 1000))}s)</button>
             ` : ""}
             <button class="btn-tbl-action" onclick="acknowledgeOrderBell('${order.orderId}'); openOrderDetailModal('${order.orderId}')" title="View Full Details">👁️ View</button>
             <button class="btn-tbl-action" onclick="openOrderEditModal('${order.orderId}')" title="Edit Customer Details / Slot">✏️ Edit</button>
@@ -2689,6 +2689,21 @@ function renderOrdersTable() {
     `;
   }).join("");
 }
+
+setInterval(() => {
+  const btns = document.querySelectorAll(".js-undo-paid-btn[data-paid-at]");
+  if (!btns.length) return;
+  const now = Date.now();
+  btns.forEach((btn) => {
+    const paidMs = new Date(btn.dataset.paidAt || 0).getTime();
+    const rem = Math.ceil((60000 - (now - paidMs)) / 1000);
+    if (!paidMs || rem <= 0) {
+      btn.remove();
+    } else {
+      btn.textContent = `↩️ Undo Paid (${rem}s)`;
+    }
+  });
+}, 1000);
 
 window.undoOrderPaid = async function (orderId) {
   if (!(await appConfirm(`Revert Order #${orderId} back to UNPAID?\n\nCustomer will be notified on WhatsApp to complete payment.`, { title: "↩️ Undo Verify Paid?", okText: "Yes, Mark Unpaid" }))) return;
