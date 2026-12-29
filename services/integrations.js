@@ -7,6 +7,10 @@ const { db, addWebhookLog, addOwnerNotification, logChatMessage, formatWhatsAppP
 const borzoService = require("./borzoService");
 const shiprocketService = require("./shiprocketService");
 
+function fetchWithTimeout(url, opts = {}, ms = 10000) {
+  return fetch(url, { ...opts, signal: opts.signal || AbortSignal.timeout(ms) });
+}
+
 function normalizePhone(phone) {
   const digits = String(phone || "").replace(/\D/g, "");
   if (!digits) return "919876543210";
@@ -149,7 +153,7 @@ async function sendWhatsAppMessage(toPhone, messagePayload, options = {}) {
   if (isLiveMeta) {
     try {
       const url = `https://graph.facebook.com/${apiVersion}/${phoneNumberId}/messages`;
-      const resp = await fetch(url, {
+      const resp = await fetchWithTimeout(url, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${token}`,
@@ -182,7 +186,7 @@ async function sendWhatsAppMessage(toPhone, messagePayload, options = {}) {
   // If BSP_API_URL is configured (WATI / AiSensy / Interakt custom endpoint)
   if (process.env.BSP_API_URL && process.env.BSP_API_KEY) {
     try {
-      const resp = await fetch(process.env.BSP_API_URL, {
+      const resp = await fetchWithTimeout(process.env.BSP_API_URL, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${process.env.BSP_API_KEY}`,
@@ -243,7 +247,7 @@ async function createRazorpayPaymentLink({ orderId, amountRupees, customerName, 
   if (isLiveRazorpay) {
     try {
       const auth = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
-      const resp = await fetch("https://api.razorpay.com/v1/payment_links", {
+      const resp = await fetchWithTimeout("https://api.razorpay.com/v1/payment_links", {
         method: "POST",
         headers: {
           Authorization: `Basic ${auth}`,
@@ -380,7 +384,7 @@ async function bookPorterDelivery({ orderId, customer, otp }) {
         }
       };
 
-      const resp = await fetch(`${porterBase}/v1/orders/create`, {
+      const resp = await fetchWithTimeout(`${porterBase}/v1/orders/create`, {
         method: "POST",
         headers: {
           "x-api-key": porterKey,
@@ -518,7 +522,7 @@ async function uploadWhatsAppMedia(buffer, filename, mimeType = "application/vnd
     fd.append("messaging_product", "whatsapp");
     fd.append("type", mimeType);
     fd.append("file", new Blob([buffer], { type: mimeType }), filename);
-    const resp = await fetch(`https://graph.facebook.com/${apiVersion}/${phoneNumberId}/media`, {
+    const resp = await fetchWithTimeout(`https://graph.facebook.com/${apiVersion}/${phoneNumberId}/media`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}` },
       body: fd

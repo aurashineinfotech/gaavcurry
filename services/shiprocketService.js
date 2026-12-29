@@ -5,6 +5,10 @@
 
 let cachedJwt = { token: "", expiresAt: 0, email: "" };
 
+function fetchWithTimeout(url, opts = {}, ms = 10000) {
+  return fetch(url, { ...opts, signal: opts.signal || AbortSignal.timeout(ms) });
+}
+
 function getShiprocketCreds() {
   const email = String(process.env.SHIPROCKET_API_EMAIL || "").trim();
   const password = String(process.env.SHIPROCKET_API_PASSWORD || "").trim();
@@ -21,7 +25,7 @@ async function getShiprocketToken(forceRefresh = false) {
     return cachedJwt.token;
   }
 
-  const resp = await fetch("https://apiv2.shiprocket.in/v1/external/auth/login", {
+  const resp = await fetchWithTimeout("https://apiv2.shiprocket.in/v1/external/auth/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email, password })
@@ -49,7 +53,7 @@ async function testShiprocketConnection() {
     const token = await getShiprocketToken(true);
     let balance = null;
     try {
-      const wResp = await fetch("https://apiv2.shiprocket.in/v1/external/account/details/wallet-balance", {
+      const wResp = await fetchWithTimeout("https://apiv2.shiprocket.in/v1/external/account/details/wallet-balance", {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (wResp.ok) {
@@ -76,7 +80,7 @@ async function ensureShiprocketPickupLocation(pickup = {}) {
     .slice(0, 32) || "GaavCurryKitchen";
 
   try {
-    const listResp = await fetch("https://apiv2.shiprocket.in/v1/external/settings/company/pickup", {
+    const listResp = await fetchWithTimeout("https://apiv2.shiprocket.in/v1/external/settings/company/pickup", {
       headers: { Authorization: `Bearer ${token}` }
     });
     const listData = await listResp.json();
@@ -100,7 +104,7 @@ async function ensureShiprocketPickupLocation(pickup = {}) {
   const pinCode = pinMatch ? pinMatch[0] : "400072";
   const phone10 = String(pickup.phone || process.env.BORZO_PICKUP_PHONE || "7834001234").replace(/\D/g, "").slice(-10) || "7834001234";
 
-  const addResp = await fetch("https://apiv2.shiprocket.in/v1/external/settings/company/addpickup", {
+  const addResp = await fetchWithTimeout("https://apiv2.shiprocket.in/v1/external/settings/company/addpickup", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
@@ -189,10 +193,10 @@ async function getInstantTwoWheelerQuotes({ pickup = {}, customer = {} } = {}) {
   const lngTo = Number(customer?.longitude || customer?.lng || lngFrom);
 
   const svcUrl = `https://apiv2.shiprocket.in/v1/external/courier/serviceability/?pickup_postcode=${pickupPin}&delivery_postcode=${dropPin}&weight=1.5&cod=0&is_new_hyperlocal=1&lat_from=${latFrom}&long_from=${lngFrom}&lat_to=${latTo}&long_to=${lngTo}`;
-  let svcResp = await fetch(svcUrl, { headers: { Authorization: `Bearer ${token}` } });
+  let svcResp = await fetchWithTimeout(svcUrl, { headers: { Authorization: `Bearer ${token}` } });
   if (svcResp.status === 502 || svcResp.status === 503) {
     await new Promise((r) => setTimeout(r, 800));
-    svcResp = await fetch(svcUrl, { headers: { Authorization: `Bearer ${token}` } });
+    svcResp = await fetchWithTimeout(svcUrl, { headers: { Authorization: `Bearer ${token}` } });
   }
   const { data: svcData, rawText } = await safeParseJson(svcResp);
   if (!svcResp.ok || !svcData) {
@@ -266,7 +270,7 @@ async function bookShiprocketQuickOrder({ orderId, customer, items, total, picku
     pickup_phone: pickupPhone
   };
 
-  const resp = await fetch("https://apiv2.shiprocket.in/v1/external/orders/create/adhoc", {
+  const resp = await fetchWithTimeout("https://apiv2.shiprocket.in/v1/external/orders/create/adhoc", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
@@ -301,7 +305,7 @@ async function bookShiprocketQuickOrder({ orderId, customer, items, total, picku
       shipment_id: Number(shipmentId),
       ...(best.courier_company_id ? { courier_id: Number(best.courier_company_id) } : {})
     };
-    const awbResp = await fetch("https://apiv2.shiprocket.in/v1/external/courier/assign/awb", {
+    const awbResp = await fetchWithTimeout("https://apiv2.shiprocket.in/v1/external/courier/assign/awb", {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify(awbBody)
@@ -316,14 +320,14 @@ async function bookShiprocketQuickOrder({ orderId, customer, items, total, picku
     }
 
     // Trigger instant pickup generation
-    await fetch("https://apiv2.shiprocket.in/v1/external/courier/generate/pickup", {
+    await fetchWithTimeout("https://apiv2.shiprocket.in/v1/external/courier/generate/pickup", {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify({ shipment_id: [Number(shipmentId)] })
     }).catch(() => {});
   } catch (err) {
     // Cancel orphaned Shiprocket order so it never gets stuck as a non-instant shipment
-    await fetch("https://apiv2.shiprocket.in/v1/external/orders/cancel", {
+    await fetchWithTimeout("https://apiv2.shiprocket.in/v1/external/orders/cancel", {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify({ ids: [Number(data.order_id)] })

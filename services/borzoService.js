@@ -9,6 +9,10 @@ try {
 } catch (_) {}
 
 const { db, addWebhookLog, addOwnerNotification } = require("../data/store");
+
+function fetchWithTimeout(url, opts = {}, ms = 10000) {
+  return fetch(url, { ...opts, signal: opts.signal || AbortSignal.timeout(ms) });
+}
 const {
   resolveMumbaiLocation,
   calculateDeliveryCharge,
@@ -83,7 +87,7 @@ async function testBorzoConnection(customToken = null) {
   }
 
   try {
-    const resp = await fetch(`${baseUrl}/client`, {
+    const resp = await fetchWithTimeout(`${baseUrl}/client`, {
       method: "GET",
       headers: {
         "X-DV-Auth-Token": token.trim(),
@@ -174,7 +178,7 @@ async function calculateBorzoPrice({ dropoffAddress, dropoffPhone, dropoffName, 
   }
 
   try {
-    const resp = await fetch(`${baseUrl}/calculate-order`, {
+    const resp = await fetchWithTimeout(`${baseUrl}/calculate-order`, {
       method: "POST",
       headers: {
         "X-DV-Auth-Token": token.trim(),
@@ -309,7 +313,7 @@ async function bookBorzoDelivery({ orderId, customer, items = [], otp, totalAmou
         ]
       };
 
-      const resp = await fetch(`${baseUrl}/create-order`, {
+      const resp = await fetchWithTimeout(`${baseUrl}/create-order`, {
         method: "POST",
         headers: {
           "X-DV-Auth-Token": token.trim(),
@@ -427,7 +431,7 @@ async function getBorzoOrderInfo(borzoOrderId) {
   const token = process.env.BORZO_AUTH_TOKEN;
 
   try {
-    const resp = await fetch(`${baseUrl}/orders?order_id=${borzoOrderId}`, {
+    const resp = await fetchWithTimeout(`${baseUrl}/orders?order_id=${borzoOrderId}`, {
       method: "GET",
       headers: {
         "X-DV-Auth-Token": token.trim(),
@@ -454,7 +458,7 @@ async function cancelBorzoOrder(borzoOrderId) {
   const token = process.env.BORZO_AUTH_TOKEN;
 
   try {
-    const resp = await fetch(`${baseUrl}/cancel-order`, {
+    const resp = await fetchWithTimeout(`${baseUrl}/cancel-order`, {
       method: "POST",
       headers: {
         "X-DV-Auth-Token": token.trim(),
