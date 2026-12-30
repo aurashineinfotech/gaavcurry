@@ -94,7 +94,8 @@ function buildMoneyReport({ db, ds, toIstDateKey }) {
     orderIngCost = round2(orderIngCost);
     const estProfit = cancelled ? 0 : round2(subtotal - discount - orderIngCost + (delivery - bCost));
 
-    if (!cancelled) {
+    const isUnpaidDraft = o.status === "Payment Pending" || o.status === "Payment Verification Pending";
+    if (!cancelled && !isUnpaidDraft) {
       grossSales += total;
       if (isPaid) paidRevenue += total;
       else pendingRevenue += total;
@@ -120,7 +121,9 @@ function buildMoneyReport({ db, ds, toIstDateKey }) {
           orders: 0,
           grossSales: 0,
           paidRevenue: 0,
+          pendingRevenue: 0,
           discounts: 0,
+          gst: 0,
           ingredientCost: 0,
           estProfit: 0
         };
@@ -128,7 +131,9 @@ function buildMoneyReport({ db, ds, toIstDateKey }) {
       dailyMap[dateIst].orders += 1;
       dailyMap[dateIst].grossSales += total;
       if (isPaid) dailyMap[dateIst].paidRevenue += total;
+      else dailyMap[dateIst].pendingRevenue += total;
       dailyMap[dateIst].discounts += discount;
+      dailyMap[dateIst].gst += gst;
       dailyMap[dateIst].ingredientCost += orderIngCost;
       dailyMap[dateIst].estProfit += estProfit;
     }
@@ -232,6 +237,8 @@ function buildFullItemReport({ db, ds, periodStartIso, periodEndIso }) {
 
   for (const o of allOrders) {
     const cancelled = isCancelled(o);
+    const isUnpaidDraft = o.status === "Payment Pending" || o.status === "Payment Verification Pending";
+    if (isUnpaidDraft) continue;
     for (const it of o.items || []) {
       const dId = resolveDishId(it, menuList) || `CUSTOM-${it.name}`;
       const qty = Math.max(1, Number(it.qty) || 1);

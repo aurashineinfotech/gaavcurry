@@ -211,6 +211,7 @@
     }
 
     function computeStageIndex(ord, isDineInTrack) {
+      if (ord.status === "Cancelled" || ord.status === "Rejected") return -1;
       if (ord.status === "Delivered") return 4;
       if (ord.status === "Partner Picked Up" || ord.status === "Out for Delivery" || ord.status === "Ready") return 3;
       if (isDineInTrack) {
@@ -304,7 +305,7 @@
         }).join("");
 
         let riderCardHtml = "";
-        if (o.partner && o.partner.assigned && !["Cancelled", "Rejected"].includes(o.status)) {
+        if (!isDineInTrack && !isTakeawayTrack && o.partner && o.partner.assigned && !["Cancelled", "Rejected"].includes(o.status)) {
           riderCardHtml = `
             <div class="card" style="background:#ecfdf5; border-color:#a7f3d0;">
               <div class="card-title" style="color:#065f46; margin-bottom:6px;">🛵 Delivery Partner Details</div>
@@ -319,7 +320,7 @@
         }
 
         let payCtaHtml = "";
-        if (!isDineInTrack && o.paymentStatus !== "PAID" && o.paymentStatus !== "AWAITING_OWNER_VERIFY" && !isTerminal) {
+        if (!isDineInTrack && o.paymentStatus !== "PAID" && o.paymentStatus !== "PAY_AT_COUNTER" && o.paymentStatus !== "AWAITING_OWNER_VERIFY" && !isTerminal) {
           payCtaHtml = `
             <div class="card" style="background:#fffbeb; border-color:#fde68a;">
               <div style="font-size:0.88rem; font-weight:800; color:#92400e;">⏳ Complete ₹${o.total} Payment to Start Cooking</div>
@@ -378,8 +379,8 @@
             <div class="card" style="background:#fffbeb; border-color:#fcd34d;">
               <div style="font-size:0.82rem; font-weight:800; color:#92400e; margin-bottom:8px;">🔔 Table Service (${safeTbl})</div>
               <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-                <button type="button" id="btnTrackCallWaiter" onclick="sendDineInAlert('CALL_WAITER', '${safeTbl}', '${esc(o.orderId)}', '${safeName}')" style="background:#fff; color:#92400e; border:1.5px solid #f59e0b; border-radius:10px; padding:10px 8px; font-size:0.82rem; font-weight:800; cursor:pointer;">🙋 Call Waiter</button>
-                <button type="button" id="btnTrackRequestBill" onclick="sendDineInAlert('REQUEST_BILL', '${safeTbl}', '${esc(o.orderId)}', '${safeName}')" style="background:#065f46; color:#fff; border:none; border-radius:10px; padding:10px 8px; font-size:0.82rem; font-weight:800; cursor:pointer;">🧾 ${o.billRequested ? "View & Pay Bill" : "Request Bill"}</button>
+                <button type="button" id="btnTrackCallWaiter" data-alert-type="CALL_WAITER" data-table="${safeTbl}" data-order-id="${esc(o.orderId)}" data-name="${safeName}" onclick="sendDineInAlertFromBtn(this)" style="background:#fff; color:#92400e; border:1.5px solid #f59e0b; border-radius:10px; padding:10px 8px; font-size:0.82rem; font-weight:800; cursor:pointer;">🙋 Call Waiter</button>
+                <button type="button" id="btnTrackRequestBill" data-alert-type="REQUEST_BILL" data-table="${safeTbl}" data-order-id="${esc(o.orderId)}" data-name="${safeName}" onclick="sendDineInAlertFromBtn(this)" style="background:#065f46; color:#fff; border:none; border-radius:10px; padding:10px 8px; font-size:0.82rem; font-weight:800; cursor:pointer;">🧾 ${o.billRequested ? "View & Pay Bill" : "Request Bill"}</button>
               </div>
               ${o.billRequested && o.paymentStatus !== "PAID" ? `<a href="${esc(billLink)}" style="display:block; margin-top:8px; text-align:center; background:#ecfdf5; color:#065f46; border:1.5px solid #10b981; border-radius:9px; padding:9px; font-size:0.82rem; font-weight:800; text-decoration:none;">🧾 Bill Ready (₹${esc(o.total)}) — Tap to Pay (UPI / Counter) →</a>` : ""}
               <div id="dineInServiceStatus" style="display:none; margin-top:8px; font-size:0.76rem; font-weight:700; color:#065f46;"></div>
@@ -464,6 +465,9 @@
           tickAddItems();
           window._addItemsTimer = setInterval(tickAddItems, 1000);
         }
+        if (isTerminal) {
+          stopTrackerPolling();
+        }
         if (isTakeawayTrack && ["Partner Picked Up", "Out for Delivery", "Ready"].includes(o.status) && !window._pickupPopupShown) {
           window._pickupPopupShown = true;
           const pm = document.getElementById("takeawayPickupModal");
@@ -495,13 +499,25 @@
       } catch (_) {}
     };
 
+    let _trackEs = null;
+    let _trackPulseInterval = null;
+    let _trackRefreshInterval = null;
+    let _trackStopped = false;
+    function stopTrackerPolling() {
+      _trackStopped = true;
+      try { if (_trackEs) { _trackEs.close(); _trackEs = null; } } catch (_) {}
+      if (_trackPulseInterval) { clearInterval(_trackPulseInterval); _trackPulseInterval = null; }
+      if (_trackRefreshInterval) { clearInterval(_trackRefreshInterval); _trackRefreshInterval = null; }
+    }
+
     loadTracker();
     let _trackPulseRev = null;
     let _trackPulseBusy = false;
     let _trackSseOk = false;
     try {
-      const es = new EventSource("/api/public/events");
-      es.onmessage = async (ev) => {
+      _trackEs = new EventSource("/api/public/events");
+      _trackEs.onmessage = async (ev) => {
+        if (_trackStopped) return;
         _trackSseOk = true;
         try {
           const p = JSON.parse(ev.data);
@@ -509,10 +525,10 @@
           _trackPulseRev = p.rev;
         } catch (_) {}
       };
-      es.onerror = () => { _trackSseOk = false; };
+      _trackEs.onerror = () => { _trackSseOk = false; };
     } catch (_) {}
-    setInterval(async () => {
-      if (_trackSseOk || _trackPulseBusy || document.hidden) return;
+    _trackPulseInterval = setInterval(async () => {
+      if (_trackStopped || _trackSseOk || _trackPulseBusy || document.hidden) return;
       _trackPulseBusy = true;
       try {
         const r = await fetch("/api/public/pulse", { cache: "no-store" });
@@ -528,9 +544,19 @@
         _trackPulseBusy = false;
       }
     }, 3000);
-    setInterval(() => {
-      if (!document.hidden) loadTracker();
+    _trackRefreshInterval = setInterval(() => {
+      if (!_trackStopped && !document.hidden) loadTracker();
     }, 15000);
+
+    window.sendDineInAlertFromBtn = function (btnEl) {
+      if (!btnEl) return;
+      return sendDineInAlert(
+        btnEl.getAttribute("data-alert-type") || "CALL_WAITER",
+        btnEl.getAttribute("data-table") || "",
+        btnEl.getAttribute("data-order-id") || "",
+        btnEl.getAttribute("data-name") || ""
+      );
+    };
 
     window.sendDineInAlert = async function (type, tableNo, orderId, customerName) {
       const statusEl = document.getElementById("dineInServiceStatus");

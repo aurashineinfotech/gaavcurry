@@ -1115,6 +1115,28 @@ app.get(["/locate", "/map"], (req, res) => {
   res.sendFile(path.join(__dirname, "public", "locate.html"));
 });
 
+function isCouponPubliclyActive(c) {
+  if (!c || c.active === false) return false;
+  if (c.expiresAt) {
+    const expStr = String(c.expiresAt).trim();
+    const expMs = /^\d{4}-\d{2}-\d{2}$/.test(expStr)
+      ? new Date(`${expStr}T23:59:59+05:30`).getTime()
+      : new Date(expStr).getTime();
+    if (Number.isFinite(expMs) && Date.now() > expMs) return false;
+  }
+  const maxUses = Number(c.maxTotalUses);
+  if (Number.isFinite(maxUses) && maxUses > 0) {
+    const codeUpper = String(c.code || "").toUpperCase();
+    const usedFromOrders = (db.orders || []).filter(
+      (o) => o && !["Cancelled", "Rejected"].includes(o.status) && String(o.couponApplied || "").toUpperCase() === codeUpper
+    ).length;
+    if (Math.max(Number(c.usedCount || 0), usedFromOrders) >= maxUses) {
+      return false;
+    }
+  }
+  return true;
+}
+
 app.get("/api/whatsapp/session-info", (req, res) => {
   const info = getClientInfo(req);
   if (!checkRateLimit("wa_session_info", info.ip, 60, 60 * 1000).allowed) {
@@ -1122,7 +1144,12 @@ app.get("/api/whatsapp/session-info", (req, res) => {
   }
 
   const phone = req.query.phone || "";
-  const session = phone ? getSession(phone) : null;
+  const k = String(req.query.k || "").trim();
+  const cleanPhone = phone ? normalizePhone(phone) : "";
+  if (cleanPhone && (!k || !verifyCustomerAccessKey(cleanPhone, k, db))) {
+    return res.status(403).json({ ok: false, error: "Invalid or missing map access link." });
+  }
+  const session = cleanPhone ? getSession(cleanPhone) : null;
   const pricing = session && session.cart.length > 0
     ? calculateCartPricing({
         items: session.cart,
@@ -1134,7 +1161,7 @@ app.get("/api/whatsapp/session-info", (req, res) => {
       })
     : null;
 
-  const activeCoupons = (db.config?.coupons || []).filter((c) => c.active !== false);
+  const activeCoupons = (db.config?.coupons || []).filter(isCouponPubliclyActive);
   // Redact street/flat details from public session-info (expose only locality & distanceKm)
   const safeLoc = session?.locationInfo
     ? {
@@ -1163,7 +1190,7 @@ app.post("/api/whatsapp/confirm-location", async (req, res) => {
       return res.status(429).json({ ok: false, error: "Too many location confirmations. Please try again later." });
     }
 
-    const { phone, lat, lng, flatAddress, couponCode } = req.body || {};
+    const { phone, k, lat, lng, flatAddress, couponCode } = req.body || {};
     if (!phone) {
       return res.status(400).json({ ok: false, error: "WhatsApp phone number is required." });
     }
@@ -1171,8 +1198,14 @@ app.post("/api/whatsapp/confirm-location", async (req, res) => {
       return res.status(400).json({ ok: false, error: "Valid map coordinates (lat, lng) are required." });
     }
 
-    // Anti-spam guard: Only allow outbound WhatsApp push if customer has an active WhatsApp chat within 24h
+    // Anti-spam & IDOR guard: Require valid ?k= signature AND active 24h WhatsApp chat
     const cleanPhone = normalizePhone(phone);
+    if (!k || !verifyCustomerAccessKey(cleanPhone, String(k).trim(), db)) {
+      return res.status(403).json({
+        ok: false,
+        error: "Invalid or expired map link. Please tap the map link sent on WhatsApp again."
+      });
+    }
     const existingThread = db.chatThreads?.[cleanPhone];
     const hasRecentChat = existingThread && Array.isArray(existingThread.messages) && existingThread.messages.some(
       (m) => m.direction === "incoming" && Date.now() - new Date(m.timestamp || 0).getTime() <= 24 * 60 * 60 * 1000
@@ -1334,7 +1367,7 @@ app.get("/api/public/menu", (req, res) => {
   }
   const enrichedMenu = (db.menu || []).map((m) => (pieceMap[m.id] ? { ...m, piecesLabel: pieceMap[m.id] } : m));
 
-  const activeCoupons = (db.config?.coupons || []).filter((c) => c.active !== false);
+  const activeCoupons = (db.config?.coupons || []).filter(isCouponPubliclyActive);
   res.json({
     ok: true,
     menu: enrichedMenu,
@@ -1414,7 +1447,7 @@ function saveCustomerAddressEntry({ phone, name, label = "Home", address, areaNa
   if (existingIdx >= 0) list.splice(existingIdx, 1);
   list.unshift(entry);
   cust.savedAddresses = list.slice(0, 5);
-  saveDb();
+  saveDb(db);
   return cust.savedAddresses;
 }
 
@@ -1497,7 +1530,7 @@ app.delete("/api/public/saved-addresses/:id", (req, res) => {
     if (cust.savedAddresses.length > 0) {
       cust.address = cust.savedAddresses[0].address;
     }
-    saveDb();
+    saveDb(db);
   }
   res.json({ ok: true, savedAddresses: cust?.savedAddresses || [] });
 });
@@ -1524,8 +1557,8 @@ app.post("/api/public/cart-sync", (req, res) => {
 
 async function applyLiveDeliveryQuoteToLocation(resolvedLoc, { address = "", lat, lng, subtotal = 0 } = {}) {
   if (!resolvedLoc || resolvedLoc.eligible === false) return resolvedLoc;
-  const activeProvider = String(db?.config?.deliveryApi?.provider || process.env.DELIVERY_PROVIDER || "").toUpperCase();
-  if (activeProvider !== "SHIPROCKET_QUICK" && !shiprocketService.getShiprocketCreds().configured) {
+  const activeProvider = String(db?.config?.deliveryApi?.provider || process.env.DELIVERY_PROVIDER || "SHIPROCKET_QUICK").toUpperCase();
+  if (activeProvider !== "SHIPROCKET_QUICK" || !shiprocketService.getShiprocketCreds().configured) {
     return resolvedLoc;
   }
   const dropLat = lat !== undefined && lat !== null && !isNaN(Number(lat)) ? Number(lat) : resolvedLoc.latitude;
@@ -1572,7 +1605,7 @@ app.post("/api/public/calculate-bill", async (req, res) => {
   }
   const { items = [], address = "", lat, lng, couponCode = "", thaliSharing = null, phone = "", orderType = "DELIVERY" } = req.body || {};
   const locInput =
-    lat !== undefined && lng !== undefined && !isNaN(Number(lat)) && !isNaN(Number(lng))
+    lat !== undefined && lat !== null && lat !== "" && lng !== undefined && lng !== null && lng !== "" && !isNaN(Number(lat)) && !isNaN(Number(lng))
       ? { latitude: Number(lat), longitude: Number(lng), address }
       : address;
 
@@ -1595,11 +1628,20 @@ app.post("/api/public/calculate-bill", async (req, res) => {
       error: "Invalid item or quantity. Quantity must be between 1 and 50."
     });
   }
-  const hasUnknownItem = items.some((it) => !(db.menu || []).some((m) => m.id === it.id));
+  const menuById = new Map((db.menu || []).map((m) => [m.id, m]));
+  const hasUnknownItem = items.some((it) => !menuById.has(it.id));
   if (hasUnknownItem) {
     return res.status(400).json({
       ok: false,
       error: "One or more selected menu items are invalid or no longer available."
+    });
+  }
+  const soldOutItem = items.map((it) => menuById.get(it.id)).find((m) => m && (!m.inStock || Number(m.price) <= 0));
+  if (soldOutItem) {
+    return res.status(400).json({
+      ok: false,
+      soldOutItemId: soldOutItem.id,
+      error: `"${soldOutItem.name}" is currently sold out. Please remove it from your cart.`
     });
   }
 
@@ -1916,7 +1958,7 @@ app.post("/api/public/web-order", async (req, res) => {
       });
     }
     const locInput =
-      lat !== undefined && lng !== undefined && !isNaN(Number(lat)) && !isNaN(Number(lng))
+      lat !== undefined && lat !== null && lat !== "" && lng !== undefined && lng !== null && lng !== "" && !isNaN(Number(lat)) && !isNaN(Number(lng))
         ? { latitude: Number(lat), longitude: Number(lng), address: cleanAddr }
         : cleanAddr;
 
@@ -1943,11 +1985,20 @@ app.post("/api/public/web-order", async (req, res) => {
       error: "Invalid item or quantity. Quantity must be between 1 and 50."
     });
   }
-  const hasUnknownItem = items.some((it) => !(db.menu || []).some((m) => m.id === it.id));
+  const webMenuById = new Map((db.menu || []).map((m) => [m.id, m]));
+  const hasUnknownItem = items.some((it) => !webMenuById.has(it.id));
   if (hasUnknownItem) {
     return res.status(400).json({
       ok: false,
       error: "One or more selected menu items are invalid or no longer available."
+    });
+  }
+  const soldOutWebItem = items.map((it) => webMenuById.get(it.id)).find((m) => m && (!m.inStock || Number(m.price) <= 0));
+  if (soldOutWebItem) {
+    return res.status(400).json({
+      ok: false,
+      soldOutItemId: soldOutWebItem.id,
+      error: `"${soldOutWebItem.name}" just went out of stock. Please remove it from your cart.`
     });
   }
 
@@ -3326,7 +3377,7 @@ app.post("/api/admin/whatsapp-config", requireAdmin, (req, res) => {
   }
 
   syncWhatsAppConfigToEnv();
-  saveDb();
+  saveDb(db);
 
   addAuditLog({
     action: "WHATSAPP_API_CONFIG_UPDATED",
@@ -3380,7 +3431,7 @@ app.delete("/api/admin/whatsapp-config", requireAdmin, (req, res) => {
     updatedAt: new Date().toISOString()
   };
   syncWhatsAppConfigToEnv();
-  saveDb();
+  saveDb(db);
 
   addAuditLog({
     action: "WHATSAPP_API_CONFIG_CLEARED",
@@ -3466,7 +3517,7 @@ app.post("/api/admin/delivery-config", requireAdmin, (req, res) => {
   };
 
   syncDeliveryConfigToEnv();
-  saveDb();
+  saveDb(db);
 
   addAuditLog({
     action: "DELIVERY_PARTNER_CONFIG_UPDATED",
@@ -3521,7 +3572,7 @@ app.delete("/api/admin/delivery-config", requireAdmin, (req, res) => {
     updatedAt: new Date().toISOString()
   };
   syncDeliveryConfigToEnv();
-  saveDb();
+  saveDb(db);
 
   addAuditLog({
     action: "DELIVERY_PARTNER_CONFIG_CLEARED",
@@ -3701,9 +3752,18 @@ app.patch("/api/config", requireAdmin, (req, res) => {
   syncPaymentConfigToEnv();
   saveDb(db);
   if (typeof global.__broadcastLivePulse === "function") global.__broadcastLivePulse();
+  const safeCfg = { ...db.config };
+  delete safeCfg.ownerPin;
+  delete safeCfg.staffPin;
+  delete safeCfg.invoiceSigningSecret;
+  delete safeCfg.cashfreeSecretKey;
+  delete safeCfg.razorpayKeySecret;
+  delete safeCfg.razorpayWebhookSecret;
+  delete safeCfg.whatsappApi;
+  delete safeCfg.deliveryApi;
   res.json({
     ok: true,
-    config: db.config,
+    config: safeCfg,
     operatingStatus: getOperatingStatus(db.config)
   });
 });
@@ -4453,7 +4513,7 @@ app.post("/api/orders/:orderId/undo-paid", async (req, res) => {
   res.json({ ok: true, order: out.order });
 });
 
-app.put("/api/orders/:orderId", async (req, res) => {
+app.put("/api/orders/:orderId", requireAdmin, async (req, res) => {
   const { orderId } = req.params;
   const order = db.orders.find((o) => o.orderId === orderId);
   if (!order) return res.status(404).json({ ok: false, error: "Order not found." });
@@ -5089,7 +5149,7 @@ app.get("/api/reports/items/export", requireAdmin, async (req, res) => {
 });
 
 // ================= OWNER DASHBOARD: STORE CONTROLS (PAUSE / RESUME / TOGGLE) =================
-app.post("/api/store/pause", (req, res) => {
+app.post("/api/store/pause", requireAdmin, (req, res) => {
   const { minutes, autoResumeIso, exactTime, exactDate, reason = "Kitchen Rush", pauseChannels } = req.body;
   let targetMs = Date.now();
 
@@ -5151,7 +5211,7 @@ app.post("/api/store/pause", (req, res) => {
   res.json({ ok: true, pausedUntil, pausedChannels: ch, operatingStatus: opStatus, minsLeft: opStatus.minsLeft });
 });
 
-app.post("/api/store/resume", (req, res) => {
+app.post("/api/store/resume", requireAdmin, (req, res) => {
   delete db.config.pausedUntil;
   delete db.config.pauseReason;
   delete db.config.pausedChannels;
@@ -5169,7 +5229,7 @@ app.post("/api/store/resume", (req, res) => {
   res.json({ ok: true, operatingStatus: opStatus });
 });
 
-app.post("/api/store/toggle", (req, res) => {
+app.post("/api/store/toggle", requireAdmin, (req, res) => {
   db.config.shopOpen = !db.config.shopOpen;
   if (!db.config.shopOpen) {
     delete db.config.pausedUntil;
@@ -5455,6 +5515,12 @@ app.patch("/api/menu/:itemId", (req, res) => {
   ];
 
   const prevPrice = Number(item.price) || 0;
+  if (req.body.price !== undefined) {
+    const parsedPrice = Number(req.body.price);
+    if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
+      return res.status(400).json({ ok: false, error: "Invalid price (must be a non-negative number)." });
+    }
+  }
   updatable.forEach((field) => {
     if (req.body[field] !== undefined) {
       item[field] = field === "price" ? Number(req.body[field]) : req.body[field];
@@ -5620,7 +5686,7 @@ app.delete("/api/menu/:itemId", requireAdmin, (req, res) => {
 });
 
 // ================= ORDER DELETION / CANCELLATION (AUTO-CANCELS BORZO & NOTIFIES CUSTOMER) =================
-app.delete("/api/orders/:orderId", async (req, res) => {
+app.delete("/api/orders/:orderId", requireAdmin, async (req, res) => {
   const { orderId } = req.params;
   const order = db.orders.find((o) => o.orderId === orderId);
   if (!order) {
@@ -5788,7 +5854,7 @@ app.post("/api/customers", (req, res) => {
   if (!db.customers) db.customers = [];
 
   const existingIdx = db.customers.findIndex((c) => normalizePhone(c.phone) === cleanPhone);
-  const profile = { phone: cleanPhone, name: name.trim(), address: address.trim(), landmark: landmark.trim(), notes: notes.trim(), tag };
+  const profile = { phone: cleanPhone, name: name.trim(), address: address.trim(), landmark: landmark.trim(), notes: notes.trim(), tag, manuallyAdded: true };
 
   if (existingIdx >= 0) {
     db.customers[existingIdx] = Object.assign(db.customers[existingIdx], profile);
@@ -5857,9 +5923,14 @@ app.get("/api/delivery-areas", (req, res) => {
 app.post("/api/delivery-areas", requireAdmin, (req, res) => {
   const { name, distanceKm = 3, charge = 30, slab = "0–3 km" } = req.body;
   if (!name) return res.status(400).json({ ok: false, error: "Area name is required." });
+  const distNum = Number(distanceKm);
+  const chargeNum = Number(charge);
+  if (!Number.isFinite(distNum) || distNum < 0 || !Number.isFinite(chargeNum) || chargeNum < 0) {
+    return res.status(400).json({ ok: false, error: "Distance and charge must be valid non-negative numbers." });
+  }
 
   const id = name.toLowerCase().replace(/[^a-z0-9]/g, "_").slice(0, 20) + "_" + Math.floor(100 + Math.random() * 900);
-  const newArea = { id, name: name.trim(), distanceKm: Number(distanceKm), slab, charge: Number(charge) };
+  const newArea = { id, name: name.trim(), distanceKm: distNum, slab, charge: chargeNum };
   if (!db.config.deliveryAreas) db.config.deliveryAreas = [];
   db.config.deliveryAreas.push(newArea);
   saveDb(db);
@@ -5873,6 +5944,12 @@ app.put("/api/delivery-areas/:id", requireAdmin, (req, res) => {
   if (!area) return res.status(404).json({ ok: false, error: "Area not found." });
 
   const { name, distanceKm, charge, slab } = req.body;
+  if (distanceKm !== undefined && (!Number.isFinite(Number(distanceKm)) || Number(distanceKm) < 0)) {
+    return res.status(400).json({ ok: false, error: "Distance must be a non-negative number." });
+  }
+  if (charge !== undefined && (!Number.isFinite(Number(charge)) || Number(charge) < 0)) {
+    return res.status(400).json({ ok: false, error: "Charge must be a non-negative number." });
+  }
   if (name) area.name = name.trim();
   if (distanceKm !== undefined) area.distanceKm = Number(distanceKm);
   if (charge !== undefined) area.charge = Number(charge);
@@ -6225,7 +6302,7 @@ app.post("/api/automations", requireAdmin, (req, res) => {
   });
 });
 
-app.post("/api/automations/test/:rule", async (req, res) => {
+app.post("/api/automations/test/:rule", requireAdmin, async (req, res) => {
   const { rule } = req.params;
   let testMessage = "";
   if (rule === "autoBorzoDispatch") {
@@ -6496,13 +6573,17 @@ app.post("/api/webhooks/whatsapp", async (req, res) => {
       }
     }
 
+    let mediaAlreadyDeduped = false;
     // Handle incoming WhatsApp Media (e.g., GPay/PhonePe Payment Screenshot, Document, or Voice Note)
     if (incomingMediaObj) {
       const incomingWamid = msg?.id || body?.wamid || null;
       if (incomingWamid && hasProcessedWamid(incomingWamid)) {
         return res.status(200).json({ ok: true, duplicateIgnored: true, wamid: incomingWamid });
       }
-      if (incomingWamid) markProcessedWamid(incomingWamid);
+      if (incomingWamid) {
+        markProcessedWamid(incomingWamid);
+        mediaAlreadyDeduped = true;
+      }
 
       let savedMediaUrl = "";
       const waToken = process.env.WHATSAPP_ACCESS_TOKEN;
@@ -6591,14 +6672,14 @@ app.post("/api/webhooks/whatsapp", async (req, res) => {
 
     // 3. Deduplicate retried Meta WhatsApp webhook deliveries by wamid
     const incomingWamid = msg?.id || body?.wamid || null;
-    if (incomingWamid && hasProcessedWamid(incomingWamid)) {
+    if (!mediaAlreadyDeduped && incomingWamid && hasProcessedWamid(incomingWamid)) {
       return res.status(200).json({
         ok: true,
         duplicateIgnored: true,
         wamid: incomingWamid
       });
     }
-    if (incomingWamid) {
+    if (!mediaAlreadyDeduped && incomingWamid) {
       markProcessedWamid(incomingWamid);
     }
 
@@ -6845,7 +6926,7 @@ app.post("/api/integrations/borzo/calculate", (req, res) => {
 });
 
 // Shiprocket Quick Delivery Cancellation Endpoint
-app.post("/api/orders/:orderId/cancel-delivery", async (req, res) => {
+app.post("/api/orders/:orderId/cancel-delivery", requireAdmin, async (req, res) => {
   const { orderId } = req.params;
   const order = db.orders.find((o) => o.orderId === orderId);
   if (!order) {

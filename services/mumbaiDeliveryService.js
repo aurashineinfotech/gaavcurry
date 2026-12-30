@@ -410,30 +410,37 @@ function resolveMumbaiLocation(input, subtotal = 0, options = {}) {
     }
   }
 
-  // Case 4: Keyword search against Mumbai MMR & Outer localities (check longer/more specific keywords first)
+  // Case 4: Keyword search against Mumbai MMR & Outer localities (longest/most specific keyword wins)
+  let bestLocMatch = null;
+  let bestKwLen = 0;
   for (const loc of MUMBAI_LOCALITIES) {
     for (const kw of loc.keywords) {
-      if (text.includes(kw)) {
-        const eligible = loc.distanceKm <= maxRadiusKm;
-        const del = calculateDeliveryCharge(loc.distanceKm, subtotal, options);
-        return {
-          eligible,
-          maxRadiusKm,
-          locality: loc.name,
-          distanceKm: loc.distanceKm,
-          slab: del.slab,
-          deliveryCharge: eligible ? del.charge : 0,
-          isFreeDelivery: eligible ? del.isFree : false,
-          standardCharge: del.standardCharge,
-          latitude: loc.lat,
-          longitude: loc.lng,
-          address: rawStr,
-          formattedSummary: eligible
-            ? `${loc.name} (${loc.distanceKm} km from Chandivali • Delivery: ${del.isFree ? "FREE" : "₹" + del.charge})`
-            : `❌ ${loc.name} (${loc.distanceKm} km from Chandivali) is outside our ${maxRadiusKm} km delivery radius`
-        };
+      if (text.includes(kw) && kw.length > bestKwLen) {
+        bestLocMatch = loc;
+        bestKwLen = kw.length;
       }
     }
+  }
+  if (bestLocMatch) {
+    const loc = bestLocMatch;
+    const eligible = loc.distanceKm <= maxRadiusKm;
+    const del = calculateDeliveryCharge(loc.distanceKm, subtotal, options);
+    return {
+      eligible,
+      maxRadiusKm,
+      locality: loc.name,
+      distanceKm: loc.distanceKm,
+      slab: del.slab,
+      deliveryCharge: eligible ? del.charge : 0,
+      isFreeDelivery: eligible ? del.isFree : false,
+      standardCharge: del.standardCharge,
+      latitude: loc.lat,
+      longitude: loc.lng,
+      address: rawStr,
+      formattedSummary: eligible
+        ? `${loc.name} (${loc.distanceKm} km from Chandivali • Delivery: ${del.isFree ? "FREE" : "₹" + del.charge})`
+        : `❌ ${loc.name} (${loc.distanceKm} km from Chandivali) is outside our ${maxRadiusKm} km delivery radius`
+    };
   }
 
   // Case 5: Known general keywords (exceeds 10 km radius -> require specific area/pin)

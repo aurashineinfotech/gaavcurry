@@ -1139,12 +1139,12 @@ function calculateCartPricing({
 
   let sharingExtra = 0;
   let sharingLabel = null;
-  if (hasThali && thaliSharing === "VEG_SHARING") {
-    sharingExtra = config.thaliSharingVegExtra || 100;
-    sharingLabel = `Veg Thali Sharing Extra (+₹${sharingExtra})`;
-  } else if (hasThali && thaliSharing === "NONVEG_SHARING") {
+  if (hasThali && (thaliSharing === "NONVEG_SHARING" || (thaliSharing === "VEG_SHARING" && hasNonVegThali))) {
     sharingExtra = config.thaliSharingNonVegExtra || 150;
     sharingLabel = `Non-Veg / Fish Thali Sharing Extra (+₹${sharingExtra})`;
+  } else if (hasThali && thaliSharing === "VEG_SHARING") {
+    sharingExtra = config.thaliSharingVegExtra || 100;
+    sharingLabel = `Veg Thali Sharing Extra (+₹${sharingExtra})`;
   }
 
   const subtotal = itemsSubtotal + sharingExtra;
@@ -1229,7 +1229,11 @@ function calculateCartPricing({
         couponApplied = foundCoupon.code;
         const val = Number(foundCoupon.discountValue) || 0;
         if (foundCoupon.discountType === "PERCENT" && val > 0) {
-          couponDiscount = Math.min(subtotal, Math.round((subtotal * val) / 100));
+          let pctDisc = Math.round((subtotal * val) / 100);
+          if (Number(foundCoupon.maxDiscount) > 0) {
+            pctDisc = Math.min(pctDisc, Number(foundCoupon.maxDiscount));
+          }
+          couponDiscount = Math.min(subtotal, pctDisc);
         } else if (foundCoupon.discountType === "FLAT" && val > 0) {
           couponDiscount = Math.min(subtotal, val);
         }
@@ -1246,7 +1250,18 @@ function calculateCartPricing({
   const freeDeliveryThreshold = typeof config.freeDeliveryThreshold === "number" ? config.freeDeliveryThreshold : (Number(config.freeDeliveryThreshold) || 499);
   const freeDeliveryMaxKm = typeof config.freeDeliveryMaxKm === "number" ? config.freeDeliveryMaxKm : (Number(config.freeDeliveryMaxKm) || 6);
 
-  const locFinal = (locInput && typeof locInput === "object" && locInput.isLiveQuote && typeof locInput.deliveryCharge === "number")
+  const isFixedZeroLoc = locInput && typeof locInput === "object" && locInput.eligible === true && locInput.distanceKm === 0 && locInput.deliveryCharge === 0 && !locInput.latitude && !locInput.longitude;
+  const maxDeliveryRadiusKm = Math.min(10, Number(config.deliveryRadiusKm) || 10);
+  const locFinal = isFixedZeroLoc
+    ? {
+        eligible: true,
+        locality: locInput.locality || "Counter / Takeaway",
+        distanceKm: 0,
+        deliveryCharge: 0,
+        standardCharge: 0,
+        isFreeDelivery: true
+      }
+    : (locInput && typeof locInput === "object" && locInput.isLiveQuote && typeof locInput.deliveryCharge === "number")
     ? {
         ...locInput,
         standardCharge: typeof locInput.standardCharge === "number" ? locInput.standardCharge : locInput.deliveryCharge,
@@ -1255,7 +1270,8 @@ function calculateCartPricing({
     : resolveMumbaiLocation(locInput, subtotal, {
         freeDeliveryEnabled,
         freeDeliveryThreshold,
-        freeDeliveryMaxKm
+        freeDeliveryMaxKm,
+        maxDeliveryRadiusKm
       });
 
   const deliveryCharge = subtotal > 0 ? locFinal.deliveryCharge : 0;

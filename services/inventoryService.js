@@ -151,6 +151,8 @@ function autoBuildRecipeForDish(dish) {
   }
 
   if (/\bpuri\b/i.test(nm) && !nm.includes("bhaji") && !nm.includes("aamras")) { add("ING-PCS-PURI", pcsCount || 5); }
+  else if (/\bchapati\b/i.test(nm)) { add("ING-PCS-CHAPATI", pcsCount || 1); }
+  else if (/\bbhaka?ri\b/i.test(nm)) { add("ING-PCS-BHAKARI", pcsCount || 1); }
   else if (nm.includes("kombdi vade")) { add("ING-PCS-VADE", pcsCount || 5); }
   else if (nm.includes("paratha")) { add("ING-PCS-PARATHA", 1); }
   else if (nm.includes("sabudana vada")) { add("ING-PCS-SABUVADA", pcsCount || 2); }
@@ -162,28 +164,29 @@ function autoBuildRecipeForDish(dish) {
   else if (nm.includes("bangda")) { add("ING-BANGDA", pcsCount || 1); }
   else if (nm.includes("bombil")) { add("ING-BOMBIL", pcsCount || 2); }
   else if (nm.includes("mandeli")) { add("ING-MANDELI", pcsCount || 10); }
-  else if (nm.includes("prawn")) {
-    const p = pcsCount || (nm.includes("garlic") || nm.includes("chilly") || nm.includes("manchurian") ? 10 : nm.includes("koliwada") || nm.includes("biryani") || nm.includes("bhat") ? 8 : 6);
-    add("ING-PCS-PRAWNS", p);
-  }
-  else if (/\begg\b|\bomlette\b|\bhalf fry\b/i.test(nm)) {
-    const eggs = pcsCount || (nm.includes("single") ? 1 : nm.includes("ghotala") ? 3 : 2);
-    add("ING-EGGS", eggs);
-  }
-  else if (nm.includes("mutton")) {
-    const mPcs = nm.includes("soup") ? 2 : nm.includes("full") ? 10 : (pcsCount || 6);
-    add("ING-PCS-MUTTON", mPcs);
-  }
-  else if (nm.includes("chicken")) {
-    const cPcs = nm.includes("soup") ? 2 : nm.includes("kheema") ? 0 : nm.includes("crispy") ? 15 : nm.includes("pakoda") ? 8 : nm.includes("full") ? 10 : (nm.includes("chilly") || nm.includes("manchurian") || nm.includes("schezwan") || nm.includes("65") ? 10 : (pcsCount || 6));
-    if (cPcs > 0) add("ING-PCS-CHICKEN", cPcs);
-  }
-  else if (nm.includes("paneer") && !nm.includes("paratha")) {
-    const pnPcs = pcsCount || (nm.includes("crispy") ? 12 : (nm.includes("pakoda") || nm.includes("koliwada") || nm.includes("kurkure")) ? 6 : (nm.includes("chilly") || nm.includes("schezwan") || nm.includes("65")) ? 10 : 8);
-    add("ING-PCS-PANEER", pnPcs);
-  }
   else if (/veg pakoda|veg manchurian|mushroom chilly/i.test(nm) && !nm.includes("rice") && !nm.includes("noodle")) {
     add("ING-PCS-VEGBALLS", pcsCount || 8);
+  } else {
+    if (nm.includes("prawn")) {
+      const p = pcsCount || (nm.includes("garlic") || nm.includes("chilly") || nm.includes("manchurian") ? 10 : nm.includes("koliwada") || nm.includes("biryani") || nm.includes("bhat") ? 8 : 6);
+      add("ING-PCS-PRAWNS", p);
+    }
+    if (/\begg\b|\bomlette\b|\bhalf fry\b/i.test(nm)) {
+      const eggs = pcsCount || (nm.includes("single") ? 1 : nm.includes("ghotala") ? 3 : 2);
+      add("ING-EGGS", eggs);
+    }
+    if (nm.includes("mutton")) {
+      const mPcs = nm.includes("soup") ? 2 : nm.includes("full") ? 10 : (pcsCount || 6);
+      add("ING-PCS-MUTTON", mPcs);
+    }
+    if (nm.includes("chicken")) {
+      const cPcs = nm.includes("soup") ? 2 : nm.includes("kheema") ? 0 : nm.includes("crispy") ? 15 : nm.includes("pakoda") ? 8 : nm.includes("full") ? 10 : (nm.includes("chilly") || nm.includes("manchurian") || nm.includes("schezwan") || nm.includes("65") ? 10 : (pcsCount || 6));
+      if (cPcs > 0) add("ING-PCS-CHICKEN", cPcs);
+    }
+    if (nm.includes("paneer") && !nm.includes("paratha")) {
+      const pnPcs = pcsCount || (nm.includes("crispy") ? 12 : (nm.includes("pakoda") || nm.includes("koliwada") || nm.includes("kurkure")) ? 6 : (nm.includes("chilly") || nm.includes("schezwan") || nm.includes("65")) ? 10 : 8);
+      add("ING-PCS-PANEER", pnPcs);
+    }
   }
 
   return [...map.entries()].map(([ingredientId, quantity]) => ({ ingredientId, quantity }));
@@ -367,6 +370,8 @@ function deductInventoryForOrder(order, opts = {}) {
       const latest = getLatestIng.get(ingId);
       const prevStock = Number(latest?.current_stock ?? 0);
       const nextStock = Math.max(0, Number((prevStock - usedQty).toFixed(3)));
+      const actualDeducted = Number((prevStock - nextStock).toFixed(3));
+      if (actualDeducted <= 0) return;
       updStock.run(nextStock, now, ingId);
 
       const movId = `MOV-${Date.now()}-${Math.floor(Math.random() * 100000)}`;
@@ -374,7 +379,7 @@ function deductInventoryForOrder(order, opts = {}) {
         movId,
         ingId,
         ingName,
-        -usedQty,
+        -actualDeducted,
         nextStock,
         order.orderId,
         dishId,
@@ -388,7 +393,7 @@ function deductInventoryForOrder(order, opts = {}) {
         ingredientId: ingId,
         ingredientName: ingName,
         dishName,
-        usedQty,
+        usedQty: actualDeducted,
         unit: ingUnit,
         balanceAfter: nextStock
       });
@@ -405,7 +410,8 @@ function deductInventoryForOrder(order, opts = {}) {
       if (!dishId) continue;
 
       const isDineInOrder = order.orderType === "DINE_IN";
-      const itemBreadChoice = String(item.thaliBread || order.thaliBread || "").toUpperCase();
+      const isThaliItem = Boolean(item.isThali || String(dishId).startsWith("THA-") || /\bthali\b/i.test(String(item.name || "")));
+      const itemBreadChoice = isThaliItem ? String(item.thaliBread || order.thaliBread || "").toUpperCase() : "";
       let breadDeducted = false;
 
       const recipes = getRecipe.all(dishId);
@@ -746,9 +752,9 @@ function getInventoryOverview({ period = "today", ingredientId = "" } = {}) {
     .all();
 
   const findIng = (id) => ingredients.find((i) => i.id === id);
-  const chicken = findIng("ING-CHICKEN");
-  const paneer = findIng("ING-PANEER");
-  const mutton = findIng("ING-MUTTON");
+  const chicken = findIng("ING-PCS-CHICKEN") || findIng("ING-CHICKEN");
+  const paneer = findIng("ING-PCS-PANEER") || findIng("ING-PANEER");
+  const mutton = findIng("ING-PCS-MUTTON") || findIng("ING-MUTTON");
 
   return {
     summary: {

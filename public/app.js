@@ -926,7 +926,7 @@ function applyRolePermissionsUI(role = "ADMIN") {
   if (roleIcon) roleIcon.textContent = isStaff ? "👨‍🍳" : "👑";
   if (roleLabel) roleLabel.textContent = isStaff ? "Staff" : "Admin";
 
-  if (isStaff && state.activeTab === "analytics") {
+  if (isStaff && ["analytics", "reports"].includes(state.activeTab)) {
     switchTab("orders");
   }
 }
@@ -1977,7 +1977,12 @@ function updateBadges() {
     if (state.authRole === "STAFF") {
       pulseRev.textContent = "—";
     } else {
-      const todayDelivered = state.orders.filter((o) => o.status === "Delivered");
+      const todayDelivered = state.orders.filter((o) => {
+        if (o.status !== "Delivered") return false;
+        if (!o.createdAt) return true;
+        const ordDateStr = new Date(o.createdAt).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+        return ordDateStr === todayIstStr;
+      });
       const todayRevenue = todayDelivered.reduce((sum, o) => sum + (o.total || 0), 0);
       pulseRev.textContent = `₹${todayRevenue.toLocaleString("en-IN")}`;
     }
@@ -2117,7 +2122,7 @@ function initTopbarAutoHide() {
 }
 
 window.switchTab = function (tabName) {
-  if (tabName === "analytics" && state.authRole === "STAFF") {
+  if (["analytics", "reports"].includes(tabName) && state.authRole === "STAFF") {
     tabName = "orders";
   }
   state.activeTab = tabName;
@@ -3410,7 +3415,7 @@ window.handleNewChatSubmit = async function (e) {
     if (res.ok && data.ok) {
       closeNewChatModal();
       await loadChatThreads();
-      selectChatThread(phone);
+      selectChatThread(data.thread?.phone || phone);
     } else {
       alert(`⚠️ Could not start chat: ${data.error || "Unknown error"}`);
     }
@@ -3747,7 +3752,10 @@ function collectDishModalRecipeItems(containerId) {
 
 window.openCreateDishModal = function () {
   const cEl = document.getElementById("newDishCuisine");
-  if (cEl && state.menuCuisine && state.menuCuisine !== "ALL") cEl.value = state.menuCuisine;
+  if (cEl) {
+    const hasOpt = state.menuCuisine && state.menuCuisine !== "ALL" && Array.from(cEl.options).some((o) => o.value === state.menuCuisine);
+    cEl.value = hasOpt ? state.menuCuisine : "Maharashtrian";
+  }
   populateDishSubCatOptions("newDishCuisine", "newDishSubCategory");
   const box = document.getElementById("newDishRecipeRows");
   if (box) box.innerHTML = "";
@@ -4413,8 +4421,10 @@ window.updatePolicyBillPreview = function () {
   const sampleKm = 2.5; // Powai is 2.5 km (base charge ₹35)
 
   const freeEnabled = document.getElementById("policyFreeDeliveryToggle")?.checked ?? true;
-  const freeThreshold = Number(document.getElementById("globalFreeThreshold")?.value) || 499;
-  const freeMaxKm = Number(document.getElementById("policyFreeMaxKm")?.value) || 6;
+  const rawFreeThresh = document.getElementById("globalFreeThreshold")?.value;
+  const freeThreshold = (rawFreeThresh !== undefined && rawFreeThresh !== "" && Number.isFinite(Number(rawFreeThresh))) ? Number(rawFreeThresh) : 499;
+  const rawFreeMaxKm = document.getElementById("policyFreeMaxKm")?.value;
+  const freeMaxKm = (rawFreeMaxKm !== undefined && rawFreeMaxKm !== "" && Number.isFinite(Number(rawFreeMaxKm))) ? Number(rawFreeMaxKm) : 6;
 
   const isFreeDelivery = freeEnabled && sampleKm <= freeMaxKm && sampleSubtotal >= freeThreshold;
   const deliveryFee = isFreeDelivery ? 0 : 35;
@@ -4423,7 +4433,8 @@ window.updatePolicyBillPreview = function () {
   const packCharge = packEnabled ? (Number(document.getElementById("globalPackingCharge")?.value) || 0) : 0;
 
   const gstEnabled = document.getElementById("policyGstToggle")?.checked ?? false;
-  const gstRate = Number(document.getElementById("policyGstRate")?.value) || 5;
+  const rawGstRate = document.getElementById("policyGstRate")?.value;
+  const gstRate = (rawGstRate !== undefined && rawGstRate !== "" && Number.isFinite(Number(rawGstRate))) ? Number(rawGstRate) : 5;
   const gstType = document.getElementById("policyGstType")?.value || "EXCLUSIVE";
 
   const taxableAmount = sampleSubtotal + packCharge;
@@ -5046,8 +5057,8 @@ window.saveBillingAndTaxSettings = async function () {
     });
     if (res.ok) {
       alert("✅ Billing, Tax & Delivery Policy updated successfully!");
-      await loadDeliveryZones();
       await fetchBootstrap();
+      await loadDeliveryZones();
     } else {
       const err = await res.json();
       alert("⚠️ Failed to update policy: " + (err.error || "Server error"));
@@ -5127,7 +5138,7 @@ function renderCouponsVouchers() {
         <div class="voucher-footer">
           <span>Min Cart: <strong>₹${c.minOrder || 0}</strong></span>
           <div style="display:flex; gap:6px;">
-            <button class="btn-tbl-action" onclick="openEditCouponModal('${escapeHtml(c.code)}')">✏️ Edit</button>
+            <button class="btn-tbl-action admin-only-el" onclick="openEditCouponModal('${escapeHtml(c.code)}')">✏️ Edit</button>
             <button class="btn-tbl-action" onclick="navigator.clipboard?.writeText('${escapeHtml(c.code)}'); alert('Copied coupon: ${escapeHtml(c.code)}');">📋 Copy</button>
           </div>
         </div>
@@ -5161,7 +5172,7 @@ function renderCouponsTable() {
         </td>
         <td>
           <div style="display:flex; gap:6px; align-items:center;" class="admin-only-el">
-            <button class="btn-tbl-action" onclick="openEditCouponModal('${escapeHtml(c.code)}')">✏️ Edit</button>
+            <button class="btn-tbl-action admin-only-el" onclick="openEditCouponModal('${escapeHtml(c.code)}')">✏️ Edit</button>
             <button class="btn-tbl-action" style="color:#ef4444;" onclick="deleteCoupon('${escapeHtml(c.code)}')">🗑️ Delete</button>
           </div>
         </td>
@@ -6249,7 +6260,7 @@ function renderKdsBoard() {
   const box = document.getElementById("kdsBoardContainer");
   if (!box) return;
   const active = (state.orders || []).filter(
-    (o) => !["Delivered", "Cancelled", "Rejected"].includes(o.status)
+    (o) => !["Payment Pending", "Payment Verification Pending", "Scheduled", "Delivered", "Cancelled", "Rejected"].includes(o.status)
   );
   if (active.length === 0) {
     box.innerHTML = `<div style="grid-column:1/-1; background:#fff; border:1px solid #e2e8f0; border-radius:14px; padding:32px; text-align:center; color:#64748b; font-weight:700;">👨‍🍳 Kitchen KDS Queue is Clear! Waiting for new live orders...</div>`;
@@ -6280,7 +6291,7 @@ function renderKdsBoard() {
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">
           ${o.status === "Order Received"
-            ? `<button class="btn-tbl-action" style="flex:1; background:#0284c7; color:#fff; font-weight:800; padding:8px;" onclick="quickUpdateStatus('${o.orderId}', 'Preparing')">👨‍🍳 Start Cooking</button>`
+            ? `<button class="btn-tbl-action" style="flex:1; background:#0284c7; color:#fff; font-weight:800; padding:8px;" onclick="acknowledgeOrderBell('${o.orderId}'); quickUpdateStatus('${o.orderId}', 'Preparing')">👨‍🍳 Start Cooking</button>`
             : o.status === "Preparing"
             ? (o.orderType === "DINE_IN"
               ? `<button class="btn-tbl-action" style="flex:1; background:#059669; color:#fff; font-weight:800; padding:8px;" onclick="quickUpdateStatus('${o.orderId}', 'Delivered')">✅ Served</button>`
@@ -7193,11 +7204,13 @@ window.switchReportSubTab = function (sub) {
 };
 
 window.downloadMoneyReportExcel = function () {
-  window.location.href = `/api/reports/money/export?${getReportQueryParams()}`;
+  const tok = encodeURIComponent(sessionStorage.getItem("gc_owner_token") || "");
+  window.location.href = `/api/reports/money/export?${getReportQueryParams()}&token=${tok}`;
 };
 
 window.downloadItemReportExcel = function () {
-  window.location.href = `/api/reports/items/export?${getReportQueryParams()}`;
+  const tok = encodeURIComponent(sessionStorage.getItem("gc_owner_token") || "");
+  window.location.href = `/api/reports/items/export?${getReportQueryParams()}&token=${tok}`;
 };
 
 window.loadReportsView = async function () {
@@ -8028,7 +8041,7 @@ document.addEventListener("keydown", (e) => {
     switchTab("inventory");
   } else if (e.key === "F9") {
     e.preventDefault();
-    switchTab("reports");
+    if (state.authRole !== "STAFF") switchTab("reports");
   } else if (e.key === "Escape") {
     closeRapidPosModal();
     closeCreateCustomerModal();

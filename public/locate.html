@@ -406,6 +406,11 @@
 
     const urlParams = new URLSearchParams(window.location.search);
     const initialPhone = (urlParams.get("phone") || "").replace(/\D/g, "");
+    const initialKey = (urlParams.get("k") || "").trim();
+
+    function esc(s) {
+      return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
 
     let map = null;
     let pinMarker = null;
@@ -485,7 +490,7 @@
 
     async function loadSessionAndCoupons() {
       try {
-        const res = await fetch(`/api/whatsapp/session-info?phone=${encodeURIComponent(initialPhone)}`);
+        const res = await fetch(`/api/whatsapp/session-info?phone=${encodeURIComponent(initialPhone)}&k=${encodeURIComponent(initialKey)}`);
         const data = await res.json();
         if (data.ok) {
           if (data.botWhatsappNumber) {
@@ -505,11 +510,11 @@
             couponSel.innerHTML = `<option value="">-- No Coupon Selected --</option>` +
               data.coupons.map((c) => {
                 const label = (c.discountType === "FREE_ITEM" || !c.discountValue || Number(c.discountValue) <= 0)
-                  ? `${c.code} — 🎁 FREE ${c.freeItem || "Complimentary Dish"} (Min ₹${c.minOrder || 0})`
+                  ? `${esc(c.code)} — 🎁 FREE ${esc(c.freeItem || "Complimentary Dish")} (Min ₹${Number(c.minOrder) || 0})`
                   : (c.discountType === "PERCENT"
-                      ? `${c.code} — ${c.discountValue}% OFF (Min ₹${c.minOrder || 0})`
-                      : `${c.code} — Flat ₹${c.discountValue} OFF (Min ₹${c.minOrder || 0})`);
-                return `<option value="${c.code}" ${data.appliedCoupon === c.code ? "selected" : ""}>${label}</option>`;
+                      ? `${esc(c.code)} — ${Number(c.discountValue) || 0}% OFF (Min ₹${Number(c.minOrder) || 0})`
+                      : `${esc(c.code)} — Flat ₹${Number(c.discountValue) || 0} OFF (Min ₹${Number(c.minOrder) || 0})`);
+                return `<option value="${esc(c.code)}" ${data.appliedCoupon === c.code ? "selected" : ""}>${label}</option>`;
               }).join("");
           }
 
@@ -596,7 +601,7 @@
           const target = [Number(data.latitude), Number(data.longitude)];
           pinMarker.setLatLng(target);
           pinMarker.bindPopup(
-            `<strong>${data.eligible ? "✅ Eligible" : "❌ Outside 10 km"}</strong><br/>${data.locality} (${data.distanceKm} km)`
+            `<strong>${data.eligible ? "✅ Eligible" : "❌ Outside 10 km"}</strong><br/>${esc(data.locality)} (${Number(data.distanceKm) || 0} km)`
           ).openPopup();
           routeLine.setLatLngs([[KITCHEN_COORDS.lat, KITCHEN_COORDS.lng], target]);
           routeLine.setStyle({ color: data.eligible ? "#16a34a" : "#dc2626" });
@@ -611,18 +616,18 @@
           verdictTitle.textContent = "✅ ELIGIBLE FOR DELIVERY (Within 10 km)";
           verdictBadge.textContent = `${data.distanceKm} km / ${data.maxRadiusKm} km`;
           verdictMeta.innerHTML = `
-            📍 <strong>Detected Area:</strong> ${data.locality} (<strong>${data.distanceKm} km</strong> from Chandivali Kitchen)<br/>
-            🛵 <strong>Borzo Delivery Fee:</strong> <strong style="color:#15803d;">${data.isFreeDelivery ? "FREE (₹0)" : "₹" + data.deliveryCharge}</strong> (${data.slab})
+            📍 <strong>Detected Area:</strong> ${esc(data.locality)} (<strong>${Number(data.distanceKm) || 0} km</strong> from Chandivali Kitchen)<br/>
+            🛵 <strong>Delivery Fee:</strong> <strong style="color:#15803d;">${data.isFreeDelivery ? "FREE (₹0)" : "₹" + (Number(data.deliveryCharge) || 0)}</strong> (${esc(data.slab)})
           `;
           confirmBtn.disabled = false;
           confirmBtn.textContent = "✅ Confirm Location & Continue on WhatsApp";
         } else {
           verdictCard.classList.add("ineligible");
           verdictTitle.textContent = "❌ NOT ELIGIBLE — OUTSIDE 10 KM RADIUS";
-          verdictBadge.textContent = `${data.distanceKm} km (> ${data.maxRadiusKm} km)`;
+          verdictBadge.textContent = `${Number(data.distanceKm) || 0} km (> ${Number(data.maxRadiusKm) || 10} km)`;
           verdictMeta.innerHTML = `
-            📍 <strong>Detected Location:</strong> ${data.locality} (<strong>${data.distanceKm} km</strong> from Chandivali Kitchen)<br/>
-            🚫 <strong>Delivery Unavailable:</strong> Exceeds our 10 km delivery limit by <strong>${data.exceededByKm} km</strong>. Please move the pin inside the green 10 km boundary.
+            📍 <strong>Detected Location:</strong> ${esc(data.locality)} (<strong>${Number(data.distanceKm) || 0} km</strong> from Chandivali Kitchen)<br/>
+            🚫 <strong>Delivery Unavailable:</strong> Exceeds our 10 km delivery limit by <strong>${Number(data.exceededByKm) || 0} km</strong>. Please move the pin inside the green 10 km boundary.
           `;
           confirmBtn.disabled = true;
           confirmBtn.textContent = `🚫 Outside 10 km Radius (${data.distanceKm} km) — Not Eligible`;
@@ -657,6 +662,7 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             phone,
+            k: initialKey,
             lat: currentLocationState.lat,
             lng: currentLocationState.lng,
             locality: currentLocationState.locality,
@@ -673,8 +679,8 @@
 
           if (modalText) {
             modalText.innerHTML = `
-              📍 <strong>${data.locality} (${data.distanceKm} km)</strong> verified within 10 km!<br/>
-              We have sent your updated bill &amp; payment options directly to your WhatsApp (<strong>+${data.phone}</strong>).
+              📍 <strong>${esc(data.locality)} (${Number(data.distanceKm) || 0} km)</strong> verified within 10 km!<br/>
+              We have sent your updated bill &amp; payment options directly to your WhatsApp (<strong>+${esc(data.phone)}</strong>).
             `;
           }
           if (waLink) {

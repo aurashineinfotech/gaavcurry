@@ -275,8 +275,9 @@ async function buildGstReportWorkbook({ ds, gstin, periodLabel, generatedIst }) 
       const grand = round2(o.total);
       const taxable = Math.max(0, round2(subtotal - discount + packing));
       const isCancelled = o.status === "Cancelled" || o.status === "Rejected";
+      const isUnpaidPending = o.status === "Payment Pending" || o.status === "Payment Verification Pending";
 
-      if (!isCancelled) {
+      if (!isCancelled && !isUnpaidPending) {
         totSub += subtotal;
         totDisc += discount;
         totPack += packing;
@@ -704,12 +705,17 @@ async function buildMoneyReportWorkbook({ report, ds, generatedIst }) {
     title: "PARAMPARA FOODS — Gaav Curry | Payment Method Breakdown",
     subtitle: `Period: ${periodLabel}  |  Generated: ${generatedIst}`,
     headers: ["Payment Method", "Orders Count", "Total Amount (₹)", "Share (%)"],
-    rows: (report.paymentBreakdown || []).map((p) => [
-      p.method || "UPI",
-      Number(p.count || 0),
-      round2(p.amount),
-      p.sharePct !== undefined ? `${p.sharePct}%` : ""
-    ]),
+    rows: (report.paymentBreakdown || []).map((p) => {
+      const cnt = Number(p.orderCount ?? p.count ?? 0);
+      const amt = round2(p.totalAmount ?? p.amount);
+      const grossTot = Number(report?.summary?.grossSales || 0);
+      const pct = p.sharePct !== undefined
+        ? `${p.sharePct}%`
+        : grossTot > 0
+          ? `${round2((amt / grossTot) * 100)}%`
+          : "0%";
+      return [p.method || "UPI", cnt, amt, pct];
+    }),
     intCols: [2],
     currencyCols: [3],
     centerCols: [4],
@@ -751,8 +757,8 @@ async function buildMoneyReportWorkbook({ report, ds, generatedIst }) {
       o.paymentStatus || "",
       round2(o.subtotal),
       round2(o.discount),
-      round2(o.deliveryCharge),
-      round2(o.gstAmount),
+      round2(o.delivery ?? o.deliveryCharge),
+      round2(o.gst ?? o.gstAmount),
       round2(o.total)
     ]),
     currencyCols: [7, 8, 9, 10, 11],
