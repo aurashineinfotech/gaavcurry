@@ -2213,6 +2213,9 @@ app.post("/api/public/web-order", async (req, res) => {
   sess.customerName = customerObj.name;
   sess.address = customerObj.address;
   sess.locationInfo = resolvedLoc;
+  sess.cart = [];
+  sess.abandonedReminderSent = true;
+  try { saveWhatsAppSession(sess); } catch (_) {}
   try {
     if (!isPickupOrDineIn) {
       saveCustomerAddressEntry({

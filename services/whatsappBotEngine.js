@@ -2799,6 +2799,7 @@ module.exports = {
   sessions,
   getSession,
   getCustomerMapUrl,
+  getQuickWebMenuUrl,
   getDirectUpiPayUrl,
   getOrderTrackUrl,
   notifyCustomerMarkedUpiPaid,

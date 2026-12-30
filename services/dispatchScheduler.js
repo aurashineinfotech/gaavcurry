@@ -798,6 +798,18 @@ async function processScheduledOrdersTick(now = new Date()) {
 
         const updatedMs = new Date(sess.cartUpdatedAt).getTime();
         if (isNaN(updatedMs)) continue;
+        const hasOrderAfterCart = (db.orders || []).some(
+          (o) =>
+            o &&
+            normalizePhone(o.customer?.phone) === normalizePhone(sess.phone) &&
+            new Date(o.createdAt || 0).getTime() >= updatedMs
+        );
+        if (hasOrderAfterCart) {
+          sess.cart = [];
+          sess.abandonedReminderSent = true;
+          saveWhatsAppSession(sess);
+          continue;
+        }
         const idleMins = (nowMs - updatedMs) / 60000;
 
         if (idleMins >= delayMins && idleMins <= 12 * 60) {
