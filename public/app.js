@@ -6179,10 +6179,15 @@ function formatDateTime(isoStr) {
 }
 
 function getInitials(name) {
-  if (!name) return "GC";
-  const parts = name.trim().split(" ");
-  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
-  return name.slice(0, 2).toUpperCase();
+  const clean = String(name || "").replace(/[\u200B-\u200F\uFEFF]/g, "").trim();
+  if (!clean) return "GC";
+  const parts = clean.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    const a = Array.from(parts[0])[0] || "";
+    const b = Array.from(parts[1])[0] || "";
+    return (a + b).toUpperCase() || "GC";
+  }
+  return Array.from(clean).slice(0, 2).join("").toUpperCase() || "GC";
 }
 
 function escapeHtml(str) {
