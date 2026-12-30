@@ -273,7 +273,9 @@ async function buildGstReportWorkbook({ ds, gstin, periodLabel, generatedIst }) 
       const cgst = round2(gstAmt / 2);
       const sgst = round2(gstAmt - cgst);
       const grand = round2(o.total);
-      const taxable = Math.max(0, round2(subtotal - discount + packing));
+      const isInclGst = String(o.gstType || "").toUpperCase() === "INCLUSIVE";
+      const rawTaxable = Math.max(0, round2(subtotal - discount + packing));
+      const taxable = isInclGst ? Math.max(0, round2(rawTaxable - gstAmt)) : rawTaxable;
       const isCancelled = o.status === "Cancelled" || o.status === "Rejected";
       const isUnpaidPending = o.status === "Payment Pending" || o.status === "Payment Verification Pending";
 

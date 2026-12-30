@@ -59,11 +59,10 @@ body {
   border-bottom: 1px solid var(--border-color);
   position: sticky;
   top: 0;
-  z-index: 100;
+  z-index: 130;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
   height: 60px;
   transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.28s ease;
-  will-change: transform;
 }
 
 .owner-topbar.topbar-hidden {
@@ -2578,19 +2577,36 @@ body {
 }
 
 @media print {
-  body * {
-    visibility: hidden;
+  @page {
+    size: 80mm auto;
+    margin: 0;
   }
-  .kot-thermal-receipt, .kot-thermal-receipt * {
-    visibility: visible;
+  body > *:not(#kotModal) {
+    display: none !important;
+  }
+  #kotModal,
+  #kotModal .modal-dialog,
+  #kotModal .modal-body {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    width: 80mm !important;
+    max-width: 80mm !important;
+    max-height: none !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: none !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+    border: none !important;
   }
   .kot-thermal-receipt {
-    position: absolute;
-    left: 0;
-    top: 0;
+    position: static !important;
     width: 80mm;
     box-shadow: none;
     border: none;
+    margin: 0;
   }
   .no-print {
     display: none !important;
@@ -3260,7 +3276,7 @@ body {
 html, body {
   width: 100%;
   max-width: 100%;
-  overflow-x: hidden;
+  overflow-x: clip;
   position: relative;
 }
 
@@ -3268,7 +3284,7 @@ html, body {
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .admin-main-viewport {
@@ -4586,7 +4602,7 @@ html, body {
 .owner-lock-screen {
   position: fixed;
   inset: 0;
-  z-index: 9999;
+  z-index: 10050;
   background: linear-gradient(135deg, #022c22 0%, #064e3b 60%, #0f172a 100%);
   display: flex;
   align-items: center;
@@ -4821,10 +4837,12 @@ body.staff-mode .staff-only-el {
     font-size: 0.72rem !important;
   }
 
-  .admin-sidebar,
+  .admin-sidebar {
+    z-index: 150 !important;
+  }
   .notif-drawer-backdrop,
   .notif-drawer-panel {
-    z-index: 150 !important;
+    z-index: 1000 !important;
   }
 
   .notif-drawer-panel {

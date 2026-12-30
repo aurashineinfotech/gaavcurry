@@ -8248,12 +8248,15 @@ window.setDineInFilter = function (filter) {
   renderDineInBoard();
 };
 
-function parseDineInTableNum(order) {
-  const raw = String(order.tableNo || order.customer?.landmark || order.deliverySlot || "");
+function parseDineInTableKey(order, configuredList) {
+  const raw = String(order.tableNo || order.customer?.landmark || order.deliverySlot || "").trim();
+  if (!raw) return null;
+  const exact = configuredList.find((t) => String(t).toLowerCase() === raw.toLowerCase());
+  if (exact) return exact;
   const m = raw.match(/\b(\d{1,2})\b/);
   if (!m) return null;
-  const n = Number(m[1]);
-  return n >= 1 && n <= 15 ? n : null;
+  const label = `Table ${Number(m[1])}`;
+  return configuredList.find((t) => String(t).toLowerCase() === label.toLowerCase()) || null;
 }
 
 function isDineInOrderPaid(order) {
@@ -8272,13 +8275,17 @@ function renderDineInBoard() {
   const grid = document.getElementById("dineInTablesGrid");
   if (!grid) return;
 
+  const cfgTables = Array.isArray(state.config?.dineInTables) && state.config.dineInTables.length > 0
+    ? state.config.dineInTables
+    : Array.from({ length: 15 }, (_, idx) => `Table ${idx + 1}`);
+
   const tableMap = new Map();
-  for (let t = 1; t <= 15; t++) tableMap.set(t, []);
+  cfgTables.forEach((tLabel) => tableMap.set(tLabel, []));
   const otherOrders = [];
 
   dineInOrders.forEach((o) => {
-    const tNum = parseDineInTableNum(o);
-    if (tNum) tableMap.get(tNum).push(o);
+    const tKey = parseDineInTableKey(o, cfgTables);
+    if (tKey) tableMap.get(tKey).push(o);
     else otherOrders.push(o);
   });
 
@@ -8294,8 +8301,9 @@ function renderDineInBoard() {
   let cntVacantTables = 0;
 
   const tableCards = [];
-  for (let t = 1; t <= 15; t++) {
-    const list = tableMap.get(t);
+  cfgTables.forEach((tLabel, idx) => {
+    const allList = tableMap.get(tLabel) || [];
+    const list = allList.filter((o) => !(o.status === "Delivered" && isDineInOrderPaid(o)));
     const hasOrders = list.length > 0;
     const hasActive = list.some((o) => o.status !== "Delivered");
     const hasPrep = list.some((o) => o.status === "Preparing" || o.status === "Order Received");
@@ -8309,15 +8317,16 @@ function renderDineInBoard() {
     if (allPaid) cntPaidTables++;
     if (hasUnpaid) cntUnpaidTables++;
 
-    list.forEach((o) => {
+    allList.forEach((o) => {
       if (o.status === "Preparing" || o.status === "Order Received") prepOrdersCount++;
       if (isDineInOrderPaid(o)) paidOrdersCount++;
       totalRevenue += Number(o.total) || 0;
     });
 
+    const numMatch = String(tLabel).match(/\d+/);
     tableCards.push({
-      tableNum: t,
-      label: `Table ${t}`,
+      tableNum: numMatch ? Number(numMatch[0]) : idx + 1,
+      label: tLabel,
       orders: list,
       hasOrders,
       hasActive,
@@ -8325,28 +8334,29 @@ function renderDineInBoard() {
       allPaid,
       hasUnpaid
     });
-  }
+  });
 
-  if (otherOrders.length > 0) {
-    otherOrders.forEach((o) => {
-      if (o.status === "Preparing" || o.status === "Order Received") prepOrdersCount++;
-      if (isDineInOrderPaid(o)) paidOrdersCount++;
-      totalRevenue += Number(o.total) || 0;
-    });
+  const activeOtherOrders = otherOrders.filter((o) => !(o.status === "Delivered" && isDineInOrderPaid(o)));
+  otherOrders.forEach((o) => {
+    if (o.status === "Preparing" || o.status === "Order Received") prepOrdersCount++;
+    if (isDineInOrderPaid(o)) paidOrdersCount++;
+    totalRevenue += Number(o.total) || 0;
+  });
+  if (activeOtherOrders.length > 0) {
     tableCards.unshift({
       tableNum: 0,
       label: "Other / Unassigned Table",
-      orders: otherOrders,
+      orders: activeOtherOrders,
       hasOrders: true,
-      hasActive: otherOrders.some((o) => o.status !== "Delivered"),
-      hasPrep: otherOrders.some((o) => o.status === "Preparing" || o.status === "Order Received"),
-      allPaid: otherOrders.every(isDineInOrderPaid),
-      hasUnpaid: otherOrders.some((o) => !isDineInOrderPaid(o))
+      hasActive: activeOtherOrders.some((o) => o.status !== "Delivered"),
+      hasPrep: activeOtherOrders.some((o) => o.status === "Preparing" || o.status === "Order Received"),
+      allPaid: activeOtherOrders.every(isDineInOrderPaid),
+      hasUnpaid: activeOtherOrders.some((o) => !isDineInOrderPaid(o))
     });
   }
 
   const elOcc = document.getElementById("dineInKpiOccupied");
-  if (elOcc) elOcc.textContent = `${occupiedCount} / 15`;
+  if (elOcc) elOcc.textContent = `${occupiedCount} / ${cfgTables.length}`;
   const elPrep = document.getElementById("dineInKpiPreparing");
   if (elPrep) elPrep.textContent = prepOrdersCount;
   const elPaid = document.getElementById("dineInKpiPaid");

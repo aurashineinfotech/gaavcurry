@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "GaavCurry - Chav Maharashtrachi (Chandivali, Powai) Complete WhatsApp Ordering Bot, Owner Dashboard, KOT Print, Excel Menu Importer & Razorpay/Porter API Automation",
   "main": "server.js",
+  "engines": {
+    "node": ">=22.5.0"
+  },
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",

@@ -104,6 +104,10 @@ function checkRateLimit(bucket, ip, maxRequests = 30, windowMs = 60 * 1000) {
   const now = Date.now();
   let rec = _endpointRateBuckets.get(key);
   if (!rec || now > rec.resetAt) {
+    if (_endpointRateBuckets.size > 10000) {
+      const firstKey = _endpointRateBuckets.keys().next().value;
+      if (firstKey !== undefined) _endpointRateBuckets.delete(firstKey);
+    }
     rec = { count: 1, resetAt: now + windowMs };
     _endpointRateBuckets.set(key, rec);
     return { allowed: true, remaining: maxRequests - 1 };

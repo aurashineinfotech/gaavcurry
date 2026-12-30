@@ -1728,9 +1728,11 @@ app.post("/api/public/dinein-alert", (req, res) => {
 
   let targetOrder = null;
   let payUrl = "";
+  const reqPayKey = String(req.body?.payKey || req.query?.k || "").trim();
   if (orderId) {
     targetOrder = (db.orders || []).find((o) => o.orderId === orderId);
-    if (targetOrder && isBill && String(targetOrder.orderType || "").toUpperCase() === "DINE_IN") {
+    const hasValidKey = targetOrder && reqPayKey && verifyInvoiceAccessKey(targetOrder.orderId, reqPayKey, db);
+    if (targetOrder && hasValidKey && isBill && String(targetOrder.orderType || "").toUpperCase() === "DINE_IN") {
       if (!targetOrder.billRequested) {
         targetOrder.billRequested = true;
         targetOrder.billRequestedAt = new Date().toISOString();
@@ -4786,7 +4788,7 @@ function buildAnalyticsDataset({ timeframe = "today", from = "", to = "" } = {})
   const discountsGiven = activeValid.reduce((sum, o) => sum + (Number(o.couponDiscount) || 0), 0);
 
   const paidOnlineOrders = activeValid.filter(
-    (o) => o.payment && (o.payment.status === "PAID" || o.payment.method === "UPI")
+    (o) => o.payment && o.payment.status === "PAID" && o.payment.method !== "COD" && o.payment.method !== "COUNTER"
   );
   const paidOnlineTotal = paidOnlineOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
   const codOrders = activeValid.filter((o) => o.payment && o.payment.method === "COD");
@@ -5036,8 +5038,12 @@ app.get("/api/expenses", requireAdmin, (req, res) => {
 app.post("/api/expenses", requireAdmin, (req, res) => {
   const { dateIst, category, description, amount, gstPaid = 0, paymentMode = "UPI / Cash" } = req.body || {};
   const cleanAmt = Number(amount);
-  if (!cleanAmt || cleanAmt <= 0) {
+  const cleanGst = Number(gstPaid || 0);
+  if (!Number.isFinite(cleanAmt) || cleanAmt <= 0) {
     return res.status(400).json({ ok: false, error: "Valid expense amount (> 0) is required." });
+  }
+  if (!Number.isFinite(cleanGst) || cleanGst < 0) {
+    return res.status(400).json({ ok: false, error: "GST paid must be a valid non-negative number." });
   }
   if (!Array.isArray(db.expenses)) db.expenses = [];
   const exp = {
@@ -5046,7 +5052,7 @@ app.post("/api/expenses", requireAdmin, (req, res) => {
     category: String(category || "Raw Material / Kitchen").trim(),
     description: String(description || "").trim() || "Kitchen Expense",
     amount: Math.round(cleanAmt * 100) / 100,
-    gstPaid: Math.round((Number(gstPaid) || 0) * 100) / 100,
+    gstPaid: Math.round(cleanGst * 100) / 100,
     paymentMode: String(paymentMode || "UPI / Cash").trim(),
     createdAt: new Date().toISOString()
   };
@@ -5060,17 +5066,26 @@ app.delete("/api/expenses/:id", requireAdmin, (req, res) => {
   const { id } = req.params;
   const before = (db.expenses || []).length;
   db.expenses = (db.expenses || []).filter((e) => e.id !== id);
-  if (db.expenses.length !== before) {
-    saveDb(db);
+  if (db.expenses.length === before) {
+    return res.status(404).json({ ok: false, error: "Expense not found." });
   }
+  saveDb(db);
   res.json({ ok: true });
 });
 
 // ================= MONEY REPORT & FULL ITEM REPORT =================
 function getReportPeriodIsoBounds(timeframe = "today", from = "", to = "") {
   if (from || to) {
-    const startIso = from ? new Date(`${from}T00:00:00+05:30`).toISOString() : null;
-    const endIso = to ? new Date(`${to}T23:59:59.999+05:30`).toISOString() : null;
+    let startIso = null;
+    let endIso = null;
+    if (from && /^\d{4}-\d{2}-\d{2}$/.test(String(from))) {
+      const d = new Date(`${from}T00:00:00+05:30`);
+      if (!isNaN(d.getTime())) startIso = d.toISOString();
+    }
+    if (to && /^\d{4}-\d{2}-\d{2}$/.test(String(to))) {
+      const d = new Date(`${to}T23:59:59.999+05:30`);
+      if (!isNaN(d.getTime())) endIso = d.toISOString();
+    }
     return { periodStartIso: startIso, periodEndIso: endIso };
   }
   const now = new Date();
@@ -5347,7 +5362,7 @@ app.post("/api/chats/:phone/reply", async (req, res) => {
     });
   }
 
-  await sendWhatsAppMessage(
+  const waReplyRes = await sendWhatsAppMessage(
     cleanPhone,
     {
       type: "text",
@@ -5355,6 +5370,12 @@ app.post("/api/chats/:phone/reply", async (req, res) => {
     },
     { skipChatLog: true }
   );
+  if (waReplyRes && waReplyRes.ok === false) {
+    return res.status(502).json({
+      ok: false,
+      error: waReplyRes.error || "WhatsApp message delivery failed."
+    });
+  }
 
   const senderLabel = req.authRole === "STAFF" ? "👨‍🍳 Staff (Dashboard)" : "👑 Owner (Dashboard)";
   const msgObj = logChatMessage({
@@ -5398,7 +5419,7 @@ app.post("/api/chats/new", async (req, res) => {
     });
   }
 
-  await sendWhatsAppMessage(
+  const waNewRes = await sendWhatsAppMessage(
     cleanPhone,
     {
       type: "text",
@@ -5406,6 +5427,12 @@ app.post("/api/chats/new", async (req, res) => {
     },
     { skipChatLog: true }
   );
+  if (waNewRes && waNewRes.ok === false) {
+    return res.status(502).json({
+      ok: false,
+      error: waNewRes.error || "WhatsApp message delivery failed."
+    });
+  }
 
   const senderLabel = req.authRole === "STAFF" ? "👨‍🍳 Staff (Dashboard)" : "👑 Owner (Dashboard)";
   const msgObj = logChatMessage({
@@ -6336,7 +6363,7 @@ app.post("/api/automations/test/:rule", requireAdmin, async (req, res) => {
   res.json({ ok: true, rule, message: testMessage });
 });
 
-app.get("/api/menu/export-excel", (req, res) => {
+app.get("/api/menu/export-excel", requireAdmin, (req, res) => {
   const rows = db.menu.map((item) => ({
     ID: item.id,
     Name: item.name,
@@ -6383,11 +6410,16 @@ app.post("/api/menu/import-excel", requireAdmin, upload.single("file"), (req, re
       const name = String(row.Name || row.name || row["Item Name"] || row.Dish || "").trim();
       if (!name) return;
 
-      const id = String(row.ID || row.id || `XL-${100 + idx}`).trim();
+      const explicitId = String(row.ID || row.id || "").trim();
+      const id = explicitId || `XL-${Date.now().toString(36)}-${idx}`;
       const category = String(row.Category || row.category || "Veg Main").trim();
       const typeStr = String(row.Type || row.VegNonVeg || row.isVeg || "Veg").toLowerCase();
       const isVeg = !typeStr.includes("non") && typeStr !== "false" && typeStr !== "no";
-      const price = Number(String(row.Price || row.price || row.Rate || "150").replace(/[^\d.]/g, "")) || 150;
+      const rawPrice = row.Price ?? row.price ?? row.Rate;
+      const parsedPrice = rawPrice !== undefined && rawPrice !== null && String(rawPrice).trim() !== ""
+        ? Number(String(rawPrice).replace(/[^\d.]/g, ""))
+        : NaN;
+      const price = Number.isFinite(parsedPrice) && parsedPrice >= 0 ? parsedPrice : 150;
       const marathi = String(row.Marathi || row.marathi || "").trim();
       const quantity = String(row.Quantity || row.quantity || row.Portion || row.portion || "1 Portion").trim();
       const description = String(row.Description || row.description || "").trim();
@@ -6408,7 +6440,7 @@ app.post("/api/menu/import-excel", requireAdmin, upload.single("file"), (req, re
       }
 
       const existing = db.menu.find(
-        (m) => m.id === id || m.name.toLowerCase() === name.toLowerCase()
+        (m) => (explicitId && m.id === explicitId) || m.name.toLowerCase() === name.toLowerCase()
       );
 
       if (existing) {

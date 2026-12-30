@@ -12,8 +12,9 @@ function fetchWithTimeout(url, opts = {}, ms = 10000) {
 }
 
 function normalizePhone(phone) {
-  const digits = String(phone || "").replace(/\D/g, "");
+  let digits = String(phone || "").replace(/\D/g, "");
   if (!digits) return "919876543210";
+  if (digits.length === 11 && digits.startsWith("0")) digits = digits.slice(1);
   if (digits.length === 10) return "91" + digits;
   return digits;
 }
@@ -39,13 +40,14 @@ function getIntegrationReadiness() {
   );
   const hasBorzo = borzoService.isBorzoConfigured();
   const hasShiprocket = shiprocketService.getShiprocketCreds().configured;
-  const activeDeliveryProvider = String(db?.config?.deliveryApi?.provider || process.env.DELIVERY_PROVIDER || "SIMULATED").toUpperCase();
+  const rawDeliveryProvider = String(db?.config?.deliveryApi?.provider || process.env.DELIVERY_PROVIDER || "SIMULATED").toUpperCase();
+  const activeDeliveryProvider = rawDeliveryProvider === "BORZO" ? "SHIPROCKET_QUICK" : rawDeliveryProvider;
   const borzoEnv = (process.env.BORZO_ENV || "live").toLowerCase();
   const borzoUrl = borzoService.getBorzoApiBaseUrl();
 
   return {
     delivery: {
-      activeProvider: activeDeliveryProvider === "BORZO" ? "SHIPROCKET_QUICK" : activeDeliveryProvider,
+      activeProvider: activeDeliveryProvider,
       hasBorzo: false,
       hasPorter,
       hasShiprocket,
@@ -160,7 +162,9 @@ async function sendWhatsAppMessage(toPhone, messagePayload, options = {}) {
         },
         body: JSON.stringify(payload)
       });
-      const data = await resp.json();
+      const rawTxt = await resp.text();
+      let data = {};
+      try { data = rawTxt ? JSON.parse(rawTxt) : {}; } catch (_) { data = { rawText: rawTxt.slice(0, 200) }; }
       addWebhookLog({
         source: "OUTBOUND_WHATSAPP_LIVE",
         event: `Sent to ${cleanPhone} (${payload.type})`,
@@ -170,7 +174,13 @@ async function sendWhatsAppMessage(toPhone, messagePayload, options = {}) {
       if (resp.ok) {
         recordOutgoingChat(data?.messages?.[0]?.id || null);
       }
-      return { ok: resp.ok, live: true, data, payload };
+      return {
+        ok: resp.ok,
+        live: true,
+        data,
+        ...(resp.ok ? {} : { error: data?.error?.message || `HTTP ${resp.status}` }),
+        payload
+      };
     } catch (err) {
       addWebhookLog({
         source: "OUTBOUND_WHATSAPP_ERROR",
@@ -254,7 +264,9 @@ async function createRazorpayPaymentLink({ orderId, amountRupees, customerName, 
         },
         body: JSON.stringify(rzpPayload)
       });
-      const data = await resp.json();
+      const rawTxt = await resp.text();
+      let data = {};
+      try { data = rawTxt ? JSON.parse(rawTxt) : {}; } catch (_) {}
       if (resp.ok && data.short_url) {
         return {
           ok: true,
@@ -264,14 +276,14 @@ async function createRazorpayPaymentLink({ orderId, amountRupees, customerName, 
           raw: data
         };
       }
-      throw new Error(data?.error?.description || "Razorpay link creation failed");
+      throw new Error(data?.error?.description || `Razorpay link creation failed (HTTP ${resp.status})`);
     } catch (err) {
       return {
         ok: false,
         live: true,
         error: err.message,
-        linkId: `plink_fallback_${orderId}`,
-        shortUrl: `https://rzp.io/i/${orderId}`
+        linkId: null,
+        shortUrl: null
       };
     }
   }
@@ -430,6 +442,7 @@ async function bookPorterDelivery({ orderId, customer, otp }) {
   // Default Simulation Rider Assignment
   const picked = ridersPool[db.orders.length % ridersPool.length];
   return {
+    ok: true,
     provider: "Porter Business API",
     name: picked.name,
     phone: picked.phone,
@@ -461,7 +474,8 @@ async function bookDelivery({ orderId, customer, items = [], otp, totalAmount })
     };
   }
 
-  const provider = String(dCfg.provider || process.env.DELIVERY_PROVIDER || "SIMULATED").toUpperCase();
+  const rawProv = String(dCfg.provider || process.env.DELIVERY_PROVIDER || "SIMULATED").toUpperCase();
+  const provider = rawProv === "BORZO" ? "SHIPROCKET_QUICK" : rawProv;
 
   if (provider === "SHIPROCKET_QUICK" && shiprocketService.getShiprocketCreds().configured) {
     try {

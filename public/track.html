@@ -566,7 +566,7 @@
         const res = await fetch("/api/public/dinein-alert", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ type, tableNo, orderId, customerName })
+          body: JSON.stringify({ type, tableNo, orderId, customerName, payKey: key })
         });
         const data = await res.json();
         if (type === "REQUEST_BILL" && data.ok && data.payUrl) {
