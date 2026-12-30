@@ -7019,16 +7019,20 @@ app.post(["/api/webhooks/delivery-updates", "/api/webhooks/shiprocket"], async (
 
   const rawStatus = String(body.current_status || body.shipment_status || body.status || "").trim().toUpperCase();
   const srOrderId = String(body.sr_order_id || body.order_id || "").trim();
+  const srShipmentId = String(body.shipment_id || "").trim();
   const awb = String(body.awb || body.awb_code || "").trim();
 
   const order = db.orders.find(
     (o) =>
       (srOrderId && (o.orderId === srOrderId || String(o.partner?.borzoOrderId || "") === srOrderId)) ||
+      (srShipmentId && String(o.partner?.shipmentId || "") === srShipmentId) ||
       (awb && o.partner?.trackingUrl && o.partner.trackingUrl.includes(awb))
   );
 
   let newStage = null;
-  if (["PICKED UP", "IN TRANSIT", "OUT FOR DELIVERY", "REACHED DESTINATION HUB", "SHIPPED"].includes(rawStatus)) {
+  if (["PICKED UP", "PICKED_UP"].includes(rawStatus)) {
+    newStage = "Partner Picked Up";
+  } else if (["IN TRANSIT", "OUT FOR DELIVERY", "REACHED DESTINATION HUB", "SHIPPED"].includes(rawStatus)) {
     newStage = "Out for Delivery";
   } else if (["DELIVERED"].includes(rawStatus)) {
     newStage = "Delivered";
@@ -7036,30 +7040,44 @@ app.post(["/api/webhooks/delivery-updates", "/api/webhooks/shiprocket"], async (
     newStage = "Delivery Canceled";
   }
 
-  if (order && newStage) {
+  if (order && newStage && !["Cancelled", "Rejected"].includes(order.status)) {
     const prevStatus = order.status;
     if (newStage !== "Delivery Canceled") {
       order.status = newStage;
     }
     if (!order.partner) order.partner = { provider: "Shiprocket Quick (2-Wheeler)" };
     if (body.courier_name) order.partner.name = `Shiprocket (${body.courier_name})`;
+    if (body.rider_name) order.partner.name = `${body.rider_name}${body.courier_name ? ` (${body.courier_name})` : ""}`;
+    if (body.rider_phone) order.partner.phone = String(body.rider_phone);
     if (awb && !order.partner.trackingUrl) {
       order.partner.trackingUrl = `https://shiprocket.co/tracking/${awb}`;
     }
 
-    if (prevStatus !== newStage) {
+    if (newStage === "Delivery Canceled" && order.partner.bookingStatus !== "CANCELLED_BY_COURIER") {
+      order.partner.bookingStatus = "FAILED_MANUAL_NEEDED";
+      order.partner.name = "⚠️ Courier Cancelled — Retry Dispatch";
+      addOwnerNotification({
+        type: "DELIVERY_COURIER_CANCELLED",
+        orderId: order.orderId,
+        title: `⚠️ Shiprocket Courier Cancelled • #${order.orderId}`,
+        message: `Courier reported "${rawStatus}" for #${order.orderId}. Open Live Orders to re-book delivery.`
+      });
+    }
+
+    if (prevStatus !== newStage && order.customer?.phone) {
       const trackInfo = order.partner?.trackingUrl ? `\n📍 Live Tracking: ${order.partner.trackingUrl}` : "";
-      if (newStage === "Out for Delivery") {
+      if (newStage === "Partner Picked Up" || newStage === "Out for Delivery") {
         await sendWhatsAppMessage(order.customer.phone, {
           type: "text",
           text: {
-            body: `🛵 *Gaav Curry Delivery Update (${order.orderId})*\nStatus: *Out for Delivery*${order.partner?.name ? `\nPartner: *${order.partner.name}*` : ""}${trackInfo}`
+            body: `🛵 *Gaav Curry Delivery Update (${order.orderId})*\nStatus: *${newStage}*${order.partner?.name ? `\nPartner: *${order.partner.name}*` : ""}${order.partner?.phone ? ` (${order.partner.phone})` : ""}${trackInfo}`
           }
         });
       } else if (newStage === "Delivered") {
         const sess = getSession(order.customer.phone);
         sess.lastOrderId = order.orderId;
         sess.step = "AWAITING_FEEDBACK";
+        saveWhatsAppSession(sess);
         await sendWhatsAppMessage(order.customer.phone, {
           type: "interactive",
           interactive: {
@@ -7079,6 +7097,7 @@ app.post(["/api/webhooks/delivery-updates", "/api/webhooks/shiprocket"], async (
         });
       }
     }
+    if (typeof global.__broadcastLivePulse === "function") global.__broadcastLivePulse();
   }
 
   addWebhookLog({

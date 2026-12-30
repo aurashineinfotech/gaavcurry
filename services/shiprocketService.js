@@ -393,6 +393,20 @@ async function cancelShiprocketOrder(shiprocketOrderId) {
   }
 }
 
+async function trackShiprocketShipment(awbOrShipmentId, isShipmentId = false) {
+  if (!awbOrShipmentId) return { ok: false, error: "Missing AWB or Shipment ID" };
+  try {
+    const url = isShipmentId
+      ? `https://apiv2.shiprocket.in/v1/external/courier/track/shipment/${encodeURIComponent(awbOrShipmentId)}`
+      : `https://apiv2.shiprocket.in/v1/external/courier/track/awb/${encodeURIComponent(awbOrShipmentId)}`;
+    const resp = await fetchShiprocketAuthed(url);
+    const { data } = await safeParseJson(resp);
+    return { ok: resp.ok, tracking: data?.tracking_data || data };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+}
+
 let cachedWallet = { at: 0, snapshot: null };
 const liveQuoteCache = new Map();
 
@@ -473,5 +487,6 @@ module.exports = {
   isInstantTwoWheelerCourier,
   getCourierRate,
   bookShiprocketQuickOrder,
-  cancelShiprocketOrder
+  cancelShiprocketOrder,
+  trackShiprocketShipment
 };
