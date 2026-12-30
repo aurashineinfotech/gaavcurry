@@ -326,17 +326,19 @@ function resolveDishIdForOrderItem(item) {
   return found ? found.id : null;
 }
 
-function deductInventoryForOrder(order) {
+function deductInventoryForOrder(order, opts = {}) {
   if (!order || !order.orderId || !Array.isArray(order.items) || order.items.length === 0) {
     return { ok: false, reason: "NO_ITEMS" };
   }
   ensureInventorySeeded();
 
-  const existing = sql
-    .prepare("SELECT 1 FROM stock_movements WHERE order_id = ? AND movement_type = 'DEDUCT' LIMIT 1")
-    .get(order.orderId);
-  if (existing) {
-    return { ok: true, skipped: true, reason: "ALREADY_DEDUCTED" };
+  if (!opts.allowAdditional) {
+    const netRow = sql
+      .prepare("SELECT COALESCE(SUM(CASE WHEN movement_type = 'DEDUCT' THEN 1 WHEN movement_type = 'RESTORE' THEN -1 ELSE 0 END), 0) AS net FROM stock_movements WHERE order_id = ?")
+      .get(order.orderId);
+    if (netRow && netRow.net > 0) {
+      return { ok: true, skipped: true, reason: "ALREADY_DEDUCTED" };
+    }
   }
 
   const now = new Date().toISOString();

@@ -1141,6 +1141,10 @@
           <span id="labelThaliExtra">Thali Sharing Extra:</span>
           <strong id="valThaliExtra">+₹0</strong>
         </div>
+        <div class="calc-row" id="rowCouponDiscount" style="display:none; color:#059669;">
+          <span id="labelCouponDiscount">Coupon Discount:</span>
+          <strong id="valCouponDiscount">-₹0</strong>
+        </div>
         <div class="calc-row" id="rowPackaging">
           <span>Tamper-proof Packaging:</span>
           <strong id="displayPackagingVal">₹20</strong>
@@ -1367,13 +1371,24 @@
       // 6. Totals Breakdown
       document.getElementById("displaySubtotalVal").textContent = `₹${order.subtotal || 0}`;
 
-      // Thali Sharing Extra
-      if (order.thaliSharing && order.thaliSharing !== "NONE") {
+      // Thali Sharing Extra (only show separate row if not already included as a line item)
+      const hasSharingLineItem = (order.items || []).some((i) => i && (i.id === "ADDON-SHARING" || i.id === "SHARING-EXTRA"));
+      if (order.thaliSharing && order.thaliSharing !== "NONE" && !hasSharingLineItem) {
         const extraRow = document.getElementById("rowThaliExtra");
         extraRow.style.display = "flex";
-        const extraAmt = order.thaliSharing === "VEG_SHARING" ? 100 : 150;
+        const extraAmt = Number(order.sharingExtra) || (order.thaliSharing === "VEG_SHARING" ? 100 : 150);
         document.getElementById("labelThaliExtra").textContent = `${order.thaliSharing === "VEG_SHARING" ? "Veg" : "Non-Veg/Fish"} Thali Sharing Extra:`;
         document.getElementById("valThaliExtra").textContent = `+₹${extraAmt}`;
+      }
+
+      // Coupon Discount
+      const discRow = document.getElementById("rowCouponDiscount");
+      if (discRow && Number(order.couponDiscount) > 0) {
+        discRow.style.display = "flex";
+        document.getElementById("labelCouponDiscount").textContent = order.couponApplied
+          ? `Discount (${order.couponApplied}):`
+          : "Coupon Discount:";
+        document.getElementById("valCouponDiscount").textContent = `-₹${order.couponDiscount}`;
       }
 
       // Packaging & Delivery (hidden for Dine-In / Takeaway unless > 0)

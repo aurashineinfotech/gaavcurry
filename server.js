@@ -764,6 +764,7 @@ app.post("/api/auth/login", (req, res) => {
     ip: info.ip,
     userAgent: info.userAgent
   };
+  saveKvKey("authSessions", db.authSessions);
 
   addAuditLog({
     action: matchedRole === "STAFF" ? "STAFF_LOGIN" : "OWNER_LOGIN",
@@ -782,6 +783,7 @@ app.post("/api/auth/logout", (req, res) => {
   if (token && db.authSessions && db.authSessions[token]) {
     const role = db.authSessions[token].role || "ADMIN";
     delete db.authSessions[token];
+    saveKvKey("authSessions", db.authSessions);
     addAuditLog({ action: "DASHBOARD_LOGOUT", status: "INFO", details: `${role} locked dashboard`, req, roleOverride: role });
   }
   res.setHeader("Set-Cookie", "gc_owner_token=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax");
@@ -1612,10 +1614,16 @@ app.post("/api/public/calculate-bill", async (req, res) => {
     pricing.deliveryCharge = 0;
     pricing.baseDeliveryCharge = 0;
     pricing.isFreeDelivery = true;
+    if (pricing.gstEnabled && pricing.gstType === "EXCLUSIVE" && pricing.packingCharge > 0) {
+      const taxable = Math.max(0, pricing.subtotal - (pricing.couponDiscount || 0));
+      pricing.taxableAmount = taxable;
+      pricing.gstAmount = Math.round(taxable * ((pricing.gstRate || 5) / 100));
+    }
     pricing.packingCharge = 0;
+    const gstToAdd = pricing.gstEnabled && pricing.gstType === "EXCLUSIVE" ? (pricing.gstAmount || 0) : 0;
     pricing.total = Math.max(
       0,
-      Math.round((pricing.subtotal + (pricing.packingCharge || 0) - (pricing.couponDiscount || 0) + (pricing.gstAmount || 0)) * 100) / 100
+      Math.round((pricing.subtotal + (pricing.packingCharge || 0) - (pricing.couponDiscount || 0) + gstToAdd) * 100) / 100
     );
   }
   res.json({ ok: true, pricing });
@@ -1840,6 +1848,18 @@ app.post("/api/public/web-order", async (req, res) => {
       error: operatingStatus.bannerMessage || "⏸️ Live Delivery orders are temporarily paused."
     });
   }
+  if (!isPickupOrDineIn && isLiveSlotLabel(deliverySlot) && operatingStatus.isOpenForLive === false) {
+    return res.status(400).json({
+      ok: false,
+      error: operatingStatus.bannerMessage || "⏰ Kitchen is currently closed for Deliver Now. Please select a scheduled slot."
+    });
+  }
+  if (isTakeaway && operatingStatus.isOpenForDineIn === false) {
+    return res.status(400).json({
+      ok: false,
+      error: "🛍️ Takeaway is open during kitchen hours (11:30 AM – 4:00 PM & 7:30 PM – 12:00 AM)."
+    });
+  }
   if (!isPickupOrDineIn && !isLiveSlotLabel(deliverySlot) && operatingStatus.isSchedulePaused) {
     return res.status(400).json({
       ok: false,
@@ -1951,9 +1971,10 @@ app.post("/api/public/web-order", async (req, res) => {
       pricing.gstAmount = Math.round(taxable * ((pricing.gstRate || 5) / 100));
     }
     pricing.packingCharge = 0;
+    const gstToAdd = pricing.gstEnabled && pricing.gstType === "EXCLUSIVE" ? (pricing.gstAmount || 0) : 0;
     pricing.total = Math.max(
       0,
-      Math.round((pricing.subtotal + (pricing.packingCharge || 0) - (pricing.couponDiscount || 0) + (pricing.gstAmount || 0)) * 100) / 100
+      Math.round((pricing.subtotal + (pricing.packingCharge || 0) - (pricing.couponDiscount || 0) + gstToAdd) * 100) / 100
     );
   }
 
@@ -2484,10 +2505,10 @@ app.post("/api/public/order/:orderId/claim-paid", async (req, res) => {
     });
   }
 
-  if (order.status === "Cancelled" || order.payment?.status === "EXPIRED") {
+  if (["Cancelled", "Rejected"].includes(order.status) || order.payment?.status === "EXPIRED") {
     return res.status(400).json({
       ok: false,
-      error: "This order was cancelled (payment window expired). Please place a fresh order."
+      error: "This order was cancelled or rejected. Please place a fresh order."
     });
   }
   if (order.payment?.status === "PAY_AT_COUNTER" && String(order.orderType || "").toUpperCase() !== "DINE_IN") {
@@ -2498,10 +2519,20 @@ app.post("/api/public/order/:orderId/claim-paid", async (req, res) => {
   }
   const isAddonClaim = req.query.addon === "1" || req.body?.addon === true;
   if (isAddonClaim && order.pendingAddon) {
+    if (order.pendingAddon.status === "PAID") {
+      return res.json({
+        ok: true,
+        alreadyPaid: true,
+        status: order.status,
+        paymentStatus: "PAID",
+        trackUrl: getOrderTrackUrl(order.orderId)
+      });
+    }
     order.pendingAddon.status = "AWAITING_OWNER_VERIFY";
     order.pendingAddon.submittedAt = new Date().toISOString();
     order.pendingAddon.rejectedAt = null;
     upsertSingleOrder(order);
+    if (typeof global.__broadcastLivePulse === "function") global.__broadcastLivePulse();
     addOwnerNotification({
       type: "PAYMENT_VERIFY_REQUEST",
       orderId: order.orderId,
@@ -2698,6 +2729,16 @@ app.post("/api/public/order/:orderId/add-items", async (req, res) => {
   if (items.length === 0 || items.some((it) => !Number.isFinite(Number(it?.qty)) || Number(it.qty) <= 0 || Number(it.qty) > 50)) {
     return res.status(400).json({ ok: false, error: "Invalid item quantity (must be 1–50)." });
   }
+  const menuById = new Map((db.menu || []).map((m) => [String(m.id), m]));
+  for (const it of items) {
+    const m = menuById.get(String(it?.id || ""));
+    if (!m) {
+      return res.status(400).json({ ok: false, error: "One or more selected items are invalid." });
+    }
+    if (!m.inStock) {
+      return res.status(400).json({ ok: false, error: `${m.name} is currently out of stock.` });
+    }
+  }
 
   const deltaPricing = calculateCartPricing({
     items,
@@ -2720,7 +2761,8 @@ app.post("/api/public/order/:orderId/add-items", async (req, res) => {
   const isCounter = order.payment?.status === "PAY_AT_COUNTER";
   if (isCounter) {
     for (const ni of deltaPricing.items) {
-      const existing = (order.items || []).find((x) => x.dishId === ni.dishId && x.name === ni.name);
+      const niId = ni.id || ni.dishId;
+      const existing = (order.items || []).find((x) => (x.id || x.dishId) === niId && x.name === ni.name);
       if (existing) {
         existing.qty += ni.qty;
         existing.lineTotal = (existing.lineTotal || 0) + ni.lineTotal;
@@ -2734,7 +2776,7 @@ app.post("/api/public/order/:orderId/add-items", async (req, res) => {
     if (String(order.orderType || "").toUpperCase() === "DINE_IN") {
       order.dineInPayChoice = null;
     }
-    try { deductInventoryForOrder({ ...order, items: deltaPricing.items }); } catch (_) {}
+    try { deductInventoryForOrder({ ...order, items: deltaPricing.items }, { allowAdditional: true }); } catch (_) {}
     upsertSingleOrder(order);
     if (typeof global.__broadcastLivePulse === "function") global.__broadcastLivePulse();
     addOwnerNotification({
@@ -3925,8 +3967,14 @@ app.post("/api/orders", async (req, res) => {
     pricing.deliveryCharge = 0;
     pricing.baseDeliveryCharge = 0;
     pricing.isFreeDelivery = true;
+    if (pricing.gstEnabled && pricing.gstType === "EXCLUSIVE" && pricing.packingCharge > 0) {
+      const taxable = Math.max(0, pricing.subtotal - (pricing.couponDiscount || 0));
+      pricing.taxableAmount = taxable;
+      pricing.gstAmount = Math.round(taxable * ((pricing.gstRate || 5) / 100));
+    }
     pricing.packingCharge = 0;
-    pricing.total = Math.max(0, Math.round((pricing.subtotal - (pricing.couponDiscount || 0) + (pricing.packingCharge || 0) + (pricing.gstAmount || 0)) * 100) / 100);
+    const gstToAdd = pricing.gstEnabled && pricing.gstType === "EXCLUSIVE" ? (pricing.gstAmount || 0) : 0;
+    pricing.total = Math.max(0, Math.round((pricing.subtotal - (pricing.couponDiscount || 0) + (pricing.packingCharge || 0) + gstToAdd) * 100) / 100);
   } else if (!pricing.deliveryEligible) {
     const dist = pricing.resolvedLoc?.distanceKm || ">10";
     const locName = pricing.resolvedLoc?.locality || "Selected Location";
@@ -4070,9 +4118,9 @@ app.post("/api/orders", async (req, res) => {
           upiId: db.config?.merchantUpiId || process.env.MERCHANT_UPI_ID || "paytmqr6vnxny@ptys"
         }
       : {
-          method: "UPI",
+          method: String(paymentMethod || "UPI").toUpperCase() === "COD" ? "COD" : String(paymentMethod || "UPI").toUpperCase() === "COUNTER" ? "COUNTER" : "UPI",
           provider: paymentProvider,
-          status: "PAID",
+          status: String(paymentMethod || "UPI").toUpperCase() === "COD" ? "COD_COLLECT_ON_DELIVERY" : "PAID",
           razorpayPaymentId: "pay_GaaV" + Math.floor(100000 + Math.random() * 900000),
           razorpayLinkId: rzpLink.linkId,
           shortUrl: rzpLink.shortUrl
@@ -4126,7 +4174,8 @@ app.post("/api/orders", async (req, res) => {
   const invoiceUrl = getInvoiceUrl(order.orderId);
   const borzoSchedStr = order.borzoScheduledAt ? formatTimeIST(order.borzoScheduledAt) : "in 15 mins";
 
-  if (sendUpiLinkMode) {
+  const hasRealCustomerPhone = Boolean(customer?.phone && String(customer.phone).replace(/\D/g, "").length >= 10);
+  if (sendUpiLinkMode && hasRealCustomerPhone) {
     await sendWhatsAppMessage(order.customer.phone, {
       type: "text",
       text: {
@@ -4181,6 +4230,22 @@ app.patch("/api/orders/:orderId/status", async (req, res) => {
     }
     order.status = status;
     if (["Cancelled", "Rejected"].includes(status)) {
+      order.borzoScheduledAt = null;
+      order.prepStartAt = null;
+      delete order.pendingAddon;
+      if (order.payment && order.payment.status !== "PAID" && order.payment.status !== "PAY_AT_COUNTER") {
+        order.payment.status = "EXPIRED";
+      }
+      if (order.partner?.borzoOrderId && !["CANCELLED_BY_OWNER", "DELIVERED"].includes(order.partner.bookingStatus)) {
+        try {
+          await shiprocketService.cancelShiprocketOrder(order.partner.borzoOrderId);
+          order.partner.bookingStatus = "CANCELLED_BY_OWNER";
+          order.partner.name = "Delivery Cancelled";
+        } catch (_) {}
+      } else if (order.partner && order.partner.bookingStatus === "SCHEDULED") {
+        order.partner.bookingStatus = "CANCELLED_BY_OWNER";
+        order.partner.name = "Auto-Dispatch Cancelled";
+      }
       try {
         restoreInventoryForOrder(order, `Order ${status}`);
       } catch (_) {}
@@ -4240,6 +4305,22 @@ app.patch("/api/orders/:orderId/status", async (req, res) => {
     order.ownerDecision = ownerDecision;
     if (ownerDecision === "Rejected") {
       order.status = "Rejected";
+      order.borzoScheduledAt = null;
+      order.prepStartAt = null;
+      delete order.pendingAddon;
+      if (order.payment && order.payment.status !== "PAID" && order.payment.status !== "PAY_AT_COUNTER") {
+        order.payment.status = "EXPIRED";
+      }
+      if (order.partner?.borzoOrderId && !["CANCELLED_BY_OWNER", "DELIVERED"].includes(order.partner.bookingStatus)) {
+        try {
+          await shiprocketService.cancelShiprocketOrder(order.partner.borzoOrderId);
+          order.partner.bookingStatus = "CANCELLED_BY_OWNER";
+          order.partner.name = "Delivery Cancelled";
+        } catch (_) {}
+      } else if (order.partner && order.partner.bookingStatus === "SCHEDULED") {
+        order.partner.bookingStatus = "CANCELLED_BY_OWNER";
+        order.partner.name = "Auto-Dispatch Cancelled";
+      }
       try {
         restoreInventoryForOrder(order, "Order Rejected");
       } catch (_) {}
@@ -4248,16 +4329,16 @@ app.patch("/api/orders/:orderId/status", async (req, res) => {
         orderId: order.orderId,
         title: `❌ Order ${order.orderId} Rejected`,
         message:
-          order.payment.status === "PAID"
-            ? `Order ${order.orderId} rejected. Initiate ₹${order.total} refund in Razorpay Dashboard (${order.payment.razorpayPaymentId}).`
-            : `COD Order ${order.orderId} rejected.`
+          order.payment?.status === "PAID"
+            ? `Order ${order.orderId} rejected. Initiate ₹${order.total} refund via Cashfree / UPI (${order.payment?.razorpayPaymentId || "Manual"}).`
+            : `Order ${order.orderId} rejected.`
       });
       await sendWhatsAppMessage(order.customer.phone, {
         type: "text",
         text: {
           body: `❌ Sorry, your order *${order.orderId}* could not be accepted by the kitchen right now. ${
-            order.payment.status === "PAID"
-              ? `Your refund of ₹${order.total} will be processed via Razorpay.`
+            order.payment?.status === "PAID"
+              ? `Your refund of ₹${order.total} will be processed via Cashfree / UPI.`
               : ""
           }`
         }
@@ -4359,7 +4440,7 @@ app.post("/api/orders/:orderId/undo-paid", async (req, res) => {
   res.json({ ok: true, order: out.order });
 });
 
-app.put("/api/orders/:orderId", (req, res) => {
+app.put("/api/orders/:orderId", async (req, res) => {
   const { orderId } = req.params;
   const order = db.orders.find((o) => o.orderId === orderId);
   if (!order) return res.status(404).json({ ok: false, error: "Order not found." });
@@ -4397,6 +4478,22 @@ app.put("/api/orders/:orderId", (req, res) => {
     }
     order.status = status;
     if (["Cancelled", "Rejected"].includes(status)) {
+      order.borzoScheduledAt = null;
+      order.prepStartAt = null;
+      delete order.pendingAddon;
+      if (order.payment && order.payment.status !== "PAID" && order.payment.status !== "PAY_AT_COUNTER") {
+        order.payment.status = "EXPIRED";
+      }
+      if (order.partner?.borzoOrderId && !["CANCELLED_BY_OWNER", "DELIVERED"].includes(order.partner.bookingStatus)) {
+        try {
+          await shiprocketService.cancelShiprocketOrder(order.partner.borzoOrderId);
+          order.partner.bookingStatus = "CANCELLED_BY_OWNER";
+          order.partner.name = "Delivery Cancelled";
+        } catch (_) {}
+      } else if (order.partner && order.partner.bookingStatus === "SCHEDULED") {
+        order.partner.bookingStatus = "CANCELLED_BY_OWNER";
+        order.partner.name = "Auto-Dispatch Cancelled";
+      }
       try {
         restoreInventoryForOrder(order, `Order ${status}`);
       } catch (_) {}
@@ -4986,17 +5083,26 @@ app.post("/api/store/pause", (req, res) => {
   if (autoResumeIso) {
     targetMs = new Date(autoResumeIso).getTime();
   } else if (exactTime) {
-    const [hStr, mStr] = exactTime.split(":");
+    const [hStr, mStr] = String(exactTime).split(":");
     const hours = parseInt(hStr, 10);
     const mins = parseInt(mStr, 10);
-    const dateObj = exactDate ? new Date(exactDate) : new Date();
-    dateObj.setHours(hours, mins, 0, 0);
-    if (dateObj.getTime() <= Date.now()) {
-      dateObj.setDate(dateObj.getDate() + 1);
+    if (!Number.isFinite(hours) || !Number.isFinite(mins) || hours < 0 || hours > 23 || mins < 0 || mins > 59) {
+      return res.status(400).json({ ok: false, error: "Invalid exactTime format (expected HH:MM)." });
     }
-    targetMs = dateObj.getTime();
+    const baseIstStr = exactDate && /^\d{4}-\d{2}-\d{2}$/.test(String(exactDate))
+      ? String(exactDate)
+      : new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const hh = String(hours).padStart(2, "0");
+    const mm = String(mins).padStart(2, "0");
+    targetMs = new Date(`${baseIstStr}T${hh}:${mm}:00+05:30`).getTime();
+    if (!exactDate && targetMs <= Date.now()) {
+      targetMs += 24 * 60 * 60 * 1000;
+    }
   } else {
     targetMs = Date.now() + (Number(minutes) || 30) * 60 * 1000;
+  }
+  if (!Number.isFinite(targetMs) || targetMs <= Date.now()) {
+    return res.status(400).json({ ok: false, error: "Pause resume time must be a valid future time." });
   }
 
   const ch = {
@@ -5510,6 +5616,11 @@ app.delete("/api/orders/:orderId", async (req, res) => {
 
   order.status = "Cancelled";
   order.borzoScheduledAt = null;
+  order.prepStartAt = null;
+  delete order.pendingAddon;
+  if (order.payment && order.payment.status !== "PAID" && order.payment.status !== "PAY_AT_COUNTER") {
+    order.payment.status = "EXPIRED";
+  }
   try {
     restoreInventoryForOrder(order, "Order Cancelled");
   } catch (_) {}
@@ -5520,10 +5631,10 @@ app.delete("/api/orders/:orderId", async (req, res) => {
     !["CANCELLED_BY_OWNER", "DELIVERED"].includes(order.partner.bookingStatus)
   ) {
     try {
-      await cancelBorzoOrder(order.partner.borzoOrderId);
+      await shiprocketService.cancelShiprocketOrder(order.partner.borzoOrderId);
       order.partner.bookingStatus = "CANCELLED_BY_OWNER";
-      order.partner.name = "Borzo Cancelled";
-      borzoCancelInfo = ` • Borzo #${order.partner.borzoOrderId} cancelled`;
+      order.partner.name = "Shiprocket Cancelled";
+      borzoCancelInfo = ` • Delivery #${order.partner.borzoOrderId} cancelled`;
     } catch (_) {}
   } else if (order.partner && order.partner.bookingStatus === "SCHEDULED") {
     order.partner.bookingStatus = "CANCELLED_BY_OWNER";

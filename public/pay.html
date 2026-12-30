@@ -544,8 +544,12 @@
         banner.className = "status-box";
         banner.style.background = "#fee2e2";
         banner.style.color = "#991b1b";
-        banner.innerHTML = `❌ <strong>Order Cancelled</strong><br/>Payment was not received within 20 minutes. Please place a fresh order when ready.<br/><a href="/order" class="btn-track-live" style="background:#dc2626;">← Back to Menu / Checkout</a>`;
+        const cancelMsg = paymentStatus === "EXPIRED"
+          ? "Payment was not received within 20 minutes. Please place a fresh order when ready."
+          : "This order was cancelled. Please place a fresh order when ready.";
+        banner.innerHTML = `❌ <strong>Order Cancelled</strong><br/>${cancelMsg}<br/><a href="/order" class="btn-track-live" style="background:#dc2626;">← Back to Menu / Checkout</a>`;
         if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+        if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
         return;
       }
 
@@ -819,6 +823,9 @@
         if (res.ok && data.paid) {
           if (data.trackUrl) currentTrackUrl = data.trackUrl;
           renderPaymentState("PAID");
+        } else {
+          banner.className = "status-box status-pending";
+          banner.innerHTML = `⚠️ <strong>${escapeHtml(data?.error || "Payment not confirmed yet.")}</strong><br/>If money was deducted, click <em>I Have Paid</em> or retry payment below.`;
         }
       } catch (_) {}
     }

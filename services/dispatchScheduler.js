@@ -18,15 +18,15 @@ const {
   addOwnerNotification,
   saveWhatsAppSession,
   createSqliteBackupSnapshot,
+  restoreInventoryForOrder,
   getKvMeta,
   setKvMeta
 } = require("../data/store");
 const {
+  normalizePhone,
   sendWhatsAppMessage,
   uploadWhatsAppMedia,
   bookDelivery,
-  testBorzoConnection,
-  getBorzoOrderInfo,
   shiprocketService
 } = require("./integrations");
 
@@ -375,11 +375,20 @@ function parseSlotStartTimeIST(deliverySlot, refDate = new Date()) {
   let minute = 0;
   let meridiem = null;
 
-  const rangeMatch = raw.match(/(\d{1,2})(?::(\d{2}))?\s*[-–to]+\s*(\d{1,2})(?::\d{2})?\s*(am|pm)/i);
+  const rangeMatch = raw.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*[-–to]+\s*(\d{1,2})(?::\d{2})?\s*(am|pm)/i);
   if (rangeMatch) {
     hour = parseInt(rangeMatch[1], 10);
     minute = rangeMatch[2] ? parseInt(rangeMatch[2], 10) : 0;
-    meridiem = rangeMatch[4].toLowerCase();
+    const startMeridiem = rangeMatch[3] ? rangeMatch[3].toLowerCase() : null;
+    const endHour = parseInt(rangeMatch[4], 10);
+    const endMeridiem = rangeMatch[5].toLowerCase();
+    if (startMeridiem) {
+      meridiem = startMeridiem;
+    } else if (endMeridiem === "pm" && (endHour === 12 || (hour > endHour && hour < 12))) {
+      meridiem = "am";
+    } else {
+      meridiem = endMeridiem;
+    }
   } else {
     const directMatch = raw.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i);
     if (directMatch) {
@@ -430,7 +439,8 @@ function scheduleOrderAfterPayment(order, now = new Date()) {
   }
 
   const totalItemQty = (order.items || []).reduce((sum, i) => sum + (Number(i.qty) || 1), 0);
-  const prepDelayMins = totalItemQty > 5 ? 20 : 10;
+  const cfgPrepDelay = Number(db.config?.borzoPrepDelayMins);
+  const prepDelayMins = Number.isFinite(cfgPrepDelay) && cfgPrepDelay > 0 ? cfgPrepDelay : (totalItemQty > 5 ? 20 : 10);
   order.prepDelayMins = prepDelayMins;
   const wakeupLeadMins = Math.max(15, Number(db.config?.preOrderWakeupLeadMins ?? 60));
   const autoDispatchEnabled =
@@ -749,8 +759,8 @@ async function processScheduledOrdersTick(now = new Date()) {
     let cancelledAnyUnpaid = false;
     for (const order of (db.orders || [])) {
       if (!order) continue;
-      if (order.status !== "Payment Pending" && order.status !== "Payment Verification Pending") continue;
-      if (order.payment?.status === "PAID" || order.payment?.status === "PAY_AT_COUNTER" || order.payment?.status === "EXPIRED") continue;
+      if (order.status !== "Payment Pending") continue;
+      if (order.payment?.status === "PAID" || order.payment?.status === "PAY_AT_COUNTER" || order.payment?.status === "EXPIRED" || order.payment?.status === "AWAITING_OWNER_VERIFY") continue;
 
       const isDeliveryOrder = order.orderType !== "DINE_IN" && order.orderType !== "TAKEAWAY";
       const payMethodUpper = String(order.payment?.method || "").toUpperCase();
@@ -1031,7 +1041,7 @@ async function processScheduledOrdersTick(now = new Date()) {
 
     // ================= 8B. 1:00 AM–5:59 AM IST DAILY & MONTH-END EXCEL REPORT ON WHATSAPP =================
     if (istNow.hour >= 1 && istNow.hour < 6) {
-      const yesterdayIstKey = getIstDateKey(new Date(nowMs - 3 * 60 * 60 * 1000));
+      const yesterdayIstKey = getIstDateKey(buildDateFromIst(istNow.year, istNow.month, istNow.day - 1, 12, 0));
       if (getKvMeta("lastDailyExcelReportDate") !== yesterdayIstKey) {
         const okDaily = await sendClosingExcelToOwners("daily", yesterdayIstKey, nowMs).catch(() => false);
         if (okDaily) setKvMeta("lastDailyExcelReportDate", yesterdayIstKey);
@@ -1047,6 +1057,7 @@ async function processScheduledOrdersTick(now = new Date()) {
 
     // ================= 9. BACKGROUND WALLET BALANCE CHECK (EVERY 10 MINS) =================
     if (nowMs - _lastWalletCheckMs >= 10 * 60 * 1000) {
+      _lastWalletCheckMs = nowMs;
       checkShiprocketLowBalanceAlert(false).catch(() => {});
     }
   } catch (err) {

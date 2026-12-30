@@ -596,7 +596,7 @@
         <div id="quickAddonsStrip" class="upsell-strip"></div>
       </div>
 
-      <form onsubmit="submitDirectWebOrder(event)">
+      <form id="webCheckoutForm" onsubmit="submitDirectWebOrder(event)">
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
           <div class="form-group">
             <label>Your Name *</label>
@@ -973,9 +973,12 @@
     };
 
     let orderCashfreeSdk = null;
+    let orderCashfreeEnv = null;
     function getOrderCashfreeSdk(env = "production") {
-      if (!orderCashfreeSdk && typeof window.Cashfree === "function") {
-        orderCashfreeSdk = window.Cashfree({ mode: env === "sandbox" ? "sandbox" : "production" });
+      const targetEnv = env === "sandbox" ? "sandbox" : "production";
+      if ((!orderCashfreeSdk || orderCashfreeEnv !== targetEnv) && typeof window.Cashfree === "function") {
+        orderCashfreeSdk = window.Cashfree({ mode: targetEnv });
+        orderCashfreeEnv = targetEnv;
       }
       return orderCashfreeSdk;
     }
@@ -1599,7 +1602,15 @@
       }
       persistLocalProfile();
       if (webState.savedAddresses.length > 0) {
-        selectSavedAddress(webState.selectedAddressId);
+        const chosen = webState.savedAddresses.find((a) => a.id === webState.selectedAddressId) || webState.savedAddresses[0];
+        if (chosen) {
+          const addrEl = document.getElementById("custAddress");
+          if (addrEl) addrEl.value = chosen.address || "";
+          const nameEl = document.getElementById("custName");
+          if (nameEl && !nameEl.value.trim() && chosen.name) nameEl.value = chosen.name;
+        }
+        renderSavedAddressesUI();
+        updateDeliverToBar();
       } else {
         document.getElementById("savedAddressPickerBox").style.display = "none";
         document.getElementById("custAddress").value = "";
@@ -1772,7 +1783,7 @@
             webState.coupons = cached.coupons || [];
             webState.slots = cached.slots || [];
             _prevMenuSig = cached.menu.map((m) => `${m.id}:${m.inStock}:${m.price}`).join("|");
-            const draft = loadDraftOrderState();
+            const draft = webState.addToOrderId ? {} : loadDraftOrderState();
             webState._restoringDraft = true;
             try {
               if (draft.thaliBreadMap) webState.thaliBreadMap = { ...draft.thaliBreadMap };
@@ -1828,7 +1839,27 @@
       if (bankTxtEl && webState.bankDetails) {
         bankTxtEl.innerHTML = `🏛️ <strong>${esc(webState.bankDetails.accountName)}</strong> • A/C: <code>${esc(webState.bankDetails.accountNumber)}</code> • IFSC: <code>${esc(webState.bankDetails.ifscCode)}</code> (${esc(webState.bankDetails.branch)})`;
       }
-      if (data.cashfreeEnabled) getOrderCashfreeSdk("production");
+      if (data.cashfreeEnabled) getOrderCashfreeSdk(data.cashfreeEnv || "production");
+      if (qEditOrder && qKeyParam && Object.keys(webState.cart || {}).length === 0) {
+        try {
+          const er = await fetch(`/api/pay/${encodeURIComponent(qEditOrder)}?k=${encodeURIComponent(qKeyParam)}`);
+          const ed = await er.json();
+          if (er.ok && ed.ok && Array.isArray(ed.items)) {
+            const nextCart = {};
+            ed.items.forEach((it) => {
+              if (!it || it.isAddon || it.isFreeAddon) return;
+              const m = webState.menu.find((x) => x.id === it.id);
+              if (m && m.inStock) nextCart[m.id] = Math.min(20, Math.max(1, Number(it.qty) || 1));
+            });
+            if (Object.keys(nextCart).length > 0) webState.cart = nextCart;
+            if (ed.customerName) document.getElementById("custName").value = ed.customerName;
+            if (ed.customerPhone) document.getElementById("custPhone").value = String(ed.customerPhone).replace(/^91(\d{10})$/, "$1");
+            if (ed.customerAddress && document.getElementById("custAddress")) {
+              document.getElementById("custAddress").value = ed.customerAddress;
+            }
+          }
+        } catch (_) {}
+      }
       renderCustomerOrdersUi();
       webState.vegShareExtra = data.thaliSharingVegExtra || 100;
       webState.nonVegShareExtra = data.thaliSharingNonVegExtra || 150;
@@ -2949,7 +2980,7 @@
           <option value="">1 Person (Standard Full Thali)</option>
           <option value="${shareOptVal}">2-Person Sharing (+₹${shareExtra} Extra Bhakri, Rice &amp; Rassa)</option>
         `;
-        if (curVal === shareOptVal) shareSel.value = curVal;
+        if (curVal === shareOptVal || (curVal && shareOptVal)) shareSel.value = shareOptVal;
       } else {
         shareBox.style.display = "none";
         shareSel.value = "";
@@ -3180,7 +3211,9 @@
         document.getElementById("billPacking").textContent = isAddonMode ? "FREE (₹0)" : (p.packingCharge > 0 ? `₹${p.packingCharge}` : "FREE");
         document.getElementById("billDelivery").textContent = (isAddonMode || p.isFreeDelivery) ? "FREE (₹0)" : `₹${p.deliveryCharge}`;
         const addonSub = Number(p.itemsSubtotal ?? p.subtotal ?? 0);
-        const addonGst = (p.gstEnabled && addonSub > 0) ? Math.round(addonSub * 0.05) : 0;
+        const addonRate = Number(p.gstRate || 5) / 100;
+        const addonGst = (p.gstEnabled && addonSub > 0) ? Math.round(addonSub * addonRate) : 0;
+        const addonGstToAdd = (p.gstEnabled && p.gstType === "EXCLUSIVE") ? addonGst : 0;
         const gstRow = document.getElementById("billGstRow");
         const shownGst = isAddonMode ? addonGst : Number(p.gstAmount || 0);
         if (p.gstEnabled && shownGst > 0) {
@@ -3189,7 +3222,7 @@
         } else {
           gstRow.style.display = "none";
         }
-        document.getElementById("billGrandTotal").textContent = `₹${isAddonMode ? (addonSub + addonGst) : p.total}`;
+        document.getElementById("billGrandTotal").textContent = `₹${isAddonMode ? (addonSub + addonGstToAdd) : p.total}`;
       } catch (_) {}
     };
 

@@ -962,11 +962,13 @@ function getOperatingStatus(config = db.config) {
       ].filter(Boolean);
       const istPauseCheck = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
       const pMins = istPauseCheck.getHours() * 60 + istPauseCheck.getMinutes();
+      const withinDeliveryHours = (pMins >= 11 * 60 + 30 && pMins < 16 * 60) || (pMins >= 19 * 60 + 30 && pMins <= 23 * 60 + 30);
       const withinDineInHours = (pMins >= 11 * 60 + 30 && pMins < 16 * 60) || (pMins >= 19 * 60 + 30 && pMins < 24 * 60);
+      const forcedLive = config.operatingMode === "LIVE_LUNCH" || config.operatingMode === "LIVE_DINNER";
       return {
         code: "TEMPORARILY_PAUSED",
-        isOpenForLive: !isDeliveryPaused,
-        isOpenForDineIn: !isDineInPaused && withinDineInHours,
+        isOpenForLive: !isDeliveryPaused && (withinDeliveryHours || forcedLive),
+        isOpenForDineIn: !isDineInPaused && (withinDineInHours || forcedLive),
         allowPreOrder: !isSchedulePaused,
         isDeliveryPaused,
         isSchedulePaused,
@@ -1611,15 +1613,20 @@ function createSqliteBackupSnapshot(customFilename = null) {
   const datePart = istShifted.toISOString().slice(0, 10);
   const fileName = customFilename || `gaavcurry-${datePart}.sqlite`;
   const backupPath = path.join(backupsDir, fileName);
-  const tmpBackupPath = `${backupPath}.tmp`;
+  const tmpBackupPath = `${backupPath}.${process.pid}.${Date.now()}.tmp`;
 
   try {
     if (fs.existsSync(tmpBackupPath)) fs.unlinkSync(tmpBackupPath);
   } catch (_) {}
 
   const escapedPath = tmpBackupPath.replace(/'/g, "''");
-  sql.exec(`VACUUM INTO '${escapedPath}'`);
-  fs.renameSync(tmpBackupPath, backupPath);
+  try {
+    sql.exec(`VACUUM INTO '${escapedPath}'`);
+    fs.renameSync(tmpBackupPath, backupPath);
+  } catch (err) {
+    try { if (fs.existsSync(tmpBackupPath)) fs.unlinkSync(tmpBackupPath); } catch (_) {}
+    throw err;
+  }
 
   // Retain latest 7 daily backup files in backupsDir
   try {

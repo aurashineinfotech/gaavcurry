@@ -124,8 +124,8 @@ function createWindow() {
   });
 
   // Friendly offline screen with 1-click Retry if internet drops
-  mainWindow.webContents.on("did-fail-load", (_ev, errorCode, errorDesc) => {
-    if (errorCode === -3) return; // Aborted navigation
+  mainWindow.webContents.on("did-fail-load", (_ev, errorCode, errorDesc, _validatedURL, isMainFrame) => {
+    if (errorCode === -3 || isMainFrame === false) return; // Aborted navigation or subframe load
     mainWindow.loadURL(
       "data:text/html;charset=utf-8," +
         encodeURIComponent(`
@@ -162,7 +162,10 @@ function createTray() {
       },
       {
         label: "Reload (F5)",
-        click: () => mainWindow?.reload()
+        click: async () => {
+          await session.defaultSession.clearCache().catch(() => {});
+          mainWindow?.loadURL(`${LIVE_APP_URL}?_u=${Date.now()}`);
+        }
       },
       { type: "separator" },
       {

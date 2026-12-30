@@ -9,6 +9,38 @@ function fetchWithTimeout(url, opts = {}, ms = 10000) {
   return fetch(url, { ...opts, signal: opts.signal || AbortSignal.timeout(ms) });
 }
 
+async function fetchShiprocketAuthed(url, opts = {}) {
+  let token = await getShiprocketToken();
+  let resp = await fetchWithTimeout(url, {
+    ...opts,
+    headers: { ...(opts.headers || {}), Authorization: `Bearer ${token}` }
+  });
+  if (resp.status === 401) {
+    token = await getShiprocketToken(true);
+    resp = await fetchWithTimeout(url, {
+      ...opts,
+      headers: { ...(opts.headers || {}), Authorization: `Bearer ${token}` }
+    });
+  }
+  return resp;
+}
+
+function formatIstOrderDate(date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  }).formatToParts(date);
+  const map = {};
+  parts.forEach((p) => { map[p.type] = p.value; });
+  const hh = map.hour === "24" ? "00" : map.hour;
+  return `${map.year}-${map.month}-${map.day} ${hh}:${map.minute}`;
+}
+
 function getShiprocketCreds() {
   const email = String(process.env.SHIPROCKET_API_EMAIL || "").trim();
   const password = String(process.env.SHIPROCKET_API_PASSWORD || "").trim();
@@ -30,9 +62,9 @@ async function getShiprocketToken(forceRefresh = false) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email, password })
   });
-  const data = await resp.json();
-  if (!resp.ok || !data.token) {
-    throw new Error(data?.message || data?.error || "Shiprocket authentication failed");
+  const { data } = await safeParseJson(resp);
+  if (!resp.ok || !data?.token) {
+    throw new Error(data?.message || data?.error || `Shiprocket authentication failed (HTTP ${resp.status})`);
   }
 
   // Shiprocket JWT is valid for 10 days; cache for 8 days
@@ -80,10 +112,8 @@ async function ensureShiprocketPickupLocation(pickup = {}) {
     .slice(0, 32) || "GaavCurryKitchen";
 
   try {
-    const listResp = await fetchWithTimeout("https://apiv2.shiprocket.in/v1/external/settings/company/pickup", {
-      headers: { Authorization: `Bearer ${token}` }
-    });
-    const listData = await listResp.json();
+    const listResp = await fetchShiprocketAuthed("https://apiv2.shiprocket.in/v1/external/settings/company/pickup");
+    const { data: listData } = await safeParseJson(listResp);
     const existing = Array.isArray(listData?.data?.shipping_address) ? listData.data.shipping_address : [];
     if (existing.length > 0 && !pickup.forceNickname) {
       // ALWAYS prefer the PRIMARY pickup location (is_primary_location === 1)
@@ -104,10 +134,9 @@ async function ensureShiprocketPickupLocation(pickup = {}) {
   const pinCode = pinMatch ? pinMatch[0] : "400072";
   const phone10 = String(pickup.phone || process.env.BORZO_PICKUP_PHONE || "7834001234").replace(/\D/g, "").slice(-10) || "7834001234";
 
-  const addResp = await fetchWithTimeout("https://apiv2.shiprocket.in/v1/external/settings/company/addpickup", {
+  const addResp = await fetchShiprocketAuthed("https://apiv2.shiprocket.in/v1/external/settings/company/addpickup", {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${token}`,
       "Content-Type": "application/json"
     },
     body: JSON.stringify({
@@ -125,8 +154,8 @@ async function ensureShiprocketPickupLocation(pickup = {}) {
       long: Number(pickup.lng || process.env.BORZO_PICKUP_LNG || 72.8935)
     })
   });
-  const addData = await addResp.json();
-  if (addResp.ok && (addData.success || addData.address?.pickup_code || addData.pickup_id)) {
+  const { data: addData } = await safeParseJson(addResp);
+  if (addResp.ok && (addData?.success || addData?.address?.pickup_code || addData?.pickup_id)) {
     return desiredNickname;
   }
   return desiredNickname;
@@ -193,10 +222,10 @@ async function getInstantTwoWheelerQuotes({ pickup = {}, customer = {} } = {}) {
   const lngTo = Number(customer?.longitude || customer?.lng || lngFrom);
 
   const svcUrl = `https://apiv2.shiprocket.in/v1/external/courier/serviceability/?pickup_postcode=${pickupPin}&delivery_postcode=${dropPin}&weight=1.5&cod=0&is_new_hyperlocal=1&lat_from=${latFrom}&long_from=${lngFrom}&lat_to=${latTo}&long_to=${lngTo}`;
-  let svcResp = await fetchWithTimeout(svcUrl, { headers: { Authorization: `Bearer ${token}` } });
+  let svcResp = await fetchShiprocketAuthed(svcUrl);
   if (svcResp.status === 502 || svcResp.status === 503) {
     await new Promise((r) => setTimeout(r, 800));
-    svcResp = await fetchWithTimeout(svcUrl, { headers: { Authorization: `Bearer ${token}` } });
+    svcResp = await fetchShiprocketAuthed(svcUrl);
   }
   const { data: svcData, rawText } = await safeParseJson(svcResp);
   if (!svcResp.ok || !svcData) {
@@ -241,7 +270,7 @@ async function bookShiprocketQuickOrder({ orderId, customer, items, total, picku
   // Shiprocket Hyperlocal / Quick order creation payload
   const payload = {
     order_id: String(orderId),
-    order_date: new Date().toISOString().slice(0, 16).replace("T", " "),
+    order_date: formatIstOrderDate(new Date()),
     pickup_location: pickupNickname,
     billing_customer_name: customer?.name || "Customer",
     billing_last_name: "",
@@ -270,17 +299,16 @@ async function bookShiprocketQuickOrder({ orderId, customer, items, total, picku
     pickup_phone: pickupPhone
   };
 
-  const resp = await fetchWithTimeout("https://apiv2.shiprocket.in/v1/external/orders/create/adhoc", {
+  const resp = await fetchShiprocketAuthed("https://apiv2.shiprocket.in/v1/external/orders/create/adhoc", {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${token}`,
       "Content-Type": "application/json"
     },
     body: JSON.stringify(payload)
   });
-  const data = await resp.json();
-  if (!resp.ok || !data.order_id) {
-    throw new Error(data?.message || JSON.stringify(data?.errors || data));
+  const { data, rawText: createRaw } = await safeParseJson(resp);
+  if (!resp.ok || !data?.order_id) {
+    throw new Error(data?.message || (data?.errors ? JSON.stringify(data.errors) : createRaw?.slice(0, 120)) || `HTTP ${resp.status}`);
   }
 
   const shipmentId = data.shipment_id ? String(data.shipment_id) : "";
@@ -305,12 +333,12 @@ async function bookShiprocketQuickOrder({ orderId, customer, items, total, picku
       shipment_id: Number(shipmentId),
       ...(best.courier_company_id ? { courier_id: Number(best.courier_company_id) } : {})
     };
-    const awbResp = await fetchWithTimeout("https://apiv2.shiprocket.in/v1/external/courier/assign/awb", {
+    const awbResp = await fetchShiprocketAuthed("https://apiv2.shiprocket.in/v1/external/courier/assign/awb", {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(awbBody)
     });
-    const awbData = await awbResp.json();
+    const { data: awbData } = await safeParseJson(awbResp);
     const awbInfo = awbData?.response?.data || awbData?.data || {};
     assignedAwb = awbInfo.awb_code || assignedAwb;
     assignedCourierName = awbInfo.courier_name || best.courier_name || assignedCourierName;
@@ -320,16 +348,16 @@ async function bookShiprocketQuickOrder({ orderId, customer, items, total, picku
     }
 
     // Trigger instant pickup generation
-    await fetchWithTimeout("https://apiv2.shiprocket.in/v1/external/courier/generate/pickup", {
+    await fetchShiprocketAuthed("https://apiv2.shiprocket.in/v1/external/courier/generate/pickup", {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ shipment_id: [Number(shipmentId)] })
     }).catch(() => {});
   } catch (err) {
     // Cancel orphaned Shiprocket order so it never gets stuck as a non-instant shipment
-    await fetchWithTimeout("https://apiv2.shiprocket.in/v1/external/orders/cancel", {
+    await fetchShiprocketAuthed("https://apiv2.shiprocket.in/v1/external/orders/cancel", {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ids: [Number(data.order_id)] })
     }).catch(() => {});
     throw err;
@@ -350,6 +378,21 @@ async function bookShiprocketQuickOrder({ orderId, customer, items, total, picku
   };
 }
 
+async function cancelShiprocketOrder(shiprocketOrderId) {
+  if (!shiprocketOrderId) return { ok: false, error: "Missing Shiprocket order ID" };
+  try {
+    const resp = await fetchShiprocketAuthed("https://apiv2.shiprocket.in/v1/external/orders/cancel", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids: [Number(shiprocketOrderId)] })
+    });
+    const { data } = await safeParseJson(resp);
+    return { ok: resp.ok, data };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+}
+
 let cachedWallet = { at: 0, snapshot: null };
 const liveQuoteCache = new Map();
 
@@ -358,13 +401,21 @@ async function getLiveShiprocketDeliveryQuote({ pickup = {}, customer = {} } = {
   if (!creds.configured) {
     return { ok: false, live: false, error: "Shiprocket not configured" };
   }
+  const latFrom = Number(pickup?.lat || process.env.BORZO_PICKUP_LAT || 19.1149);
+  const lngFrom = Number(pickup?.lng || process.env.BORZO_PICKUP_LNG || 72.8935);
   const lat = Number(customer?.latitude || customer?.lat || 0);
   const lng = Number(customer?.longitude || customer?.lng || 0);
   const pin = (String(customer?.address || "").match(/\b\d{6}\b/) || ["400072"])[0];
-  const cacheKey = `${lat.toFixed(3)}:${lng.toFixed(3)}:${pin}`;
+  const cacheKey = `${latFrom.toFixed(3)}:${lngFrom.toFixed(3)}->${lat.toFixed(3)}:${lng.toFixed(3)}:${pin}`;
   const cached = liveQuoteCache.get(cacheKey);
   if (cached && Date.now() - cached.at < 2 * 60 * 1000) {
     return cached.value;
+  }
+  if (liveQuoteCache.size > 200) {
+    const cutoff = Date.now() - 2 * 60 * 1000;
+    for (const [k, v] of liveQuoteCache.entries()) {
+      if (v.at < cutoff) liveQuoteCache.delete(k);
+    }
   }
 
   try {
@@ -421,5 +472,6 @@ module.exports = {
   getInstantTwoWheelerQuotes,
   isInstantTwoWheelerCourier,
   getCourierRate,
-  bookShiprocketQuickOrder
+  bookShiprocketQuickOrder,
+  cancelShiprocketOrder
 };

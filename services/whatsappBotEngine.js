@@ -99,7 +99,8 @@ function getOrderTrackUrl(orderId) {
 
 function getCustomerMapUrl(phone) {
   const clean = normalizePhone(phone);
-  return `${getPublicBaseUrl()}/locate?phone=${encodeURIComponent(clean)}`;
+  const k = computeCustomerAccessKey(clean, db, saveDb);
+  return `${getPublicBaseUrl()}/locate?phone=${encodeURIComponent(clean)}&k=${encodeURIComponent(k)}`;
 }
 
 function getQuickWebMenuUrl(phone) {
@@ -191,6 +192,8 @@ function getSession(phone) {
       pendingSavedAddress: null,
       pendingVerifiedLoc: null,
       cartUpdatedAt: null,
+      orderMode: null,
+      lastInboundAt: null,
       abandonedReminderSent: false,
       lastAddedItemId: null,
       lastOrderId: null
@@ -716,7 +719,8 @@ async function approveOrderUpiPayment(orderId, approvedBy = "Owner") {
   if (order.payment?.status === "PAID" && order.pendingAddon && order.pendingAddon.status !== "PAID") {
     const addon = order.pendingAddon;
     for (const ni of (addon.items || [])) {
-      const existing = (order.items || []).find((x) => x.dishId === ni.dishId && x.name === ni.name);
+      const niId = ni.id || ni.dishId;
+      const existing = (order.items || []).find((x) => (x.id || x.dishId) === niId && x.name === ni.name);
       if (existing) {
         existing.qty += ni.qty;
         existing.lineTotal = (existing.lineTotal || 0) + ni.lineTotal;
@@ -736,6 +740,20 @@ async function approveOrderUpiPayment(orderId, approvedBy = "Owner") {
       title: `✅ Add-On +₹${addon.total} Verified (${approvedBy}) • #${order.orderId}`,
       message: `Extra items added to #${order.orderId}: ${(addon.items || []).map((i) => `${i.qty}× ${i.name}`).join(", ")}`
     });
+    if (order.customer?.phone) {
+      const addonLine = (addon.items || []).map((i) => `${i.qty}× ${i.name}`).join(", ");
+      await sendWhatsAppMessage(order.customer.phone, {
+        type: "text",
+        text: {
+          body:
+            `✅ *Add-On Payment Confirmed! (#${order.orderId})*\n` +
+            `• Added Items: ${addonLine}\n` +
+            `• Add-On Paid: *₹${addon.total}*\n` +
+            `• Updated Total: *₹${order.total}*\n` +
+            `• Invoice: ${getInvoiceUrl(order.orderId)}`
+        }
+      }).catch(() => {});
+    }
     return { ok: true, order };
   }
   if (order.payment?.status === "PAID") {
@@ -807,11 +825,26 @@ async function approveOrderUpiPayment(orderId, approvedBy = "Owner") {
 async function rejectOrderUpiPayment(orderId) {
   const order = (db.orders || []).find((o) => o.orderId === orderId);
   if (!order) return { ok: false, error: "Order not found." };
+  if (["Cancelled", "Rejected"].includes(order.status) || order.payment?.status === "EXPIRED") {
+    return { ok: false, error: "Cannot reject payment on a cancelled or expired order." };
+  }
 
   if (order.payment?.status === "PAID" && order.pendingAddon) {
     order.pendingAddon.status = "PENDING_UPI_QR";
     order.pendingAddon.rejectedAt = new Date().toISOString();
     upsertSingleOrder(order);
+    if (order.customer?.phone) {
+      const payUrl = order.payment?.shortUrl || getDirectUpiPayUrl(order.orderId);
+      await sendWhatsAppMessage(order.customer.phone, {
+        type: "text",
+        text: {
+          body:
+            `❌ *Add-On Payment Not Received (#${order.orderId})*\n` +
+            `Namaskar ${order.customer.name}, we have not received your add-on payment of *₹${order.pendingAddon.total}* yet.\n` +
+            `👉 Pay here: ${payUrl}`
+        }
+      }).catch(() => {});
+    }
     return { ok: true, order };
   }
 
@@ -882,7 +915,12 @@ async function _handleIncomingWhatsAppMessageCore({
   customerProfileName = "",
   location = null
 }) {
+  const rawPhoneDigits = String(fromPhone || "").replace(/\D/g, "");
+  if (!rawPhoneDigits) {
+    return { session: null, reply: null };
+  }
   const session = getSession(fromPhone);
+  session.lastInboundAt = new Date().toISOString();
   if (customerProfileName && session.customerName === "WhatsApp Customer") {
     session.customerName = customerProfileName;
   }
@@ -992,8 +1030,8 @@ async function _handleIncomingWhatsAppMessageCore({
             `🐟 *Today's Coastal Fish & APS Menu Rates:*\n${apsList}\n\n` +
             `*Quick Owner Commands:*\n` +
             `• _rate surmai thali 450_\n` +
-            `• _out pomfret_\n` +
-            `• _in pomfret_`
+            `• _stock out pomfret_\n` +
+            `• _stock in pomfret_`
         }
       };
       await sendWhatsAppMessage(session.phone, reply);
@@ -1028,7 +1066,7 @@ async function _handleIncomingWhatsAppMessageCore({
     }
     ord.status = "Payment Verification Pending";
     ord.payment = { ...(ord.payment || {}), method: ord.payment?.method || "MANUAL_UPI", status: "AWAITING_OWNER_VERIFY", submittedAt: new Date().toISOString() };
-    saveDb(db);
+    upsertSingleOrder(ord);
 
     addOwnerNotification({
       type: "PAYMENT_VERIFY_REQUEST",

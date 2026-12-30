@@ -14,9 +14,17 @@ try {
     const parsedEnv = {};
     const lines = fs.readFileSync(envPath, "utf8").split(/\r?\n/);
     for (const line of lines) {
-      const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith("#")) continue;
+      const m = trimmed.match(/^([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/);
       if (m) {
-        parsedEnv[m[1]] = m[2].replace(/^['"]|['"]$/g, "").trim();
+        let val = m[2].trim();
+        if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+          val = val.slice(1, -1);
+        } else {
+          val = val.replace(/\s+#.*$/, "").trim();
+        }
+        parsedEnv[m[1]] = val;
       }
     }
     for (const [k, v] of Object.entries(parsedEnv)) {
@@ -38,7 +46,9 @@ function getCashfreeCredentials() {
   const secretKey = String(process.env.CASHFREE_SECRET_KEY || cfg.cashfreeSecretKey || "").trim();
   const rawEnv = String(process.env.CASHFREE_ENV || cfg.cashfreeEnv || "production").toLowerCase().trim();
   const env = rawEnv === "sandbox" || rawEnv === "test" ? "sandbox" : "production";
-  const enabled = cfg.cashfreeEnabled !== false && Boolean(appId && secretKey && !appId.includes("your_"));
+  const enabled =
+    cfg.cashfreeEnabled !== false &&
+    Boolean(appId && secretKey && !appId.includes("your_") && !secretKey.includes("your_"));
   return {
     enabled,
     appId,
@@ -61,13 +71,18 @@ async function createCashfreeOrderSession({ orderId, amount, customerName, custo
     return { ok: false, configured: false, error: "Cashfree credentials are not configured." };
   }
 
+  const numAmount = Number(Number(amount || 0).toFixed(2));
+  if (!Number.isFinite(numAmount) || numAmount <= 0) {
+    return { ok: false, configured: true, error: "Invalid payment amount (must be > 0)." };
+  }
+
   const cfOrderId = `${orderId}_${Date.now().toString(36)}`;
   const digits = String(customerPhone || "").replace(/\D/g, "");
   const clean10 = digits.length >= 10 ? digits.slice(-10) : "9876543210";
 
   const payload = {
     order_id: cfOrderId,
-    order_amount: Number(Number(amount || 0).toFixed(2)),
+    order_amount: numAmount,
     order_currency: "INR",
     order_note: `Gaav Curry Order #${orderId}`,
     customer_details: {
@@ -97,7 +112,9 @@ async function createCashfreeOrderSession({ orderId, amount, customerName, custo
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(10000)
     });
-    const data = await resp.json();
+    const rawText = await resp.text();
+    let data = {};
+    try { data = rawText ? JSON.parse(rawText) : {}; } catch (_) {}
     if (resp.ok && data.payment_session_id) {
       return {
         ok: true,
@@ -138,11 +155,15 @@ async function verifyCashfreeOrderPaid(cfOrderId) {
       },
       signal: AbortSignal.timeout(10000)
     });
-    const data = await resp.json();
+    const rawText = await resp.text();
+    let data = {};
+    try { data = rawText ? JSON.parse(rawText) : {}; } catch (_) {}
     if (!resp.ok) {
-      return { ok: false, paid: false, error: data.message || "Cashfree lookup failed" };
+      return { ok: false, paid: false, error: data.message || `Cashfree lookup failed (HTTP ${resp.status})` };
     }
-    const isPaid = String(data.order_status || "").toUpperCase() === "PAID";
+    const isPaid =
+      String(data.order_status || "").toUpperCase() === "PAID" &&
+      (!data.order_currency || String(data.order_currency).toUpperCase() === "INR");
     return {
       ok: true,
       paid: isPaid,
@@ -165,10 +186,18 @@ function verifyCashfreeWebhookSignature(rawBody, signatureHeader, timestampHeade
   if (!creds.secretKey) {
     return { verified: false, mode: "NO_SECRET_CONFIGURED" };
   }
-  if (!signatureHeader || !timestampHeader) {
+  if (!signatureHeader || !timestampHeader || rawBody === undefined || rawBody === null) {
     return { verified: false, mode: "MISSING_HEADERS" };
   }
-  const signedPayload = `${timestampHeader}${rawBody}`;
+  const tsNum = Number(timestampHeader);
+  if (Number.isFinite(tsNum)) {
+    const tsMs = tsNum > 1e12 ? tsNum : tsNum * 1000;
+    if (Math.abs(Date.now() - tsMs) > 5 * 60 * 1000) {
+      return { verified: false, mode: "TIMESTAMP_EXPIRED" };
+    }
+  }
+  const bodyStr = Buffer.isBuffer(rawBody) ? rawBody.toString("utf8") : String(rawBody);
+  const signedPayload = `${timestampHeader}${bodyStr}`;
   const expected = crypto.createHmac("sha256", creds.secretKey).update(signedPayload).digest("base64");
   const a = Buffer.from(String(signatureHeader));
   const b = Buffer.from(String(expected));

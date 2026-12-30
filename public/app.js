@@ -791,8 +791,6 @@ function evaluateKitchenBellQueue() {
       } catch (_) {}
     } else if (_bellWavAudio && _bellWavAudio.loop) {
       _bellWavAudio.loop = false;
-      _bellWavAudio.pause();
-      _bellWavAudio.currentTime = 0;
     }
     if (!_bellIntervalId) {
       playKitchenOrderBell(true);
@@ -2538,6 +2536,9 @@ function renderOrdersTable() {
     const payStatus = order.payment?.status || "PAID";
     const isPaidUpi = Boolean(order.payment && ["PAID", "CAPTURED", "SUCCESS"].includes(String(payStatus).toUpperCase()));
     const isCancelledOrRejected = order.status === "Cancelled" || order.status === "Rejected";
+    const isAddonVerifyPending = Boolean(
+      isPaidUpi && !isCancelledOrRejected && order.pendingAddon?.status === "AWAITING_OWNER_VERIFY"
+    );
     const isVerifyPending =
       !isCancelledOrRejected &&
       (order.status === "Payment Verification Pending" || payStatus === "AWAITING_OWNER_VERIFY");
@@ -2695,6 +2696,10 @@ function renderOrdersTable() {
             ${(isVerifyPending || isPaymentPending || payStatus === "PAY_AT_COUNTER") && !isPaidUpi && order.status !== "Cancelled" && order.status !== "Rejected" ? `
               <button class="btn-tbl-action" style="background:#059669; color:#fff; font-weight:800;" onclick="verifyOrderPayment('${order.orderId}', 'APPROVE')" title="Verify &amp; Mark Payment as Paid">✅ Verify Paid</button>
               ${isVerifyPending ? `<button class="btn-tbl-action" style="background:#dc2626; color:#fff; font-weight:700;" onclick="verifyOrderPayment('${order.orderId}', 'REJECT')" title="Mark Not Paid &amp; Notify Customer">❌ Not Paid</button>` : ""}
+            ` : ""}
+            ${isAddonVerifyPending ? `
+              <button class="btn-tbl-action" style="background:#059669; color:#fff; font-weight:800;" onclick="verifyOrderPayment('${order.orderId}', 'APPROVE')" title="Verify &amp; Add Extra Items (+₹${order.pendingAddon.total})">✅ Verify Add-On (+₹${order.pendingAddon.total})</button>
+              <button class="btn-tbl-action" style="background:#dc2626; color:#fff; font-weight:700;" onclick="verifyOrderPayment('${order.orderId}', 'REJECT')" title="Mark Add-On Not Paid">❌ Not Paid</button>
             ` : ""}
             ${isPaidUpi && order.payment?.paidAt && (Date.now() - new Date(order.payment.paidAt).getTime() <= 60000) && !["Delivered", "Out for Delivery", "Partner Picked Up", "Cancelled", "Rejected"].includes(order.status) ? `
               <button class="btn-tbl-action js-undo-paid-btn" data-paid-at="${escapeHtml(order.payment.paidAt)}" style="background:#fef2f2; color:#dc2626; border:1px solid #fecaca; font-weight:800;" onclick="undoOrderPaid('${order.orderId}')" title="Accidentally verified? Revert to Unpaid within 1 min">↩️ Undo Paid (${Math.max(1, Math.ceil((60000 - (Date.now() - new Date(order.payment.paidAt).getTime())) / 1000))}s)</button>
@@ -5832,6 +5837,11 @@ window.openOrderDetailModal = function (orderId) {
         <span>Hygiene Packaging:</span>
         <strong>${(order.packingCharge !== undefined && order.packingCharge > 0) ? `₹${order.packingCharge}` : "FREE / Waived (₹0)"}</strong>
       </div>` : ""}
+      ${Number(order.couponDiscount) > 0 ? `
+      <div style="display:flex; justify-content:space-between; margin-bottom:4px; font-size:0.85rem; color:#059669;">
+        <span>Discount${order.couponApplied ? ` (${escapeHtml(order.couponApplied)})` : ""}:</span>
+        <strong>-₹${order.couponDiscount}</strong>
+      </div>` : ""}
       ${(order.gstEnabled && order.gstAmount > 0) ? `
       <div style="display:flex; justify-content:space-between; margin-bottom:4px; font-size:0.85rem; color:#0369a1;">
         <span>GST (${order.gstRate || 5}% ${order.gstType === "INCLUSIVE" ? "incl." : "added"} • GSTIN: ${escapeHtml(order.gstNumber || "27AABCG4821M1Z5")}):</span>
@@ -5873,8 +5883,10 @@ window.openOrderDetailModal = function (orderId) {
     (order.status === "Payment Verification Pending" ||
       order.status === "Payment Pending" ||
       order.payment?.status === "AWAITING_OWNER_VERIFY" ||
-      order.payment?.status === "PENDING_UPI_QR") &&
-    order.status !== "Cancelled";
+      order.payment?.status === "PENDING_UPI_QR" ||
+      order.pendingAddon?.status === "AWAITING_OWNER_VERIFY") &&
+    order.status !== "Cancelled" &&
+    order.status !== "Rejected";
 
   const isModalBorzoFailed = Boolean(
     order.partner &&
