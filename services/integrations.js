@@ -45,13 +45,12 @@ function getIntegrationReadiness() {
 
   return {
     delivery: {
-      activeProvider: activeDeliveryProvider,
-      hasBorzo,
+      activeProvider: activeDeliveryProvider === "BORZO" ? "SHIPROCKET_QUICK" : activeDeliveryProvider,
+      hasBorzo: false,
       hasPorter,
       hasShiprocket,
       isLiveConfigured:
         (activeDeliveryProvider === "SHIPROCKET_QUICK" && hasShiprocket) ||
-        (activeDeliveryProvider === "BORZO" && hasBorzo) ||
         (activeDeliveryProvider === "PORTER" && hasPorter)
     },
     whatsapp: {
@@ -504,11 +503,17 @@ async function bookDelivery({ orderId, customer, items = [], otp, totalAmount })
     return bookPorterDelivery({ orderId, customer, otp });
   }
 
-  if (provider === "SIMULATED") {
-    return borzoService.bookBorzoDelivery({ orderId, customer, items, otp, totalAmount });
-  }
-
-  return borzoService.bookBorzoDelivery({ orderId, customer, items, otp, totalAmount });
+  return {
+    ok: false,
+    provider: "Shiprocket Quick",
+    name: "⚠️ Shiprocket Quick Not Configured",
+    phone: "",
+    bike: "Manual Dispatch Required",
+    rating: "—",
+    trackingUrl: "",
+    bookingStatus: "FAILED_MANUAL_NEEDED",
+    error: "Shiprocket Quick credentials not configured (Borzo removed)."
+  };
 }
 
 async function uploadWhatsAppMedia(buffer, filename, mimeType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") {

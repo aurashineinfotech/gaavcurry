@@ -116,10 +116,10 @@ async function checkShiprocketLowBalanceAlert(force = false) {
     if (!Number.isFinite(bal)) return;
 
     if (bal > 100) {
-      // Reset cooldown once wallet is recharged above ₹100
-      if (getKvMeta("shiprocketLowAlertActive")) {
-        setKvMeta("shiprocketLowAlertActive", "");
-      }
+      // Reset 4-hr cooldown once wallet is recharged above ₹100
+      _lastShiprocketAlertMs = 0;
+      if (getKvMeta("lastShiprocketLowAlertAt")) setKvMeta("lastShiprocketLowAlertAt", "");
+      if (getKvMeta("shiprocketLowAlertActive")) setKvMeta("shiprocketLowAlertActive", "");
       return;
     }
 
@@ -255,27 +255,22 @@ async function getBorzoWalletStatus(force = false) {
   const threshold = Number(db.config?.automations?.lowWalletThreshold ?? 300);
 
   try {
-    const conn = await testBorzoConnection();
-    const rawBal =
-      conn?.client?.balance_amount ??
-      conn?.client?.balance ??
-      conn?.client?.points ??
-      null;
+    const w = await shiprocketService.getShiprocketWalletStatus(force);
     const balance =
-      rawBal !== null && rawBal !== undefined && rawBal !== "" && !isNaN(Number(rawBal))
-        ? Math.round(Number(rawBal) * 100) / 100
+      w && w.balance !== null && w.balance !== undefined && !isNaN(Number(w.balance))
+        ? Math.round(Number(w.balance) * 100) / 100
         : null;
-    const lowBalance = conn.ok && balance !== null && balance < threshold;
+    const lowBalance = Boolean(w?.ok) && balance !== null && balance < threshold;
 
     _cachedBorzoWallet = {
-      ok: !!conn.ok,
-      configured: !!conn.configured,
+      ok: !!w?.ok,
+      configured: !!shiprocketService?.getShiprocketCreds?.().configured,
       balance,
       lowBalance,
       threshold,
-      clientName: conn?.client?.name || conn?.client?.legal_name || "Gaav Curry",
+      clientName: "Gaav Curry (Shiprocket Quick)",
       checkedAt: new Date().toISOString(),
-      error: conn.ok ? null : (conn.error || conn.message || null)
+      error: w?.ok ? null : (w?.error || null)
     };
 
     if (lowBalance && db.config?.automations?.lowWalletAlert !== false) {
@@ -559,7 +554,27 @@ function validateOrderForRiderBooking(order) {
 
 async function executeBorzoBookingForOrder(order, triggerSource = "AUTO_SCHEDULER") {
   if (!order || !order.orderId) return null;
-  if (validateOrderForRiderBooking(order)) return null;
+  const validationErr = validateOrderForRiderBooking(order);
+  if (validationErr) {
+    if (!["Payment Pending", "Payment Verification Pending", "Cancelled", "Rejected", "Delivered", "Completed"].includes(order.status)) {
+      order.borzoScheduledAt = null;
+      order.partner = {
+        ...(order.partner || {}),
+        ok: false,
+        bookingStatus: "FAILED_MANUAL_NEEDED",
+        name: "⚠️ Manual Dispatch Required",
+        error: validationErr
+      };
+      addOwnerNotification({
+        type: "DELIVERY_VALIDATION_FAILED",
+        orderId: order.orderId,
+        title: `⚠️ Delivery Dispatch Blocked for #${order.orderId}`,
+        message: validationErr
+      });
+      saveDb(db);
+    }
+    return null;
+  }
   if (_bookingInFlightOrderIds.has(order.orderId)) return null;
 
   _bookingInFlightOrderIds.add(order.orderId);
@@ -910,105 +925,7 @@ async function processScheduledOrdersTick(now = new Date()) {
       });
     }
 
-    // ================= 7. LIVE BORZO RIDER & DELIVERY STATUS POLLING FALLBACK (EVERY 2 MINS) =================
-    if (nowMs - _lastBorzoActivePollMs >= 2 * 60 * 1000) {
-      _lastBorzoActivePollMs = nowMs;
-      const activeBorzoOrders = (db.orders || []).filter((o) => {
-        if (!o || ["Delivered", "Cancelled", "Rejected"].includes(o.status)) return false;
-        const bId = o.partner?.borzoOrderId;
-        if (!bId || String(bId).startsWith("BORZO_SIM_")) return false;
-        const ageHours = (nowMs - new Date(o.createdAt || 0).getTime()) / (3600 * 1000);
-        return ageHours <= 12;
-      });
-
-      for (const ord of activeBorzoOrders) {
-        try {
-          const infoRes = await getBorzoOrderInfo(ord.partner.borzoOrderId);
-          const bOrd = infoRes?.data?.orders?.[0] || infoRes?.data?.order || null;
-          if (!infoRes?.ok || !bOrd) continue;
-
-          let changed = false;
-          const courier = bOrd.courier || null;
-          const dropPt = bOrd.points?.[1] || {};
-          const trackUrl = dropPt.tracking_url || bOrd.tracking_url || ord.partner.trackingUrl || "";
-          const polledFee = Number(bOrd.payment_amount || bOrd.delivery_fee_amount || 0);
-          if (polledFee > 0 && ord.partner.borzoActualFee !== polledFee) {
-            ord.partner.borzoActualFee = polledFee;
-            changed = true;
-          }
-
-          if (trackUrl && trackUrl !== ord.partner.trackingUrl) {
-            ord.partner.trackingUrl = trackUrl;
-            changed = true;
-          }
-
-          if (courier && courier.name) {
-            if (ord.partner.name !== courier.name || ord.partner.phone !== (courier.phone || "")) {
-              ord.partner.name = courier.name;
-              ord.partner.phone = courier.phone || "";
-              ord.partner.bookingStatus = "AUTO_ASSIGNED";
-              changed = true;
-            }
-            if (!ord.partner.riderAssignedNotified) {
-              ord.partner.riderAssignedNotified = true;
-              changed = true;
-              await sendWhatsAppMessage(ord.customer.phone, {
-                type: "text",
-                text: {
-                  body:
-                    `🛵 *Live Rider Details Updated (#${ord.orderId})*\n` +
-                    `• Rider: *${courier.name}*\n` +
-                    `${courier.phone ? `• Rider Phone: ${courier.phone}\n` : ""}` +
-                    `${ord.otp ? `• Delivery OTP: *${ord.otp}*\n` : ""}` +
-                    `${trackUrl ? `📍 *Live GPS Map:* ${trackUrl}` : ""}`
-                }
-              });
-            }
-          }
-
-          const rawSt = String(bOrd.status || "").toLowerCase();
-          if (["active", "in_transit", "courier_arrived_to_destination"].includes(rawSt) && ord.status === "Preparing") {
-            ord.status = "Out for Delivery";
-            changed = true;
-          } else if (["finished", "delivered", "completed"].includes(rawSt) && ord.status !== "Delivered") {
-            ord.status = "Delivered";
-            changed = true;
-            let botMod = null;
-            try { botMod = require("./whatsappBotEngine"); } catch (_) {}
-            if (botMod?.getSession) {
-              const sess = botMod.getSession(ord.customer.phone);
-              sess.lastOrderId = ord.orderId;
-              sess.step = "AWAITING_FEEDBACK";
-              saveWhatsAppSession(sess);
-            }
-            if (db.config?.automations?.autoPostDeliveryReview !== false) {
-              await sendWhatsAppMessage(ord.customer.phone, {
-                type: "interactive",
-                interactive: {
-                  type: "button",
-                  header: { type: "text", text: `Order ${ord.orderId} Delivered! 🎉` },
-                  body: {
-                    text: `Hope you enjoy your fresh Gavran meal from Gaav Curry Chandivali! 🙏\nHow would you rate today's food & delivery?`
-                  },
-                  action: {
-                    buttons: [
-                      { type: "reply", reply: { id: "RATE_5", title: "⭐⭐⭐⭐⭐ (5/5)" } },
-                      { type: "reply", reply: { id: "RATE_4", title: "⭐⭐⭐⭐ (4/5)" } },
-                      { type: "reply", reply: { id: "RATE_3", title: "⭐⭐⭐ (3/5)" } }
-                    ]
-                  }
-                }
-              });
-            }
-          }
-
-          if (changed) {
-            saveDb(db);
-            actions.borzoStatusSynced.push(ord.orderId);
-          }
-        } catch (_) {}
-      }
-    }
+    // ================= 7. BORZO POLLING REMOVED (SHIPROCKET QUICK ONLY) =================
 
     // ================= 7B. DAILY 12:00 PM IST CUSTOMER LOYALTY RE-ORDER ENGINE =================
     if (
@@ -1112,25 +1029,24 @@ async function processScheduledOrdersTick(now = new Date()) {
       });
     }
 
-    // ================= 8B. 1:00 AM IST DAILY & MONTH-END EXCEL REPORT ON WHATSAPP =================
-    if (istNow.hour === 1 && istNow.minute <= 30) {
+    // ================= 8B. 1:00 AM–5:59 AM IST DAILY & MONTH-END EXCEL REPORT ON WHATSAPP =================
+    if (istNow.hour >= 1 && istNow.hour < 6) {
       const yesterdayIstKey = getIstDateKey(new Date(nowMs - 3 * 60 * 60 * 1000));
       if (getKvMeta("lastDailyExcelReportDate") !== yesterdayIstKey) {
-        setKvMeta("lastDailyExcelReportDate", yesterdayIstKey);
-        await sendClosingExcelToOwners("daily", yesterdayIstKey, nowMs).catch(() => {});
+        const okDaily = await sendClosingExcelToOwners("daily", yesterdayIstKey, nowMs).catch(() => false);
+        if (okDaily) setKvMeta("lastDailyExcelReportDate", yesterdayIstKey);
       }
       if (istNow.day === 1) {
         const prevMonthKey = yesterdayIstKey.slice(0, 7);
         if (getKvMeta("lastMonthlyExcelReportMonth") !== prevMonthKey) {
-          setKvMeta("lastMonthlyExcelReportMonth", prevMonthKey);
-          await sendClosingExcelToOwners("monthly", prevMonthKey, nowMs).catch(() => {});
+          const okMonthly = await sendClosingExcelToOwners("monthly", prevMonthKey, nowMs).catch(() => false);
+          if (okMonthly) setKvMeta("lastMonthlyExcelReportMonth", prevMonthKey);
         }
       }
     }
 
     // ================= 9. BACKGROUND WALLET BALANCE CHECK (EVERY 10 MINS) =================
     if (nowMs - _lastWalletCheckMs >= 10 * 60 * 1000) {
-      getBorzoWalletStatus(false).catch(() => {});
       checkShiprocketLowBalanceAlert(false).catch(() => {});
     }
   } catch (err) {

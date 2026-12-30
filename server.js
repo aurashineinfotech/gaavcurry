@@ -6708,33 +6708,19 @@ app.post("/api/webhooks/razorpay", async (req, res) => {
 
 // ================= 7. BORZO BUSINESS API ENDPOINTS & LIVE WEBHOOK =================
 
-// Borzo Connection Test Endpoint (Admin Only)
-app.get("/api/integrations/borzo/test", requireAdmin, async (req, res) => {
-  const result = await testBorzoConnection();
-  res.json(result);
+app.get("/api/integrations/borzo/test", requireAdmin, (req, res) => {
+  res.status(410).json({ ok: false, error: "Borzo integration has been removed. Only Shiprocket Quick is active." });
 });
 
-app.post("/api/integrations/borzo/test", requireAdmin, async (req, res) => {
-  const result = await testBorzoConnection(req.body?.token);
-  res.json(result);
+app.post("/api/integrations/borzo/test", requireAdmin, (req, res) => {
+  res.status(410).json({ ok: false, error: "Borzo integration has been removed. Only Shiprocket Quick is active." });
 });
 
-// Borzo Delivery Price Calculator Endpoint
-app.post("/api/integrations/borzo/calculate", async (req, res) => {
-  const { dropoffAddress, dropoffPhone, dropoffName, dropoffLat, dropoffLng, matter, weightKg } = req.body || {};
-  const result = await calculateBorzoPrice({
-    dropoffAddress: dropoffAddress || "Nahar Amrit Shakti, Chandivali, Powai",
-    dropoffPhone: dropoffPhone || "919876543210",
-    dropoffName: dropoffName || "Customer",
-    dropoffLat,
-    dropoffLng,
-    matter,
-    weightKg
-  });
-  res.json(result);
+app.post("/api/integrations/borzo/calculate", (req, res) => {
+  res.status(410).json({ ok: false, error: "Borzo integration has been removed. Only Shiprocket Quick is active." });
 });
 
-// Borzo Delivery Cancellation Endpoint
+// Shiprocket Quick Delivery Cancellation Endpoint
 app.post("/api/orders/:orderId/cancel-delivery", async (req, res) => {
   const { orderId } = req.params;
   const order = db.orders.find((o) => o.orderId === orderId);
@@ -6742,8 +6728,10 @@ app.post("/api/orders/:orderId/cancel-delivery", async (req, res) => {
     return res.status(404).json({ ok: false, error: "Order not found" });
   }
 
-  const borzoId = order.partner?.borzoOrderId;
-  const result = await cancelBorzoOrder(borzoId);
+  const shiprocketOrderId = order.partner?.borzoOrderId;
+  const result = shiprocketOrderId
+    ? await shiprocketService.cancelShiprocketOrder(shiprocketOrderId)
+    : { ok: true, skipped: true };
 
   if (order.partner) {
     order.partner.bookingStatus = "CANCELLED_BY_OWNER";
@@ -6752,8 +6740,8 @@ app.post("/api/orders/:orderId/cancel-delivery", async (req, res) => {
   addOwnerNotification({
     type: "DELIVERY_CANCELLED",
     orderId,
-    title: `🛑 Borzo Delivery Cancelled for ${orderId}`,
-    message: `Delivery booking (Borzo #${borzoId || "Simulated"}) was cancelled.`
+    title: `🛑 Shiprocket Delivery Cancelled for ${orderId}`,
+    message: `Delivery booking (#${shiprocketOrderId || "Manual"}) was cancelled.`
   });
 
   saveDb(db);
@@ -6761,8 +6749,12 @@ app.post("/api/orders/:orderId/cancel-delivery", async (req, res) => {
   res.json({ ok: true, result, orderId });
 });
 
-// Borzo Delivery Status Callback Webhook (Strict Order Matching — Never Mutates Random Orders)
-app.post("/api/webhooks/borzo", async (req, res) => {
+app.post("/api/webhooks/borzo", (req, res) => {
+  return res.status(410).json({ ok: false, error: "Borzo integration has been removed. Use Shiprocket Quick webhook." });
+});
+
+// Legacy placeholder removed below:
+if (false) app.post("/api/webhooks/borzo_disabled", async (req, res) => {
   const body = req.body || {};
   const callbackSecret = process.env.BORZO_WEBHOOK_SECRET;
   if (callbackSecret) {
