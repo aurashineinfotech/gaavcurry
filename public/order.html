@@ -1783,7 +1783,7 @@
             webState.coupons = cached.coupons || [];
             webState.slots = cached.slots || [];
             _prevMenuSig = cached.menu.map((m) => `${m.id}:${m.inStock}:${m.price}`).join("|");
-            const draft = webState.addToOrderId ? {} : loadDraftOrderState();
+            const draft = (webState.addToOrderId || webState.editOrderId) ? {} : loadDraftOrderState();
             webState._restoringDraft = true;
             try {
               if (draft.thaliBreadMap) webState.thaliBreadMap = { ...draft.thaliBreadMap };
@@ -1991,7 +1991,7 @@
         webState.coupons.map((c) => `<option value="${esc(c.code)}">🏷️ ${esc(c.code)} — ${esc(c.description || "")} (Min ₹${c.minOrder || 0})</option>`).join("");
 
       // Restore auto-saved cart, bread choices, dish notes & checkout selections after refresh
-      const draft = loadDraftOrderState();
+      const draft = (webState.addToOrderId || webState.editOrderId) ? null : loadDraftOrderState();
       webState._restoringDraft = true;
       try {
         if (draft && typeof draft === "object") {
@@ -3212,7 +3212,11 @@
         document.getElementById("billDelivery").textContent = (isAddonMode || p.isFreeDelivery) ? "FREE (₹0)" : `₹${p.deliveryCharge}`;
         const addonSub = Number(p.itemsSubtotal ?? p.subtotal ?? 0);
         const addonRate = Number(p.gstRate || 5) / 100;
-        const addonGst = (p.gstEnabled && addonSub > 0) ? Math.round(addonSub * addonRate) : 0;
+        const addonGst = (p.gstEnabled && addonSub > 0)
+          ? (p.gstType === "INCLUSIVE"
+              ? Math.round(addonSub - addonSub / (1 + addonRate))
+              : Math.round(addonSub * addonRate))
+          : 0;
         const addonGstToAdd = (p.gstEnabled && p.gstType === "EXCLUSIVE") ? addonGst : 0;
         const gstRow = document.getElementById("billGstRow");
         const shownGst = isAddonMode ? addonGst : Number(p.gstAmount || 0);

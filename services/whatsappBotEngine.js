@@ -731,7 +731,7 @@ async function approveOrderUpiPayment(orderId, approvedBy = "Owner") {
     order.subtotal = (order.subtotal || 0) + (addon.subtotal || 0);
     order.gstAmount = (order.gstAmount || 0) + (addon.gstAmount || 0);
     order.total = Math.round(((order.total || 0) + (addon.total || 0)) * 100) / 100;
-    try { deductInventoryForOrder({ ...order, items: addon.items }); } catch (_) {}
+    try { deductInventoryForOrder({ ...order, items: addon.items }, { allowAdditional: true }); } catch (_) {}
     delete order.pendingAddon;
     upsertSingleOrder(order);
     addOwnerNotification({
@@ -807,17 +807,19 @@ async function approveOrderUpiPayment(orderId, approvedBy = "Owner") {
 
   const trackLine = !isDineInOrder && !isTakeawayOrder && trackUrl ? `\n• Live Track: ${trackUrl}` : "";
   const itemsLine = (order.items || []).map((i) => `${i.qty}× ${i.name}`).join(", ");
-  await sendWhatsAppMessage(order.customer.phone, {
-    type: "text",
-    text: {
-      body:
-        `✅ *Your order is confirmed! (#${order.orderId})*\n` +
-        `${confirmLine}\n` +
-        `• Items: ${itemsLine}\n` +
-        `• Amount Paid: *₹${order.total}*\n` +
-        `• Invoice: ${invoiceUrl}${trackLine}`
-    }
-  });
+  if (order.customer?.phone) {
+    await sendWhatsAppMessage(order.customer.phone, {
+      type: "text",
+      text: {
+        body:
+          `✅ *Your order is confirmed! (#${order.orderId})*\n` +
+          `${confirmLine}\n` +
+          `• Items: ${itemsLine}\n` +
+          `• Amount Paid: *₹${order.total}*\n` +
+          `• Invoice: ${invoiceUrl}${trackLine}`
+      }
+    });
+  }
 
   return { ok: true, order, borzoTimeStr };
 }
@@ -874,25 +876,27 @@ async function rejectOrderUpiPayment(orderId) {
   upsertSingleOrder(order);
 
   const payUrl = order.payment?.shortUrl || getDirectUpiPayUrl(order.orderId);
-  await sendWhatsAppMessage(order.customer.phone, {
-    type: "interactive",
-    interactive: {
-      type: "button",
-      header: { type: "text", text: `❌ Payment Failed (#${order.orderId})` },
-      body: {
-        text:
-          `Namaskar ${order.customer.name}, we have *not received* your *₹${order.total}* payment yet for Order *#${order.orderId}*.\n\n` +
-          `👉 *Pay ₹${order.total} via UPI QR:* ${payUrl}\n\n` +
-          `⚠️ *Please only send "✅ I Have Paid" when you have actually paid.*`
-      },
-      action: {
-        buttons: [
-          { type: "reply", reply: { id: `CUST_PAID_${order.orderId}`, title: "✅ I Have Paid" } },
-          { type: "reply", reply: { id: "BTN_TALK_OWNER", title: "💬 Talk to Owner" } }
-        ]
+  if (order.customer?.phone) {
+    await sendWhatsAppMessage(order.customer.phone, {
+      type: "interactive",
+      interactive: {
+        type: "button",
+        header: { type: "text", text: `❌ Payment Failed (#${order.orderId})` },
+        body: {
+          text:
+            `Namaskar ${order.customer.name}, we have *not received* your *₹${order.total}* payment yet for Order *#${order.orderId}*.\n\n` +
+            `👉 *Pay ₹${order.total} via UPI QR:* ${payUrl}\n\n` +
+            `⚠️ *Please only send "✅ I Have Paid" when you have actually paid.*`
+        },
+        action: {
+          buttons: [
+            { type: "reply", reply: { id: `CUST_PAID_${order.orderId}`, title: "✅ I Have Paid" } },
+            { type: "reply", reply: { id: "BTN_TALK_OWNER", title: "💬 Talk to Owner" } }
+          ]
+        }
       }
-    }
-  });
+    });
+  }
 
   return { ok: true, order };
 }

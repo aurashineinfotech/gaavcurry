@@ -904,6 +904,8 @@ app.post("/api/auth/change-pin", requireAdmin, (req, res) => {
       }
     }
   }
+  saveKvKey("config", db.config);
+  saveKvKey("authSessions", db.authSessions);
   addAuditLog({
     action: "ADMIN_PIN_CHANGED",
     status: "SUCCESS",
@@ -1614,10 +1616,13 @@ app.post("/api/public/calculate-bill", async (req, res) => {
     pricing.deliveryCharge = 0;
     pricing.baseDeliveryCharge = 0;
     pricing.isFreeDelivery = true;
-    if (pricing.gstEnabled && pricing.gstType === "EXCLUSIVE" && pricing.packingCharge > 0) {
+    if (pricing.gstEnabled && pricing.packingCharge > 0) {
       const taxable = Math.max(0, pricing.subtotal - (pricing.couponDiscount || 0));
+      const rate = (pricing.gstRate || 5) / 100;
       pricing.taxableAmount = taxable;
-      pricing.gstAmount = Math.round(taxable * ((pricing.gstRate || 5) / 100));
+      pricing.gstAmount = pricing.gstType === "INCLUSIVE"
+        ? Math.round(taxable - taxable / (1 + rate))
+        : Math.round(taxable * rate);
     }
     pricing.packingCharge = 0;
     const gstToAdd = pricing.gstEnabled && pricing.gstType === "EXCLUSIVE" ? (pricing.gstAmount || 0) : 0;
@@ -2681,7 +2686,7 @@ function getAddItemsWindowStatus(order) {
   const paySt = String(order.payment?.status || "").toUpperCase();
   const isPaidOrCounter = paySt === "PAID" || paySt === "PAY_AT_COUNTER";
   if (isDineIn) {
-    const isActiveDineIn = !["Delivered", "Cancelled"].includes(order.status) && paySt !== "PAID";
+    const isActiveDineIn = !["Delivered", "Cancelled", "Rejected"].includes(order.status) && paySt !== "PAID";
     if (!isActiveDineIn) {
       return { canAddItems: false, remainingSeconds: 0, expiresAtIso: null, unlimited: false };
     }
@@ -3967,10 +3972,13 @@ app.post("/api/orders", async (req, res) => {
     pricing.deliveryCharge = 0;
     pricing.baseDeliveryCharge = 0;
     pricing.isFreeDelivery = true;
-    if (pricing.gstEnabled && pricing.gstType === "EXCLUSIVE" && pricing.packingCharge > 0) {
+    if (pricing.gstEnabled && pricing.packingCharge > 0) {
       const taxable = Math.max(0, pricing.subtotal - (pricing.couponDiscount || 0));
+      const rate = (pricing.gstRate || 5) / 100;
       pricing.taxableAmount = taxable;
-      pricing.gstAmount = Math.round(taxable * ((pricing.gstRate || 5) / 100));
+      pricing.gstAmount = pricing.gstType === "INCLUSIVE"
+        ? Math.round(taxable - taxable / (1 + rate))
+        : Math.round(taxable * rate);
     }
     pricing.packingCharge = 0;
     const gstToAdd = pricing.gstEnabled && pricing.gstType === "EXCLUSIVE" ? (pricing.gstAmount || 0) : 0;
@@ -4157,10 +4165,12 @@ app.post("/api/orders", async (req, res) => {
       });
     }
   } catch (_) {}
-  try {
-    deductInventoryForOrder(order);
-  } catch (invErr) {
-    console.error("Inventory deduction error (Manual):", invErr.message);
+  if (!sendUpiLinkMode) {
+    try {
+      deductInventoryForOrder(order);
+    } catch (invErr) {
+      console.error("Inventory deduction error (Manual):", invErr.message);
+    }
   }
 
   const itemSummary = finalItems.map((i) => `${i.name} x${i.qty}`).join(", ");

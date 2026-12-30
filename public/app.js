@@ -7949,9 +7949,12 @@ function renderPosCart() {
   const subtotal = posState.cart.reduce((s, c) => s + c.price * c.qty, 0);
   const type = document.getElementById("posOrderType")?.value || "DINE_IN";
   const extra = type === "DINE_IN" ? 0 : (state.config?.packingChargeEnabled ? Number(state.config?.packingCharge || 0) : 0);
+  const gstExtra = (state.config?.gstEnabled && state.config?.gstType === "EXCLUSIVE")
+    ? Math.round((subtotal + extra) * (Number(state.config?.gstRate || 5) / 100))
+    : 0;
   document.getElementById("posBillSubtotal").textContent = `₹${subtotal}`;
-  document.getElementById("posBillExtra").textContent = `₹${extra}`;
-  document.getElementById("posBillTotal").textContent = `₹${subtotal + extra}`;
+  document.getElementById("posBillExtra").textContent = `₹${extra + gstExtra}`;
+  document.getElementById("posBillTotal").textContent = `₹${subtotal + extra + gstExtra}`;
 }
 
 window.submitRapidPosOrder = async function () {

@@ -475,14 +475,17 @@ function restoreInventoryForOrder(order, reason = "Order Cancelled") {
   if (!order || !order.orderId) return { ok: false };
   ensureInventorySeeded();
 
-  const alreadyRestored = sql
-    .prepare("SELECT 1 FROM stock_movements WHERE order_id = ? AND movement_type = 'RESTORE' LIMIT 1")
+  const netRow = sql
+    .prepare("SELECT COALESCE(SUM(CASE WHEN movement_type = 'DEDUCT' THEN 1 WHEN movement_type = 'RESTORE' THEN -1 ELSE 0 END), 0) AS net FROM stock_movements WHERE order_id = ?")
     .get(order.orderId);
-  if (alreadyRestored) return { ok: true, skipped: true };
+  if (!netRow || netRow.net <= 0) return { ok: true, skipped: true };
 
-  const deductedRows = sql
-    .prepare("SELECT * FROM stock_movements WHERE order_id = ? AND movement_type = 'DEDUCT'")
-    .all(order.orderId);
+  const lastRestore = sql
+    .prepare("SELECT MAX(created_at) AS ts FROM stock_movements WHERE order_id = ? AND movement_type = 'RESTORE'")
+    .get(order.orderId);
+  const deductedRows = lastRestore?.ts
+    ? sql.prepare("SELECT * FROM stock_movements WHERE order_id = ? AND movement_type = 'DEDUCT' AND created_at > ?").all(order.orderId, lastRestore.ts)
+    : sql.prepare("SELECT * FROM stock_movements WHERE order_id = ? AND movement_type = 'DEDUCT'").all(order.orderId);
   if (!deductedRows || deductedRows.length === 0) {
     return { ok: true, restoredCount: 0 };
   }

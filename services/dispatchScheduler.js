@@ -32,6 +32,7 @@ const {
 
 const SHIPROCKET_LOW_ALERT_PHONES = ["919987659517", "919833628782"];
 let _lastShiprocketAlertMs = 0;
+let _lastWalletAlertCheckMs = 0;
 
 async function sendUtilityTemplateWithFallback(phone, templateName, bodyParams, fallbackText) {
   try {
@@ -1056,8 +1057,8 @@ async function processScheduledOrdersTick(now = new Date()) {
     }
 
     // ================= 9. BACKGROUND WALLET BALANCE CHECK (EVERY 10 MINS) =================
-    if (nowMs - _lastWalletCheckMs >= 10 * 60 * 1000) {
-      _lastWalletCheckMs = nowMs;
+    if (nowMs - _lastWalletAlertCheckMs >= 10 * 60 * 1000) {
+      _lastWalletAlertCheckMs = nowMs;
       checkShiprocketLowBalanceAlert(false).catch(() => {});
     }
   } catch (err) {

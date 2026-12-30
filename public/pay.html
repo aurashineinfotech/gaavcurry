@@ -343,6 +343,7 @@
         payDeadlineMs = refMs + 20 * 60 * 1000;
       }
       if (countdownTimer) return;
+      let expiredOnInit = false;
       const tick = () => {
         const el = document.getElementById("payCountdownText");
         if (!el || !payDeadlineMs) return;
@@ -351,13 +352,13 @@
         const ss = String(remSec % 60).padStart(2, "0");
         el.textContent = `${mm}:${ss}`;
         if (remSec <= 0) {
-          clearInterval(countdownTimer);
-          countdownTimer = null;
+          expiredOnInit = true;
+          if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
           loadPayDetails(true);
         }
       };
       tick();
-      countdownTimer = setInterval(tick, 1000);
+      if (!expiredOnInit) countdownTimer = setInterval(tick, 1000);
     }
 
     function initCashfreeSdkOnce(env) {
@@ -824,8 +825,11 @@
           if (data.trackUrl) currentTrackUrl = data.trackUrl;
           renderPaymentState("PAID");
         } else {
-          banner.className = "status-box status-pending";
-          banner.innerHTML = `⚠️ <strong>${escapeHtml(data?.error || "Payment not confirmed yet.")}</strong><br/>If money was deducted, click <em>I Have Paid</em> or retry payment below.`;
+          const banner = document.getElementById("payStatusBanner");
+          if (banner) {
+            banner.className = "status-box status-wait";
+            banner.innerHTML = `⚠️ <strong>${escapeHtml(data?.error || "Payment not confirmed yet.")}</strong><br/>If money was deducted, click <em>I Have Paid</em> or retry payment below.`;
+          }
         }
       } catch (_) {}
     }
