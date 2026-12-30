@@ -524,10 +524,22 @@ function syncSoundButtonUI(isRinging = false) {
     btn.classList.toggle("muted", !state.soundEnabled);
     btn.classList.toggle("ringing", state.soundEnabled && isRinging);
   }
+  const ringingList = isRinging && state.soundEnabled ? getUnacknowledgedRingingOrders() : [];
   if (icon) icon.textContent = !state.soundEnabled ? "🔕" : (isRinging ? "🔔" : "🔊");
-  if (label) label.textContent = !state.soundEnabled ? "Muted" : (isRinging ? "RINGING!" : "Bell ON");
+  if (label) {
+    if (!state.soundEnabled) {
+      label.textContent = "Muted";
+    } else if (isRinging && ringingList.length > 0) {
+      const firstId = ringingList[0].orderId;
+      label.textContent = ringingList.length > 1
+        ? `Stop Ring (#${firstId} +${ringingList.length - 1})`
+        : `Stop Ring (#${firstId})`;
+    } else {
+      label.textContent = "Bell ON";
+    }
+  }
   if (isRinging && state.soundEnabled) {
-    const cnt = getUnacknowledgedRingingOrders().length || 1;
+    const cnt = ringingList.length || 1;
     document.title = `🔔 (${cnt}) NEW ORDER! • Gaav Curry`;
   } else if (document.title.startsWith("🔔")) {
     document.title = "Parampara Foods (Gaav Curry) • Restaurant Portal";
@@ -535,6 +547,18 @@ function syncSoundButtonUI(isRinging = false) {
 }
 
 window.toggleKitchenSound = function () {
+  const activeRinging = state.soundEnabled ? getUnacknowledgedRingingOrders() : [];
+  if (activeRinging.length > 0) {
+    activeRinging.forEach((o) => { if (o?.orderId) _acknowledgedOrderIds.add(o.orderId); });
+    evaluateKitchenBellQueue();
+    showDashboardToast(
+      "🔕 Ring Stopped",
+      `Silenced alert for ${activeRinging.map((o) => "#" + o.orderId).join(", ")}. Bell stays ON for new orders.`,
+      "🔕",
+      3500
+    );
+    return;
+  }
   state.soundEnabled = !state.soundEnabled;
   localStorage.setItem("gc_kitchen_sound", state.soundEnabled ? "on" : "off");
   ensureAudioContext();
@@ -675,29 +699,36 @@ function getUnacknowledgedRingingOrders() {
   }
   return (state.orders || []).filter((o) => {
     if (!o || !o.orderId || _acknowledgedOrderIds.has(o.orderId)) return false;
-    // Always ring loudly when a Scheduled Pre-Order hits its 1-hour prep wakeup!
+    if (["Cancelled", "Rejected", "Delivered", "Completed"].includes(o.status)) return false;
+
+    const createdMs = new Date(o.createdAt || 0).getTime();
+    const isRecent = !isNaN(createdMs) && nowMs - createdMs <= 15 * 60 * 1000;
+    const claimTs = o.pendingAddon?.submittedAt || o.payment?.submittedAt || o.createdAt || 0;
+    const claimMs = new Date(claimTs).getTime();
+    const isRecentClaim = !isNaN(claimMs) && nowMs - claimMs <= 15 * 60 * 1000;
+
+    // Ring when a Scheduled Pre-Order hits its 1-hour prep wakeup!
     if (_wakeupRingOrderIds.has(o.orderId) && o.status === "Preparing") {
       return true;
     }
-    // Always ring loudly when customer clicked "I Have Paid" (main order OR add-on) and Owner/Staff needs to verify!
+    // Ring when customer clicked "I Have Paid" (main order OR add-on) within last 15 mins
     if (
-      o.status === "Payment Verification Pending" ||
-      o.payment?.status === "AWAITING_OWNER_VERIFY" ||
-      o.pendingAddon?.status === "AWAITING_OWNER_VERIFY"
+      isRecentClaim &&
+      (o.status === "Payment Verification Pending" ||
+        o.payment?.status === "AWAITING_OWNER_VERIFY" ||
+        o.pendingAddon?.status === "AWAITING_OWNER_VERIFY")
     ) {
       return true;
     }
-    const createdMs = new Date(o.createdAt || 0).getTime();
-    const isRecent = !isNaN(createdMs) && nowMs - createdMs <= 2 * 60 * 60 * 1000;
-    // Ring on ANY brand-new order arriving after dashboard opened (Cashfree, Takeaway, Dine-In, Delivery)
-    if (_newArrivalRingOrderIds.has(o.orderId) && isRecent && !["Cancelled", "Rejected", "Delivered"].includes(o.status)) {
+    // Ring on ANY brand-new order arriving after dashboard opened
+    if (_newArrivalRingOrderIds.has(o.orderId) && isRecent) {
       return true;
     }
-    // Ring on fresh "Order Received" orders placed within last 2 hours until Chef clicks Prep / Acknowledge
+    // Ring on fresh "Order Received" orders placed within last 15 mins until Chef clicks Prep / Acknowledge
     if (o.status === "Order Received" && isRecent) {
       return true;
     }
-    // Ring urgently if an active order's Borzo auto-booking failed (e.g. insufficient wallet balance)
+    // Ring if an active recent order's delivery auto-booking failed
     if (
       ["Order Received", "Preparing"].includes(o.status) &&
       isRecent &&
