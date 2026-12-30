@@ -692,7 +692,7 @@ function getUnacknowledgedRingingOrders() {
       }
       _prevOrderPayClaims.set(o.orderId, curClaim);
 
-      if (!_initialLoadedOrderIds.has(o.orderId) && !["Cancelled", "Rejected", "Delivered"].includes(o.status)) {
+      if (!_initialLoadedOrderIds.has(o.orderId) && !["Cancelled", "Rejected", "Delivered", "Completed"].includes(o.status)) {
         _newArrivalRingOrderIds.add(o.orderId);
       }
     });
@@ -2537,10 +2537,13 @@ function renderOrdersTable() {
   tbody.innerHTML = filtered.map((order) => {
     const payStatus = order.payment?.status || "PAID";
     const isPaidUpi = Boolean(order.payment && ["PAID", "CAPTURED", "SUCCESS"].includes(String(payStatus).toUpperCase()));
+    const isCancelledOrRejected = order.status === "Cancelled" || order.status === "Rejected";
     const isVerifyPending =
-      order.status === "Payment Verification Pending" || payStatus === "AWAITING_OWNER_VERIFY";
+      !isCancelledOrRejected &&
+      (order.status === "Payment Verification Pending" || payStatus === "AWAITING_OWNER_VERIFY");
     const isPaymentPending =
-      order.status === "Payment Pending" || payStatus === "PENDING_UPI_QR" || payStatus === "PENDING_PAYMENT_LINK" || payStatus === "PENDING_CASHFREE";
+      !isCancelledOrRejected &&
+      (order.status === "Payment Pending" || payStatus === "PENDING_UPI_QR" || payStatus === "PENDING_PAYMENT_LINK" || payStatus === "PENDING_CASHFREE");
     const borzoTracking = order.partner?.trackingUrl || "";
     const itemsPreview = (order.items || []).map((i) => `${i.qty}x ${i.name}`).join(", ");
 
@@ -2566,6 +2569,9 @@ function renderOrdersTable() {
     } else if (payStatus === "EXPIRED") {
       payModeClass = "pending";
       payModeLabel = "❌ EXPIRED";
+    } else if (isCancelledOrRejected) {
+      payModeClass = "pending";
+      payModeLabel = "❌ CANCELLED";
     } else if (isPaymentPending || isVerifyPending) {
       payModeClass = "pending";
       payModeLabel = isVerifyPending ? "🔔 VERIFY PAID?" : "⏳ UNPAID";
