@@ -1970,10 +1970,13 @@ app.post("/api/public/web-order", async (req, res) => {
     pricing.deliveryCharge = 0;
     pricing.baseDeliveryCharge = 0;
     pricing.isFreeDelivery = true;
-    if (pricing.packingCharge > 0 && pricing.gstEnabled && pricing.gstType === "EXCLUSIVE") {
+    if (pricing.packingCharge > 0 && pricing.gstEnabled) {
       const taxable = Math.max(0, (pricing.subtotal || 0) - (pricing.couponDiscount || 0));
+      const rate = (pricing.gstRate || 5) / 100;
       pricing.taxableAmount = taxable;
-      pricing.gstAmount = Math.round(taxable * ((pricing.gstRate || 5) / 100));
+      pricing.gstAmount = pricing.gstType === "INCLUSIVE"
+        ? Math.round(taxable - taxable / (1 + rate))
+        : Math.round(taxable * rate);
     }
     pricing.packingCharge = 0;
     const gstToAdd = pricing.gstEnabled && pricing.gstType === "EXCLUSIVE" ? (pricing.gstAmount || 0) : 0;
@@ -4194,7 +4197,7 @@ app.post("/api/orders", async (req, res) => {
           `👉 ${directPayUrl}`
       }
     });
-  } else {
+  } else if (hasRealCustomerPhone) {
     await sendWhatsAppMessage(order.customer.phone, {
       type: "text",
       text: {

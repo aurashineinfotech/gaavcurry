@@ -2055,7 +2055,7 @@
         webState._restoringDraft = false;
       }
 
-      if (!_renderedFromCache || _prevMenuSig !== _nextMenuSig || (webState.customerOrders && webState.customerOrders.length > 0)) {
+      if (!_renderedFromCache || _prevMenuSig !== _nextMenuSig || Boolean(qEditOrder) || (webState.customerOrders && webState.customerOrders.length > 0)) {
         renderCategories();
         renderMenu();
       }

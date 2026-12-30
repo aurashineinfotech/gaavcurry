@@ -454,9 +454,14 @@
 
         // If returning from Cashfree redirect (?cf_order=...), verify immediately; otherwise auto-open Cashfree Checkout!
         const returnedCfOrder = urlParams.get("cf_order");
-        if (!isSilentPoll && returnedCfOrder && data.paymentStatus !== "PAID") {
+        const isTerminalOrPaid =
+          data.paymentStatus === "PAID" ||
+          data.paymentStatus === "EXPIRED" ||
+          data.paymentStatus === "AWAITING_OWNER_VERIFY" ||
+          ["Cancelled", "Rejected"].includes(data.orderStatus);
+        if (!isSilentPoll && returnedCfOrder && data.paymentStatus !== "PAID" && !["Cancelled", "Rejected"].includes(data.orderStatus)) {
           verifyCashfreeReturn(returnedCfOrder);
-        } else if (!isSilentPoll && cashfreeActiveMode && data.paymentStatus !== "PAID") {
+        } else if (!isSilentPoll && cashfreeActiveMode && !isTerminalOrPaid) {
           setTimeout(() => launchCashfreeCheckout(), 150);
         }
       } catch (err) {
