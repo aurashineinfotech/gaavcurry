@@ -6252,27 +6252,39 @@ app.post("/api/marketing/broadcast-template", requireAdmin, async (req, res) => 
   let failedCount = 0;
 
   for (const [phone, custName] of targets) {
+    const firstName = custName && custName !== "WhatsApp Customer" && custName !== "Customer"
+      ? String(custName).trim().split(/\s+/)[0]
+      : "Friend";
     const resolvedParams = Array.isArray(bodyParams)
-      ? bodyParams
-          .map((p) => String(p || "").replace(/\{\{name\}\}/gi, custName).trim())
-          .filter(Boolean)
+      ? bodyParams.map((p) => String(p || "").replace(/\{\{name\}\}/gi, firstName).trim())
       : [];
+
+    const components = [];
+    if (cleanTpl === "gaavcurry_whatsapp_ordering_en" && resolvedParams.length === 0) {
+      resolvedParams.push(firstName);
+    }
+    if (resolvedParams.length > 0) {
+      components.push({
+        type: "body",
+        parameters: resolvedParams.map((txt) => ({ type: "text", text: txt || "Friend" }))
+      });
+    }
+    if (cleanTpl === "gaavcurry_whatsapp_ordering_en" || req.body?.includePersonalizedOrderUrl === true) {
+      const custKey = computeCustomerAccessKey(phone, db, saveDb);
+      components.push({
+        type: "button",
+        sub_type: "url",
+        index: "0",
+        parameters: [{ type: "text", text: `phone=${encodeURIComponent(phone)}&k=${encodeURIComponent(custKey)}` }]
+      });
+    }
 
     const tplPayload = {
       type: "template",
       template: {
         name: cleanTpl,
         language: { code: String(languageCode || "en").trim() },
-        ...(resolvedParams.length > 0
-          ? {
-              components: [
-                {
-                  type: "body",
-                  parameters: resolvedParams.map((txt) => ({ type: "text", text: txt }))
-                }
-              ]
-            }
-          : {})
+        ...(components.length > 0 ? { components } : {})
       }
     };
 
