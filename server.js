@@ -6260,7 +6260,8 @@ app.post("/api/marketing/broadcast-template", requireAdmin, async (req, res) => 
       : [];
 
     const components = [];
-    if (cleanTpl === "gaavcurry_whatsapp_ordering_en" && resolvedParams.length === 0) {
+    const isLaunchTpl = cleanTpl === "gaavcurry_whatsapp_ordering_v2" || cleanTpl === "gaavcurry_whatsapp_ordering_en";
+    if (isLaunchTpl && resolvedParams.length === 0) {
       resolvedParams.push(firstName);
     }
     if (resolvedParams.length > 0) {
@@ -6269,7 +6270,7 @@ app.post("/api/marketing/broadcast-template", requireAdmin, async (req, res) => 
         parameters: resolvedParams.map((txt) => ({ type: "text", text: txt || "Friend" }))
       });
     }
-    if (cleanTpl === "gaavcurry_whatsapp_ordering_en" || req.body?.includePersonalizedOrderUrl === true) {
+    if (isLaunchTpl || req.body?.includePersonalizedOrderUrl === true) {
       const custKey = computeCustomerAccessKey(phone, db, saveDb);
       components.push({
         type: "button",
