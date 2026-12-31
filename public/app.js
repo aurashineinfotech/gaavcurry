@@ -3500,10 +3500,12 @@ function renderAdminMenuFilterPills() {
     ? state.menu
     : state.menuCuisine === "Seasonal"
       ? state.menu.filter((d) => d.isSeasonal || /seasonal/i.test(d.name || ""))
-      : state.menu.filter((d) => (d.cuisine || "Maharashtrian") === state.menuCuisine);
+      : state.menuCuisine === "Addons"
+        ? state.menu.filter((d) => Boolean(d.isAddon))
+        : state.menu.filter((d) => (d.cuisine || "Maharashtrian") === state.menuCuisine);
 
   let cats = [];
-  if (state.menuCuisine === "ALL" || state.menuCuisine === "Seasonal") {
+  if (state.menuCuisine === "ALL" || state.menuCuisine === "Seasonal" || state.menuCuisine === "Addons") {
     cats = ["Thalis", "Starters", "Veg Main", "Non-Veg Main", "Biryani & Rice", "Chinese", "Breads", "Snacks & Fasting", "Beverages & Seasonal"];
   } else {
     const present = new Set(inCuisine.map((d) => d.subCategory || d.category));
@@ -3511,7 +3513,7 @@ function renderAdminMenuFilterPills() {
     present.forEach((s) => { if (!cats.includes(s)) cats.push(s); });
   }
 
-  const field = state.menuCuisine === "ALL" || state.menuCuisine === "Seasonal" ? "category" : "subCategory";
+  const field = state.menuCuisine === "ALL" || state.menuCuisine === "Seasonal" || state.menuCuisine === "Addons" ? "category" : "subCategory";
   const allBtn = `<button class="filter-pill ${state.menuCategory === "ALL" ? "active" : ""}" data-cat="ALL" onclick="setMenuCategoryFilter('ALL')">All (${inCuisine.length})</button>`;
   const catBtns = cats.map((cat) => {
     const cnt = inCuisine.filter((d) => (d[field] || d.category) === cat).length;
@@ -3557,6 +3559,9 @@ function renderMenuControl() {
   const seasonalList = state.menu.filter((d) => d.isSeasonal || /seasonal/i.test(d.name || ""));
   const cSeas = document.getElementById("cuisineCountSeasonal");
   if (cSeas) cSeas.textContent = seasonalList.length;
+  const addonsList = state.menu.filter((d) => Boolean(d.isAddon));
+  const cAddons = document.getElementById("cuisineCountAddons");
+  if (cAddons) cAddons.textContent = addonsList.length;
 
   const inStockCnt = state.menu.filter((d) => Boolean(d.inStock && Number(d.price) > 0)).length;
   const outStockCnt = state.menu.length - inStockCnt;
@@ -3597,16 +3602,18 @@ function renderMenuControl() {
 
   let filtered = state.menu;
 
-  // Filter by Cuisine or Seasonal
+  // Filter by Cuisine, Seasonal, or Add-Ons
   if (state.menuCuisine === "Seasonal") {
     filtered = filtered.filter((d) => d.isSeasonal || /seasonal/i.test(d.name || ""));
+  } else if (state.menuCuisine === "Addons") {
+    filtered = filtered.filter((d) => Boolean(d.isAddon));
   } else if (state.menuCuisine && state.menuCuisine !== "ALL") {
     filtered = filtered.filter((d) => (d.cuisine || "Maharashtrian") === state.menuCuisine);
   }
 
   // Filter by Category / Sub-Category
   if (state.menuCategory && state.menuCategory !== "ALL") {
-    const field = state.menuCuisine === "ALL" || state.menuCuisine === "Seasonal" ? "category" : "subCategory";
+    const field = state.menuCuisine === "ALL" || state.menuCuisine === "Seasonal" || state.menuCuisine === "Addons" ? "category" : "subCategory";
     filtered = filtered.filter((d) => ((d[field] || d.category) || "").toLowerCase() === state.menuCategory.toLowerCase());
   }
 
