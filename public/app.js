@@ -3493,15 +3493,24 @@ window.setMenuCategoryFilter = function (cat) {
   renderMenuControl();
 };
 
+function isMenuDishEffectiveAddon(d, hasExplicitAddons) {
+  if (!d) return false;
+  if (hasExplicitAddons) return Boolean(d.isAddon);
+  const nm = String(d.name || "");
+  if (d.isThali || /thali|kolhapuri|bhaji/i.test(nm)) return false;
+  return /\b(chapati|bhakri|bhakari|solkadhi|papad|thecha|gulab|chaas|butter milk|raita|puri)\b/i.test(nm);
+}
+
 function renderAdminMenuFilterPills() {
   const pillsEl = document.getElementById("menuCategoryPills");
   if (!pillsEl) return;
+  const hasExplicitAddons = state.menu.some((m) => m && m.isAddon === true);
   const inCuisine = state.menuCuisine === "ALL"
     ? state.menu
     : state.menuCuisine === "Seasonal"
       ? state.menu.filter((d) => d.isSeasonal || /seasonal/i.test(d.name || ""))
       : state.menuCuisine === "Addons"
-        ? state.menu.filter((d) => Boolean(d.isAddon))
+        ? state.menu.filter((d) => isMenuDishEffectiveAddon(d, hasExplicitAddons))
         : state.menu.filter((d) => (d.cuisine || "Maharashtrian") === state.menuCuisine);
 
   let cats = [];
@@ -3559,7 +3568,8 @@ function renderMenuControl() {
   const seasonalList = state.menu.filter((d) => d.isSeasonal || /seasonal/i.test(d.name || ""));
   const cSeas = document.getElementById("cuisineCountSeasonal");
   if (cSeas) cSeas.textContent = seasonalList.length;
-  const addonsList = state.menu.filter((d) => Boolean(d.isAddon));
+  const hasExplicitAddons = state.menu.some((m) => m && m.isAddon === true);
+  const addonsList = state.menu.filter((d) => isMenuDishEffectiveAddon(d, hasExplicitAddons));
   const cAddons = document.getElementById("cuisineCountAddons");
   if (cAddons) cAddons.textContent = addonsList.length;
 
@@ -3606,7 +3616,7 @@ function renderMenuControl() {
   if (state.menuCuisine === "Seasonal") {
     filtered = filtered.filter((d) => d.isSeasonal || /seasonal/i.test(d.name || ""));
   } else if (state.menuCuisine === "Addons") {
-    filtered = filtered.filter((d) => Boolean(d.isAddon));
+    filtered = filtered.filter((d) => isMenuDishEffectiveAddon(d, hasExplicitAddons));
   } else if (state.menuCuisine && state.menuCuisine !== "ALL") {
     filtered = filtered.filter((d) => (d.cuisine || "Maharashtrian") === state.menuCuisine);
   }
