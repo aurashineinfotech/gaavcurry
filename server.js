@@ -6275,7 +6275,7 @@ app.post("/api/marketing/broadcast-template", requireAdmin, async (req, res) => 
         type: "button",
         sub_type: "url",
         index: "0",
-        parameters: [{ type: "text", text: `phone=${encodeURIComponent(phone)}&k=${encodeURIComponent(custKey)}` }]
+        parameters: [{ type: "text", text: `?phone=${encodeURIComponent(phone)}&k=${encodeURIComponent(custKey)}` }]
       });
     }
 
