@@ -2414,6 +2414,22 @@ async function loadAnalytics(period = "today", from = "", to = "") {
 
 // ================= 5. MODULE 2: ORDERS MANAGEMENT (FULL CRUD) =================
 
+window.setOrdersDateScope = function (scope) {
+  state.ordersDateScope = scope === "HISTORY" ? "HISTORY" : "TODAY";
+  document.querySelectorAll(".btn-filter[data-date-scope]").forEach((btn) => {
+    btn.classList.toggle("active", btn.getAttribute("data-date-scope") === state.ordersDateScope);
+  });
+  renderOrdersTable();
+};
+
+function isOrderInTodayScope(o, todayIstStr) {
+  if (!o) return false;
+  if (!["Delivered", "Cancelled", "Rejected"].includes(o.status)) return true;
+  if (!o.createdAt) return true;
+  const ordDateStr = new Date(o.createdAt).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  return ordDateStr === todayIstStr;
+}
+
 window.setOrdersFilter = function (filter) {
   state.ordersFilter = filter;
   document.querySelectorAll(".btn-filter[data-filter]").forEach((btn) => {
@@ -2449,21 +2465,34 @@ function renderOrdersTable() {
   const tbody = document.getElementById("ordersTableBody");
   if (!tbody) return;
 
+  const todayIstStr = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  const dateScope = state.ordersDateScope || "TODAY";
+  const todayOrders = state.orders.filter((o) => isOrderInTodayScope(o, todayIstStr));
+  const historyOrders = state.orders.filter((o) => !isOrderInTodayScope(o, todayIstStr));
+  const elScopeToday = document.getElementById("countScopeToday");
+  if (elScopeToday) elScopeToday.textContent = todayOrders.length;
+  const elScopeHist = document.getElementById("countScopeHistory");
+  if (elScopeHist) elScopeHist.textContent = historyOrders.length;
+
+  const scopedOrders = state.orderSearchQuery
+    ? state.orders
+    : (dateScope === "HISTORY" ? historyOrders : todayOrders);
+
   const isScheduledPreOrder = (o) =>
     o.orderType === "PRE_ORDER" &&
     !["Cancelled", "Rejected", "Delivered", "Payment Pending", "Payment Verification Pending"].includes(o.status);
 
-  const countAll = state.orders.length;
-  const countActive = state.orders.filter(
+  const countAll = scopedOrders.length;
+  const countActive = scopedOrders.filter(
     (o) =>
       o.status === "Order Received" ||
       o.status === "Preparing" ||
       o.status === "Partner Picked Up" ||
       o.status === "Out for Delivery"
   ).length;
-  const countPre = state.orders.filter(isScheduledPreOrder).length;
-  const countDelivered = state.orders.filter((o) => o.status === "Delivered").length;
-  const countCancelled = state.orders.filter((o) => o.status === "Cancelled" || o.status === "Rejected").length;
+  const countPre = scopedOrders.filter(isScheduledPreOrder).length;
+  const countDelivered = scopedOrders.filter((o) => o.status === "Delivered").length;
+  const countCancelled = scopedOrders.filter((o) => o.status === "Cancelled" || o.status === "Rejected").length;
 
   document.getElementById("countAllOrders").textContent = countAll;
   document.getElementById("countActiveOrders").textContent = countActive;
@@ -2471,9 +2500,9 @@ function renderOrdersTable() {
   document.getElementById("countDeliveredOrders").textContent = countDelivered;
   document.getElementById("countCancelledOrders").textContent = countCancelled;
 
-  const countDineIn = state.orders.filter((o) => getOrderChannel(o) === "DINE_IN").length;
-  const countTakeaway = state.orders.filter((o) => getOrderChannel(o) === "TAKEAWAY").length;
-  const countDelivery = state.orders.filter((o) => getOrderChannel(o) === "DELIVERY").length;
+  const countDineIn = scopedOrders.filter((o) => getOrderChannel(o) === "DINE_IN").length;
+  const countTakeaway = scopedOrders.filter((o) => getOrderChannel(o) === "TAKEAWAY").length;
+  const countDelivery = scopedOrders.filter((o) => getOrderChannel(o) === "DELIVERY").length;
   const elTypeAll = document.getElementById("countTypeAllOrders");
   if (elTypeAll) elTypeAll.textContent = countAll;
   const elTypeDine = document.getElementById("countDineInOrders");
@@ -2491,7 +2520,7 @@ function renderOrdersTable() {
   const kpiDelivered = document.getElementById("ordersKpiDelivered");
   if (kpiDelivered) kpiDelivered.textContent = countDelivered;
 
-  let filtered = state.orders.filter((order) => {
+  let filtered = scopedOrders.filter((order) => {
     if (state.orderSearchQuery) {
       const q = state.orderSearchQuery;
       const matchId = order.orderId.toLowerCase().includes(q);

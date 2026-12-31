@@ -747,6 +747,10 @@
 
     <div class="orders-toolbar">
       <div style="display:flex; flex-direction:column; gap:8px; flex:1;">
+        <div class="orders-filters" id="orderDateScopeBar" style="margin-bottom:2px;">
+          <button class="btn-filter active" data-date-scope="TODAY" onclick="setOrdersDateScope('TODAY')">📅 Today (<span id="countScopeToday">0</span>)</button>
+          <button class="btn-filter" data-date-scope="HISTORY" onclick="setOrdersDateScope('HISTORY')">📚 All Past History (<span id="countScopeHistory">0</span>)</button>
+        </div>
         <div class="orders-filters">
           <button class="btn-filter active" data-filter="ALL" onclick="setOrdersFilter('ALL')">All Orders (<span id="countAllOrders">0</span>)</button>
           <button class="btn-filter" data-filter="ACTIVE" onclick="setOrdersFilter('ACTIVE')">🔥 Live Kitchen Rush (<span id="countActiveOrders">0</span>)</button>
@@ -3317,6 +3321,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=20261231addon2"></script>
+  <script src="/app.js?v=20261231today1"></script>
 </body>
 </html>
