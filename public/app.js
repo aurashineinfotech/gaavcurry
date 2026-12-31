@@ -2416,9 +2416,36 @@ async function loadAnalytics(period = "today", from = "", to = "") {
 
 window.setOrdersDateScope = function (scope) {
   state.ordersDateScope = scope === "HISTORY" ? "HISTORY" : "TODAY";
+  state.ordersSpecificDate = "";
+  const dateEl = document.getElementById("ordersSpecificDate");
+  if (dateEl) {
+    dateEl.value = "";
+    dateEl.style.borderColor = "#cbd5e1";
+    dateEl.style.background = "#fff";
+  }
   document.querySelectorAll(".btn-filter[data-date-scope]").forEach((btn) => {
     btn.classList.toggle("active", btn.getAttribute("data-date-scope") === state.ordersDateScope);
   });
+  renderOrdersTable();
+};
+
+window.setOrdersSpecificDate = function (dateVal) {
+  const clean = String(dateVal || "").trim();
+  state.ordersSpecificDate = clean;
+  const dateEl = document.getElementById("ordersSpecificDate");
+  if (dateEl) {
+    dateEl.style.borderColor = clean ? "#065f46" : "#cbd5e1";
+    dateEl.style.background = clean ? "#ecfdf5" : "#fff";
+  }
+  if (clean) {
+    state.ordersDateScope = "DATE";
+    document.querySelectorAll(".btn-filter[data-date-scope]").forEach((btn) => btn.classList.remove("active"));
+  } else {
+    state.ordersDateScope = "TODAY";
+    document.querySelectorAll(".btn-filter[data-date-scope]").forEach((btn) => {
+      btn.classList.toggle("active", btn.getAttribute("data-date-scope") === "TODAY");
+    });
+  }
   renderOrdersTable();
 };
 
@@ -2476,7 +2503,13 @@ function renderOrdersTable() {
 
   const scopedOrders = state.orderSearchQuery
     ? state.orders
-    : (dateScope === "HISTORY" ? historyOrders : todayOrders);
+    : dateScope === "DATE" && state.ordersSpecificDate
+      ? state.orders.filter((o) => {
+          if (!o || !o.createdAt) return false;
+          const ordDateStr = new Date(o.createdAt).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+          return ordDateStr === state.ordersSpecificDate;
+        })
+      : (dateScope === "HISTORY" ? historyOrders : todayOrders);
 
   const isScheduledPreOrder = (o) =>
     o.orderType === "PRE_ORDER" &&

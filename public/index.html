@@ -747,9 +747,10 @@
 
     <div class="orders-toolbar">
       <div style="display:flex; flex-direction:column; gap:8px; flex:1;">
-        <div class="orders-filters" id="orderDateScopeBar" style="margin-bottom:2px;">
+        <div class="orders-filters" id="orderDateScopeBar" style="margin-bottom:2px; align-items:center;">
           <button class="btn-filter active" data-date-scope="TODAY" onclick="setOrdersDateScope('TODAY')">📅 Today (<span id="countScopeToday">0</span>)</button>
           <button class="btn-filter" data-date-scope="HISTORY" onclick="setOrdersDateScope('HISTORY')">📚 All Past History (<span id="countScopeHistory">0</span>)</button>
+          <input type="date" id="ordersSpecificDate" onchange="setOrdersSpecificDate(this.value)" title="Filter orders by specific date" style="padding:5px 10px; border:1px solid #cbd5e1; border-radius:999px; font-size:0.78rem; font-weight:700; color:#334155; background:#fff; cursor:pointer;" />
         </div>
         <div class="orders-filters">
           <button class="btn-filter active" data-filter="ALL" onclick="setOrdersFilter('ALL')">All Orders (<span id="countAllOrders">0</span>)</button>
@@ -3321,6 +3322,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=20261231today1"></script>
+  <script src="/app.js?v=20261231today2"></script>
 </body>
 </html>
